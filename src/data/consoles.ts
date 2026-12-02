@@ -354,3 +354,31 @@ export function getMetacriticColor(score: number | null): string {
 	if (score >= 50) return "#facc15";
 	return "#f87171";
 }
+
+export interface PlaytimeTier {
+	label: string;
+	color: string;
+	percent: number;
+}
+
+export function getPlaytimeTier(hours: number): PlaytimeTier {
+	if (!hours || hours <= 0) {
+		return { label: "Não iniciado", color: "#6b7280", percent: 0 };
+	}
+	if (hours < 10) {
+		return { label: "Início", color: "#cbd5e1", percent: 18 };
+	}
+	if (hours < 30) {
+		return { label: "Engajado", color: "#60a5fa", percent: 38 };
+	}
+	if (hours < 60) {
+		return { label: "Dedicado", color: "#4ade80", percent: 58 };
+	}
+	if (hours < 100) {
+		return { label: "Veterano", color: "#c084fc", percent: 76 };
+	}
+	if (hours < 250) {
+		return { label: "Lendário", color: "#facc15", percent: 90 };
+	}
+	return { label: "Mítico", color: "#fb923c", percent: 100 };
+}

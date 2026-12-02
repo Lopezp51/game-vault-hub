@@ -801,6 +801,21 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 							Pub: {filter.pub} <XIcon size={11} />
 						</button>
 					)}
+					{filter.genres.map((g) => (
+						<button
+							key={g}
+							type="button"
+							className="gvh-active-tag-chip"
+							onClick={() =>
+								onChangeFilter((prev) => ({
+									...prev,
+									genres: prev.genres.filter((x) => x !== g),
+								}))
+							}
+						>
+							{g} <XIcon size={11} />
+						</button>
+					))}
 				</div>
 			</div>
 

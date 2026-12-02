@@ -57,3 +57,13 @@ test("mapeia plataformas retornadas pelo RAWG sem duplicatas", () => {
 	assert.deepEqual(mapped, ["PC", "PS4", "PS5", "Switch", "iOS"]);
 });
 
+test("calcula tiers de cor progressivos para tempo jogado", () => {
+	assert.equal(consoles.getPlaytimeTier(0).label, "Não iniciado");
+	assert.equal(consoles.getPlaytimeTier(5).label, "Início");
+	assert.equal(consoles.getPlaytimeTier(20).label, "Engajado");
+	assert.equal(consoles.getPlaytimeTier(49).label, "Dedicado");
+	assert.equal(consoles.getPlaytimeTier(80).label, "Veterano");
+	assert.equal(consoles.getPlaytimeTier(150).label, "Lendário");
+	assert.equal(consoles.getPlaytimeTier(300).label, "Mítico");
+});
+

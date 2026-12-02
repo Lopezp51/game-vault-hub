@@ -30,6 +30,12 @@ export const GameCard: React.FC<GameCardProps> = ({
 	const primaryFamily = getFamilyDef(game.consoleFamilies[0] ?? "unassigned");
 	const statusDef = getStatusDef(game.status);
 	const ratingColor = getRatingColor(game.nota);
+	const highlightClass = [
+		game.favorito ? "is-favorite" : "",
+		game.platinado ? "is-platinum" : "",
+	]
+		.filter(Boolean)
+		.join(" ");
 
 	const handlePrimaryClick = () => {
 		if (settings.cardClickAction === "note") {
@@ -57,7 +63,12 @@ export const GameCard: React.FC<GameCardProps> = ({
 	// 1. Compact List Mode
 	if (viewMode === "list") {
 		return (
-			<div className="gvh-list-row" onClick={handlePrimaryClick} role="button" tabIndex={0}>
+			<div
+				className={`gvh-list-row ${highlightClass}`}
+				onClick={handlePrimaryClick}
+				role="button"
+				tabIndex={0}
+			>
 				<div className="gvh-list-thumb">
 					{game.coverUrl ? (
 						<img src={game.coverUrl} alt={game.title} loading="lazy" />
@@ -150,7 +161,12 @@ export const GameCard: React.FC<GameCardProps> = ({
 	// 2. Horizontal Card Mode
 	if (viewMode === "horizontal") {
 		return (
-			<div className="gvh-hcard" onClick={handlePrimaryClick} role="button" tabIndex={0}>
+			<div
+				className={`gvh-hcard ${highlightClass}`}
+				onClick={handlePrimaryClick}
+				role="button"
+				tabIndex={0}
+			>
 				<div className="gvh-hcard-poster">
 					{game.coverUrl ? (
 						<img src={game.coverUrl} alt={game.title} loading="lazy" />
@@ -195,13 +211,13 @@ export const GameCard: React.FC<GameCardProps> = ({
 							</span>
 						)}
 						{game.platinado && (
-							<span className="gvh-icon-chip is-plat" title="Platinado">
-								<TrophyIcon size={12} />
+							<span className="gvh-highlight-pill is-plat" title="Platinado">
+								<TrophyIcon size={11} /> Platinado
 							</span>
 						)}
 						{game.favorito && (
-							<span className="gvh-icon-chip is-fav" title="Favorito">
-								<HeartIcon size={12} />
+							<span className="gvh-highlight-pill is-fav" title="Favorito">
+								<HeartIcon size={11} /> Favorito
 							</span>
 						)}
 					</div>
@@ -237,7 +253,7 @@ export const GameCard: React.FC<GameCardProps> = ({
 	// 3. Default Grid Mode — Lorebase-inspired full-bleed 2:3 Poster Card
 	return (
 		<div
-			className="gvh-card"
+			className={`gvh-card ${highlightClass}`}
 			onClick={handlePrimaryClick}
 			role="button"
 			tabIndex={0}
@@ -262,15 +278,21 @@ export const GameCard: React.FC<GameCardProps> = ({
 								{statusDef.label}
 							</span>
 						)}
-						{game.platinado && (
-							<span className="gvh-card-flag is-plat" title="Platinado">
-								<TrophyIcon size={12} />
-							</span>
-						)}
-						{game.favorito && (
-							<span className="gvh-card-flag is-fav" title="Favorito">
-								<HeartIcon size={12} />
-							</span>
+						{(game.platinado || game.favorito) && (
+							<div className="gvh-card-flags-row">
+								{game.platinado && (
+									<span className="gvh-card-flag-pill is-plat" title="Platinado">
+										<TrophyIcon size={11} />
+										<span>Platina</span>
+									</span>
+								)}
+								{game.favorito && (
+									<span className="gvh-card-flag-pill is-fav" title="Favorito">
+										<HeartIcon size={11} />
+										{!game.platinado && <span>Favorito</span>}
+									</span>
+								)}
+							</div>
 						)}
 					</div>
 

@@ -9,10 +9,13 @@ Pendências e próximas etapas planejadas para o projeto:
 - [ ] Traduzir/padronizar automaticamente os gêneros antigos em português para o padrão RAWG em inglês (`Ação` → `Action`, `Terror` → `Horror`, etc.).
 - [ ] Gerar relatório final de curadoria (distribuição por console/década, jogos sem capa, sem plataforma e sem nota).
 
-## 2. Ajustes visuais nos Cards
-- [ ] **Alinhamento das horas jogadas (`🕒 49h`) no rodapé do card:** hoje `.gvh-card-corner-actions` fica invisível (`opacity: 0`) mas continua reservando espaço na direita do flex, empurrando o texto de horas para a esquerda; deixar as horas alinhadas rente à direita fora do hover e mostrar os micro-ícones sem deslocar o layout.
-- [ ] **Maior destaque visual para Favoritos e Platinados:** criar tratamento visual mais marcante nos cards de jogos marcados como **Favorito** ❤️ (ex.: selo/borda coral suave) e **Platinado** 🏆 (ex.: borda/brilho dourado ou efeito especial estilo troféu), incluindo estado combinado quando o jogo for ambos.
+## 2. Ajustes visuais nos Cards & Modal (Feedback UX/Design)
+- [x] **Alinhamento das horas jogadas (`🕒 49h`) no rodapé do card:** hoje `.gvh-card-corner-actions` fica invisível (`opacity: 0`) mas continua reservando espaço na direita do flex, empurrando o texto de horas para a esquerda; deixar as horas alinhadas rente à direita fora do hover e mostrar os micro-ícones sem deslocar o layout.
+- [x] **Maior destaque visual para Favoritos e Platinados:** criar tratamento visual mais marcante nos cards de jogos marcados como **Favorito** ❤️ (ex.: selo/borda coral suave) e **Platinado** 🏆 (ex.: borda/brilho dourado ou efeito especial estilo troféu), incluindo estado combinado quando o jogo for ambos.
+- [x] **Modo Visualização Trancado (Display estilo Steam) vs. Modo Edição (`✏️ Editar`) no Modal:** abrir o jogo somente em modo leitura exibindo apenas campos preenchidos (sem inputs/sliders abertos) e destrancar edição apenas ao clicar em `Editar`.
+- [ ] **Vitrine / Dashboard inicial estilo Steam (após Fase 3):** botão/aba de Vitrine no hub mostrando prateleiras com *Jogando Agora*, *Jogados Recentemente* (`ultima_sessao`), *Mais Jogados* (`tempo_jogado_horas`), *Últimos Zerados* (`data_fim`) e *Destaques/Platinas*.
 
 ## 3. Integração com a Steam API (a definir arquitetura)
 - [ ] Avaliar e desenhar integração usando **Steam Web API Key** (+ `SteamID`) para importar/sincronizar jogos da conta, **horas jogadas** (`tempo_jogado_horas`), **última sessão** (`ultima_sessao`) e status de **100% conquistas / platina**.
 - [ ] Definir estratégia de armazenamento/cache (ex.: campo `steam_appid` no frontmatter + cache/banco local auxiliar vs. sincronização incremental direta nas notas `.md`).
+

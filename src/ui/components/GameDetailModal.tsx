@@ -18,6 +18,7 @@ import {
 	RAWG_STANDARD_GENRES,
 	getFamilyDef,
 	getMetacriticColor,
+	getPlaytimeTier,
 	getRatingColor,
 	getStatusDef,
 } from "../../data/consoles";
@@ -29,8 +30,10 @@ import {
 	searchSteamGridDbGames,
 } from "../../providers/steamGridDbProvider";
 import {
+	CalendarIcon,
 	ClockIcon,
 	ConsoleFamilyIcon,
+	EditIcon,
 	ExternalLinkIcon,
 	FileTextIcon,
 	HeartIcon,
@@ -113,6 +116,25 @@ function formatShortDate(ms: number): string {
 	}
 }
 
+function formatIsoDatePt(iso: string): string {
+	const trimmed = iso.trim();
+	if (!trimmed) return "";
+	const m = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})/);
+	if (!m) return trimmed;
+	const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+	if (Number.isNaN(d.getTime())) return trimmed;
+	return d.toLocaleDateString("pt-BR", {
+		day: "2-digit",
+		month: "short",
+		year: "numeric",
+		timeZone: "UTC",
+	});
+}
+
+function formatBRL(value: number): string {
+	return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
+
 export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 	game,
 	initialTab = "geral",
@@ -124,6 +146,8 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 	onTrash,
 	onQuickFilter,
 }) => {
+	// Starts LOCKED in Display Mode unless opened via the "Trocar capa" shortcut!
+	const [isEditing, setIsEditing] = useState<boolean>(initialTab === "midia");
 	const [tab, setTab] = useState<DetailTab>(initialTab === "midia" ? "midia" : "geral");
 	const [form, setForm] = useState<GameEditableFields>(() => toEditable(game));
 	const [saving, setSaving] = useState(false);
@@ -154,13 +178,37 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 	const [rawgRelinkSearching, setRawgRelinkSearching] = useState(false);
 	const [rawgRelinkError, setRawgRelinkError] = useState<string | null>(null);
 
+	// Sync external game updates (e.g. after saving or downloading cover) when not actively editing
+	useEffect(() => {
+		if (!isEditing) {
+			setForm(toEditable(game));
+			setDevText(game.dev.join(", "));
+			setPubText(game.pub.join(", "));
+		}
+	}, [game, isEditing]);
+
+	const handleCancelEdit = () => {
+		setForm(toEditable(game));
+		setDevText(game.dev.join(", "));
+		setPubText(game.pub.join(", "));
+		setConfirmTrash(false);
+		setShowRawgRelink(false);
+		setIsEditing(false);
+	};
+
 	useEffect(() => {
 		const handleEsc = (e: KeyboardEvent) => {
-			if (e.key === "Escape") onClose();
+			if (e.key === "Escape") {
+				if (isEditing && initialTab !== "midia") {
+					handleCancelEdit();
+				} else {
+					onClose();
+				}
+			}
 		};
 		document.addEventListener("keydown", handleEsc);
 		return () => document.removeEventListener("keydown", handleEsc);
-	}, [onClose]);
+	}, [isEditing, initialTab, onClose, game]);
 
 	const runSgdbSearch = async (term: string, kind: "cover" | "hero") => {
 		if (!settings.steamGridDbApiKey.trim()) {
@@ -211,11 +259,11 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 	};
 
 	useEffect(() => {
-		if (tab === "midia" && !hasAutoSearched && settings.steamGridDbApiKey.trim()) {
+		if (isEditing && tab === "midia" && !hasAutoSearched && settings.steamGridDbApiKey.trim()) {
 			setHasAutoSearched(true);
 			void runSgdbSearch(sgdbQuery, sgdbKind);
 		}
-	}, [tab, hasAutoSearched]);
+	}, [isEditing, tab, hasAutoSearched]);
 
 	const handleSwitchSgdbKind = (nextKind: "cover" | "hero") => {
 		setSgdbKind(nextKind);
@@ -310,14 +358,19 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 				.map((s) => s.trim())
 				.filter(Boolean);
 
-			await onSave(game.filePath, {
+			const updated: GameEditableFields = {
 				...form,
 				dev: parsedDev,
 				pub: parsedPub,
 				tags: form.tags.length > 0 ? form.tags : ["jogo"],
-			});
-			new Notice(`"${form.title}" salvo!`);
-			onClose();
+			};
+
+			await onSave(game.filePath, updated);
+			setForm(updated);
+			setConfirmTrash(false);
+			setShowRawgRelink(false);
+			setIsEditing(false);
+			new Notice(`"${updated.title}" salvo!`);
 		} catch (err) {
 			new Notice(err instanceof Error ? err.message : "Erro ao salvar jogo.");
 		} finally {
@@ -338,6 +391,15 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 			new Notice(err instanceof Error ? err.message : "Erro ao excluir nota.");
 		}
 	};
+
+	const liveDevs = useMemo(
+		() => devText.split(",").map((s) => s.trim()).filter(Boolean),
+		[devText]
+	);
+	const livePubs = useMemo(
+		() => pubText.split(",").map((s) => s.trim()).filter(Boolean),
+		[pubText]
+	);
 
 	const applyRawgDetails = async (details: RawgGameDetails, mode: "scores" | "full") => {
 		const patch: Partial<GameEditableFields> = {
@@ -403,7 +465,10 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 			if (!targetId) {
 				const found = await searchRawgGames(form.title || game.title, apiKey, 5);
 				if (found.length === 0) {
-					new Notice(`Nenhum jogo encontrado no RAWG para "${form.title}". Use o botão ⇄ para buscar manualmente.`);
+					new Notice(
+						`Nenhum jogo encontrado no RAWG para "${form.title}". Clique em Editar e use ⇄ para buscar manualmente.`
+					);
+					setIsEditing(true);
 					setShowRawgRelink(true);
 					return;
 				}
@@ -459,20 +524,17 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 		}
 	};
 
+	const enterEditMode = (targetTab: DetailTab = "geral") => {
+		setTab(targetTab);
+		setIsEditing(true);
+	};
+
 	const primaryFamily = getFamilyDef(game.consoleFamilies[0] ?? "unassigned");
 	const statusDef = getStatusDef(form.status);
 	const ratingColor = getRatingColor(form.nota);
 	const mcColor = getMetacriticColor(form.metacritic);
+	const playtimeTier = getPlaytimeTier(form.tempoJogadoHoras);
 	const today = getTodayIsoDate();
-
-	const liveDevs = useMemo(
-		() => devText.split(",").map((s) => s.trim()).filter(Boolean),
-		[devText]
-	);
-	const livePubs = useMemo(
-		() => pubText.split(",").map((s) => s.trim()).filter(Boolean),
-		[pubText]
-	);
 
 	const savingsInfo = useMemo(() => {
 		if (form.valorJogo === null || form.valorPago === null) return null;
@@ -489,13 +551,24 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 		? game.filePath.slice(0, game.filePath.lastIndexOf("/"))
 		: "/";
 
+	const hasCollectionInfo = Boolean(
+		form.midiaJogo || form.valorJogo !== null || form.valorPago !== null || form.dataCompra
+	);
+
+	const posterHighlightClass = [
+		form.favorito ? "is-favorite" : "",
+		form.platinado ? "is-platinum" : "",
+	]
+		.filter(Boolean)
+		.join(" ");
+
 	return (
 		<div className="gvh-modal-backdrop" onClick={onClose}>
 			<div
 				className="gvh-modal gvh-detail-modal gvh-studio-modal"
 				onClick={(e) => e.stopPropagation()}
 			>
-				{/* Atmospheric Top Banner (Taller Hero Banner + Actions!) */}
+				{/* Atmospheric Top Banner */}
 				<div
 					className={`gvh-studio-topbar ${game.heroUrl ? "has-hero" : game.coverUrl ? "has-cover" : ""}`}
 					style={{ "--gvh-fallback-color": primaryFamily.color } as React.CSSProperties}
@@ -522,39 +595,57 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 										<span>{form.plataformas.join(" · ")}</span>
 									</>
 								)}
-								{game.releaseYear && (
+								{form.dataLancamento && (
 									<>
 										<span className="gvh-crumb-sep">/</span>
-										<span>{game.releaseYear}</span>
+										<span>{formatIsoDatePt(form.dataLancamento)}</span>
 									</>
+								)}
+								{isEditing && (
+									<span className="gvh-editing-indicator">Editando</span>
 								)}
 							</div>
 
 							<div className="gvh-studio-top-actions">
-								<button
-									type="button"
-									className="gvh-secondary-btn gvh-top-glass-btn"
-									onClick={() => onOpenNote(game)}
-									title="Abrir a nota Markdown no Obsidian"
-								>
-									<FileTextIcon size={13} />
-									<span>Nota .md</span>
-								</button>
-								<button
-									type="button"
-									className="gvh-secondary-btn gvh-top-glass-btn"
-									onClick={onClose}
-								>
-									Cancelar
-								</button>
-								<button
-									type="button"
-									className="gvh-add-btn"
-									disabled={saving}
-									onClick={() => void handleSave()}
-								>
-									<span>{saving ? "Salvando..." : "Salvar"}</span>
-								</button>
+								{!isEditing ? (
+									<button
+										type="button"
+										className="gvh-add-btn"
+										onClick={() => enterEditMode("geral")}
+										title="Destrancar campos para editar este jogo"
+									>
+										<EditIcon size={14} />
+										<span>Editar</span>
+									</button>
+								) : (
+									<>
+										<button
+											type="button"
+											className="gvh-secondary-btn gvh-top-glass-btn"
+											onClick={() => onOpenNote(game)}
+											title="Abrir a nota Markdown no Obsidian"
+										>
+											<FileTextIcon size={13} />
+											<span>Nota .md</span>
+										</button>
+										<button
+											type="button"
+											className="gvh-secondary-btn gvh-top-glass-btn"
+											onClick={handleCancelEdit}
+										>
+											Cancelar
+										</button>
+										<button
+											type="button"
+											className="gvh-add-btn"
+											disabled={saving}
+											onClick={() => void handleSave()}
+										>
+											<span>{saving ? "Salvando..." : "Salvar"}</span>
+										</button>
+									</>
+								)}
+
 								<button
 									type="button"
 									className="gvh-modal-close is-static gvh-top-glass-btn"
@@ -567,7 +658,17 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 						</div>
 
 						<div className="gvh-studio-banner-bottom">
-							<h2 className="gvh-studio-banner-title">{form.title || "Sem título"}</h2>
+							<div className="gvh-banner-title-block">
+								<h2 className="gvh-studio-banner-title">{form.title || "Sem título"}</h2>
+								{(form.franquia || liveDevs.length > 0) && (
+									<div className="gvh-banner-subtitle">
+										{form.franquia && <span>{form.franquia}</span>}
+										{form.franquia && liveDevs.length > 0 && <span>•</span>}
+										{liveDevs.length > 0 && <span>{liveDevs.join(", ")}</span>}
+									</div>
+								)}
+							</div>
+
 							<div className="gvh-studio-banner-badges">
 								{form.status && (
 									<span
@@ -593,18 +694,18 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 					</div>
 				</div>
 
-				{/* 3-Column Lorebase-inspired Studio Body */}
+				{/* 3-Column Studio Body */}
 				<div className="gvh-studio-grid">
-					{/* LEFT COLUMN: Big Poster + Quick Switches */}
+					{/* LEFT COLUMN: Poster + Read-only Badges (Display) OR Quick Switches (Edit) */}
 					<aside className="gvh-studio-left">
 						<div className="gvh-studio-panel">
 							<div className="gvh-panel-label">PÔSTER</div>
 							<div
-								className="gvh-studio-poster"
-								onClick={() => setTab("midia")}
-								role="button"
-								tabIndex={0}
-								title="Clique para trocar a capa no SteamGridDB"
+								className={`gvh-studio-poster ${posterHighlightClass} ${isEditing ? "is-editable" : ""}`}
+								onClick={isEditing ? () => setTab("midia") : undefined}
+								role={isEditing ? "button" : undefined}
+								tabIndex={isEditing ? 0 : undefined}
+								title={isEditing ? "Clique para trocar a capa no SteamGridDB" : undefined}
 							>
 								{game.coverUrl ? (
 									<img src={game.coverUrl} alt={form.title} />
@@ -614,736 +715,982 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 										<span>Sem capa</span>
 									</div>
 								)}
-								<div className="gvh-studio-poster-overlay">
-									<ImageIcon size={15} />
-									<span>Trocar capa</span>
-								</div>
+								{isEditing && (
+									<div className="gvh-studio-poster-overlay">
+										<ImageIcon size={15} />
+										<span>Trocar capa</span>
+									</div>
+								)}
 							</div>
 						</div>
 
-						<div className="gvh-studio-panel">
-							<div className="gvh-panel-label">ATALHOS RÁPIDOS</div>
+						{!isEditing ? (
+							/* LOCKED DISPLAY MODE: Always shows Favorite & Platinum status seals (lit vs muted) */
+							<div className="gvh-studio-panel gvh-display-badges-panel">
+								<div className={`gvh-display-seal ${form.platinado ? "is-plat" : "is-inactive"}`}>
+									<TrophyIcon size={16} />
+									<div>
+										<strong>{form.platinado ? "Platinado" : "Não platinado"}</strong>
+										<span>{form.platinado ? "100% concluído" : "Conquista pendente"}</span>
+									</div>
+								</div>
+								<div className={`gvh-display-seal ${form.favorito ? "is-fav" : "is-inactive"}`}>
+									<HeartIcon size={16} filled={form.favorito} />
+									<div>
+										<strong>{form.favorito ? "Favorito" : "Favorito"}</strong>
+										<span>{form.favorito ? "Destaque da coleção" : "Não marcado"}</span>
+									</div>
+								</div>
+								{(form.midiaJogo || form.modo) && (
+									<div className="gvh-display-meta-pills">
+										{form.midiaJogo && (
+											<span className="gvh-plat-badge">Mídia {form.midiaJogo}</span>
+										)}
+										{form.modo && <span className="gvh-plat-badge">{form.modo}</span>}
+									</div>
+								)}
+							</div>
+						) : (
+							/* EDIT MODE: Interactive Quick Switches + Trash */
+							<>
+								<div className="gvh-studio-panel">
+									<div className="gvh-panel-label">ATALHOS RÁPIDOS</div>
 
-							<button
-								type="button"
-								className="gvh-switch-row"
-								onClick={() => setForm((p) => ({ ...p, favorito: !p.favorito }))}
-							>
-								<span className="gvh-switch-label">
-									<HeartIcon size={14} filled={form.favorito} className={form.favorito ? "gvh-icon-fav" : ""} />
-									Favorito
-								</span>
-								<span className={`gvh-switch ${form.favorito ? "is-on is-fav" : ""}`}>
-									<span className="gvh-switch-thumb" />
-								</span>
-							</button>
+									<button
+										type="button"
+										className="gvh-switch-row"
+										onClick={() => setForm((p) => ({ ...p, favorito: !p.favorito }))}
+									>
+										<span className="gvh-switch-label">
+											<HeartIcon
+												size={14}
+												filled={form.favorito}
+												className={form.favorito ? "gvh-icon-fav" : ""}
+											/>
+											Favorito
+										</span>
+										<span className={`gvh-switch ${form.favorito ? "is-on is-fav" : ""}`}>
+											<span className="gvh-switch-thumb" />
+										</span>
+									</button>
 
-							<button
-								type="button"
-								className="gvh-switch-row"
-								onClick={() => setForm((p) => ({ ...p, platinado: !p.platinado }))}
-							>
-								<span className="gvh-switch-label">
-									<TrophyIcon size={14} className={form.platinado ? "gvh-icon-plat" : ""} />
-									Platinado
-								</span>
-								<span className={`gvh-switch ${form.platinado ? "is-on is-plat" : ""}`}>
-									<span className="gvh-switch-thumb" />
-								</span>
-							</button>
+									<button
+										type="button"
+										className="gvh-switch-row"
+										onClick={() => setForm((p) => ({ ...p, platinado: !p.platinado }))}
+									>
+										<span className="gvh-switch-label">
+											<TrophyIcon
+												size={14}
+												className={form.platinado ? "gvh-icon-plat" : ""}
+											/>
+											Platinado
+										</span>
+										<span className={`gvh-switch ${form.platinado ? "is-on is-plat" : ""}`}>
+											<span className="gvh-switch-thumb" />
+										</span>
+									</button>
 
-							<div className="gvh-quick-media-row">
-								<span className="gvh-muted-note">Mídia</span>
-								<div className="gvh-chip-group">
-									{MEDIA_FORMATS.map((mf) => (
-										<button
-											key={mf}
-											type="button"
-											className={`gvh-chip ${form.midiaJogo === mf ? "is-active" : ""}`}
-											onClick={() =>
-												setForm((p) => ({ ...p, midiaJogo: p.midiaJogo === mf ? "" : mf }))
-											}
+									<div className="gvh-quick-media-row">
+										<span className="gvh-muted-note">Mídia</span>
+										<div className="gvh-chip-group">
+											{MEDIA_FORMATS.map((mf) => (
+												<button
+													key={mf}
+													type="button"
+													className={`gvh-chip ${form.midiaJogo === mf ? "is-active" : ""}`}
+													onClick={() =>
+														setForm((p) => ({ ...p, midiaJogo: p.midiaJogo === mf ? "" : mf }))
+													}
+												>
+													{mf}
+												</button>
+											))}
+										</div>
+									</div>
+								</div>
+
+								<button
+									type="button"
+									className={`gvh-danger-btn gvh-left-trash ${confirmTrash ? "is-confirm" : ""}`}
+									onClick={() => void handleTrash()}
+								>
+									<TrashIcon size={14} />
+									<span>{confirmTrash ? "Confirmar exclusão?" : "Mover para lixeira"}</span>
+								</button>
+							</>
+						)}
+					</aside>
+
+					{/* CENTER COLUMN: Steam-like Read-Only Showcase (Display) OR 4-Tab Editor (Edit) */}
+					<main className="gvh-studio-center">
+						{!isEditing ? (
+							/* ==================== LOCKED DISPLAY VIEW ==================== */
+							<div className="gvh-studio-center-scroll gvh-display-stack">
+								{/* 1. Primary Metrics Strip (Steam-inspired) */}
+								<div className="gvh-display-kpis">
+									<div className="gvh-display-kpi is-rating">
+										<span className="gvh-panel-label">SUA AVALIAÇÃO</span>
+										{form.nota !== null ? (
+											<>
+												<div className="gvh-display-score-row">
+													<strong style={{ color: ratingColor }}>
+														<StarIcon size={18} /> {form.nota}
+													</strong>
+													<span className="gvh-display-score-max">/ 10</span>
+												</div>
+												<div className="gvh-display-score-bar">
+													<div
+														className="gvh-display-score-fill"
+														style={{
+															width: `${Math.min(100, (form.nota / 10) * 100)}%`,
+															backgroundColor: ratingColor,
+														}}
+													/>
+												</div>
+											</>
+										) : (
+											<div className="gvh-display-empty-val">Sem nota</div>
+										)}
+									</div>
+
+									<div className="gvh-display-kpi">
+										<span className="gvh-panel-label">TEMPO JOGADO</span>
+										<strong
+											className="gvh-display-big-val"
+											style={{ color: playtimeTier.color }}
 										>
-											{mf}
+											{form.tempoJogadoHoras > 0 ? `${form.tempoJogadoHoras}h` : "0h"}
+										</strong>
+										{form.tempoEstimadoHoras !== null && form.tempoEstimadoHoras > 0 && (
+											<span className="gvh-display-sub-val">
+												Média RAWG: ~{form.tempoEstimadoHoras}h
+											</span>
+										)}
+									</div>
+
+									<div className="gvh-display-kpi">
+										<span className="gvh-panel-label">PROGRESSO</span>
+										<strong
+											className="gvh-display-big-val"
+											style={form.status ? { color: statusDef.color } : undefined}
+										>
+											{form.status ? statusDef.label : "Sem status"}
+										</strong>
+										{form.vezesQueZerei > 0 && (
+											<span className="gvh-display-sub-val">
+												Zerado {form.vezesQueZerei}×
+											</span>
+										)}
+									</div>
+								</div>
+
+								{/* 2. Platforms & Genres side-by-side (compact 2-col card, pure read-only!) */}
+								{(form.plataformas.length > 0 || form.generos.length > 0) && (
+									<div className="gvh-studio-panel gvh-display-meta-grid">
+										<div className="gvh-display-inline-row">
+											<span className="gvh-panel-label">PLATAFORMAS</span>
+											<div className="gvh-chip-group">
+												{form.plataformas.length > 0 ? (
+													form.plataformas.map((p) => (
+														<span key={p} className="gvh-display-plat-badge">
+															{p}
+														</span>
+													))
+												) : (
+													<span className="gvh-display-empty-inline">—</span>
+												)}
+											</div>
+										</div>
+
+										<div className="gvh-display-inline-row">
+											<span className="gvh-panel-label">GÊNEROS</span>
+											<div className="gvh-chip-group">
+												{form.generos.length > 0 ? (
+													form.generos.map((g) => (
+														<span key={g} className="gvh-display-genre-badge">
+															{g}
+														</span>
+													))
+												) : (
+													<span className="gvh-display-empty-inline">—</span>
+												)}
+											</div>
+										</div>
+									</div>
+								)}
+
+								{/* 3. Always-visible Play History & Dates Strip (clean read-only!) */}
+								<div className="gvh-studio-panel">
+									<div className="gvh-panel-label">HISTÓRICO & DATAS</div>
+									<div className="gvh-timeline-row">
+										<div className="gvh-timeline-node">
+											<span className="gvh-timeline-dot is-release" />
+											<span className="gvh-timeline-label">Lançamento</span>
+											<strong className={form.dataLancamento ? "" : "is-empty"}>
+												{form.dataLancamento ? formatIsoDatePt(form.dataLancamento) : "—"}
+											</strong>
+										</div>
+										<div className="gvh-timeline-node">
+											<span className="gvh-timeline-dot is-start" />
+											<span className="gvh-timeline-label">Início</span>
+											<strong className={form.dataInicio ? "" : "is-empty"}>
+												{form.dataInicio ? formatIsoDatePt(form.dataInicio) : "—"}
+											</strong>
+										</div>
+										<div className="gvh-timeline-node">
+											<span className="gvh-timeline-dot is-session" />
+											<span className="gvh-timeline-label">Última sessão</span>
+											<strong className={form.ultimaSessao ? "" : "is-empty"}>
+												{form.ultimaSessao ? formatIsoDatePt(form.ultimaSessao) : "—"}
+											</strong>
+										</div>
+										<div className="gvh-timeline-node">
+											<span className="gvh-timeline-dot is-finish" />
+											<span className="gvh-timeline-label">Finalizado em</span>
+											<strong className={form.dataFim ? "" : "is-empty"}>
+												{form.dataFim ? formatIsoDatePt(form.dataFim) : "—"}
+											</strong>
+										</div>
+									</div>
+								</div>
+
+								{/* 4. Always-visible Review / Observações (editorial reading block!) */}
+								<div className="gvh-studio-panel gvh-review-display-card">
+									<div className="gvh-panel-label">MINHAS OBSERVAÇÕES / REVIEW</div>
+									{form.observacoes.trim() ? (
+										<blockquote className="gvh-review-quote">
+											{form.observacoes}
+										</blockquote>
+									) : (
+										<div className="gvh-review-empty">
+											Nenhuma observação registrada ainda. Clique em <strong>Editar</strong> no topo
+											para escrever sua review.
+										</div>
+									)}
+								</div>
+
+								{/* 5. Collection & Financial Summary */}
+								{hasCollectionInfo && (
+									<div className="gvh-studio-panel">
+										<div className="gvh-panel-label">COLEÇÃO & COMPRA</div>
+										<div className="gvh-collection-display-grid">
+											{form.midiaJogo && (
+												<div className="gvh-coll-stat">
+													<span>Mídia</span>
+													<strong>{form.midiaJogo}</strong>
+												</div>
+											)}
+											{form.valorPago !== null && (
+												<div className="gvh-coll-stat">
+													<span>Valor pago</span>
+													<strong>{formatBRL(form.valorPago)}</strong>
+												</div>
+											)}
+											{form.valorJogo !== null && (
+												<div className="gvh-coll-stat">
+													<span>Valor original</span>
+													<strong>{formatBRL(form.valorJogo)}</strong>
+												</div>
+											)}
+											{savingsInfo && savingsInfo.diff > 0 && (
+												<div className="gvh-coll-stat is-savings">
+													<span>Economia</span>
+													<strong>
+														{formatBRL(savingsInfo.diff)} ({savingsInfo.pct}%)
+													</strong>
+												</div>
+											)}
+											{form.dataCompra && (
+												<div className="gvh-coll-stat">
+													<span>Comprado em</span>
+													<strong>
+														<CalendarIcon size={12} /> {formatIsoDatePt(form.dataCompra)}
+													</strong>
+												</div>
+											)}
+										</div>
+									</div>
+								)}
+							</div>
+						) : (
+							/* ==================== UNLOCKED EDIT MODE ==================== */
+							<>
+								<div className="gvh-studio-tabs">
+									{(
+										[
+											["geral", "Visão Geral"],
+											["plataformas", "Plataformas & Dados"],
+											["colecao", "Coleção & Financeiro"],
+											["midia", "Mídia (SteamGridDB)"],
+										] as Array<[DetailTab, string]>
+									).map(([id, label]) => (
+										<button
+											key={id}
+											type="button"
+											className={`gvh-tab-btn ${tab === id ? "is-active" : ""}`}
+											onClick={() => setTab(id)}
+										>
+											{id === "midia" && <ImageIcon size={13} />}
+											<span>{label}</span>
 										</button>
 									))}
 								</div>
-							</div>
-						</div>
 
-						<button
-							type="button"
-							className={`gvh-danger-btn gvh-left-trash ${confirmTrash ? "is-confirm" : ""}`}
-							onClick={() => void handleTrash()}
-						>
-							<TrashIcon size={14} />
-							<span>{confirmTrash ? "Confirmar exclusão?" : "Mover para lixeira"}</span>
-						</button>
-					</aside>
-
-					{/* CENTER COLUMN: Main Tabbed Workspace */}
-					<main className="gvh-studio-center">
-						<div className="gvh-studio-tabs">
-							{(
-								[
-									["geral", "Visão Geral"],
-									["plataformas", "Plataformas & Dados"],
-									["colecao", "Coleção & Financeiro"],
-									["midia", "Mídia (SteamGridDB)"],
-								] as Array<[DetailTab, string]>
-							).map(([id, label]) => (
-								<button
-									key={id}
-									type="button"
-									className={`gvh-tab-btn ${tab === id ? "is-active" : ""}`}
-									onClick={() => setTab(id)}
-								>
-									{id === "midia" && <ImageIcon size={13} />}
-									<span>{label}</span>
-								</button>
-							))}
-						</div>
-
-						<div className="gvh-studio-center-scroll">
-							{tab === "geral" && (
-								<div className="gvh-form-stack">
-									{/* Card 1: Core Identity */}
-									<div className="gvh-studio-panel">
-										<div className="gvh-form-grid-2">
-											<label className="gvh-field">
-												<span>Título</span>
-												<input
-													type="text"
-													value={form.title}
-													onChange={(e) => setForm((p) => ({ ...p, title: e.target.value }))}
-												/>
-											</label>
-											<label className="gvh-field">
-												<span>Franquia</span>
-												<input
-													type="text"
-													placeholder="Ex.: Grand Theft Auto, Zelda..."
-													value={form.franquia}
-													onChange={(e) => setForm((p) => ({ ...p, franquia: e.target.value }))}
-												/>
-											</label>
-										</div>
-
-										<div className="gvh-form-grid-2">
-											<label className="gvh-field">
-												<span>Data de lançamento</span>
-												<input
-													type="date"
-													value={form.dataLancamento}
-													onChange={(e) =>
-														setForm((p) => ({ ...p, dataLancamento: e.target.value }))
-													}
-												/>
-											</label>
-											<div className="gvh-field">
-												<span>Modo</span>
-												<div className="gvh-chip-group">
-													{GAME_MODES.map((m) => (
-														<button
-															key={m}
-															type="button"
-															className={`gvh-chip ${form.modo === m ? "is-active" : ""}`}
-															onClick={() =>
-																setForm((p) => ({ ...p, modo: p.modo === m ? "" : m }))
+								<div className="gvh-studio-center-scroll">
+									{tab === "geral" && (
+										<div className="gvh-form-stack">
+											<div className="gvh-studio-panel">
+												<div className="gvh-form-grid-2">
+													<label className="gvh-field">
+														<span>Título</span>
+														<input
+															type="text"
+															value={form.title}
+															onChange={(e) => setForm((p) => ({ ...p, title: e.target.value }))}
+														/>
+													</label>
+													<label className="gvh-field">
+														<span>Franquia</span>
+														<input
+															type="text"
+															placeholder="Ex.: Grand Theft Auto, Zelda..."
+															value={form.franquia}
+															onChange={(e) =>
+																setForm((p) => ({ ...p, franquia: e.target.value }))
 															}
-														>
-															{m}
-														</button>
-													))}
+														/>
+													</label>
 												</div>
-											</div>
-										</div>
 
-										<div className="gvh-field">
-											<span>Gêneros</span>
-											<div className="gvh-chip-group">
-												{form.generos.map((g) => (
-													<button
-														key={g}
-														type="button"
-														className="gvh-chip is-active"
-														onClick={() => removeGenre(g)}
-														title="Clique para remover"
-													>
-														{g} <XIcon size={10} />
-													</button>
-												))}
-												<button
-													type="button"
-													className="gvh-chip is-subtle"
-													onClick={() => setTab("plataformas")}
-												>
-													+ Editar gêneros
-												</button>
-											</div>
-										</div>
-									</div>
-
-									{/* Card 2: Status, Rating & Tracking (Lorebase centerpiece!) */}
-									<div className="gvh-studio-panel">
-										<div className="gvh-panel-head">
-											<span className="gvh-panel-label">STATUS & AVALIAÇÃO</span>
-											<span className="gvh-panel-sub">PROGRESSO</span>
-										</div>
-
-										<div className="gvh-status-grid">
-											{GAME_STATUSES.map((st) => {
-												const active = form.status === st.value;
-												return (
-													<button
-														key={st.value}
-														type="button"
-														className={`gvh-status-choice ${active ? "is-active" : ""}`}
-														style={
-															active
-																? ({ "--gvh-choice-color": st.color } as React.CSSProperties)
-																: undefined
-														}
-														onClick={() =>
-															setForm((p) => ({
-																...p,
-																status: p.status === st.value ? "" : st.value,
-															}))
-														}
-													>
-														<span className="gvh-dot" style={{ backgroundColor: st.color }} />
-														<span>{st.label}</span>
-													</button>
-												);
-											})}
-										</div>
-
-										{/* Rating Section (0-10 step 0.5 with glowing progress bar) */}
-										<div className="gvh-rating-block">
-											<div className="gvh-rating-header">
-												<span className="gvh-panel-label">NOTA PESSOAL (0 A 10)</span>
-												<div className="gvh-rating-head-right">
-													<strong style={{ color: ratingColor, fontSize: "15px" }}>
-														{form.nota !== null ? `★ ${form.nota.toFixed(1)} / 10` : "Sem nota"}
-													</strong>
-													{form.nota !== null && (
-														<button
-															type="button"
-															className="gvh-quick-btn"
-															onClick={() => setForm((p) => ({ ...p, nota: null }))}
-														>
-															Limpar
-														</button>
-													)}
-												</div>
-											</div>
-
-											<div className="gvh-rating-controls">
-												<input
-													type="range"
-													min={0}
-													max={10}
-													step={0.5}
-													value={form.nota ?? 0}
-													onChange={(e) => setForm((p) => ({ ...p, nota: Number(e.target.value) }))}
-												/>
-												<input
-													type="number"
-													min={0}
-													max={10}
-													step={0.5}
-													className="gvh-rating-num"
-													value={form.nota ?? ""}
-													placeholder="—"
-													onChange={(e) => {
-														const v = e.target.value;
-														setForm((p) => ({
-															...p,
-															nota: v === "" ? null : Math.min(10, Math.max(0, Number(v))),
-														}));
-													}}
-												/>
-											</div>
-
-											<div className="gvh-chip-group">
-												{[5, 6, 7, 7.5, 8, 8.5, 9, 9.5, 10].map((v) => (
-													<button
-														key={v}
-														type="button"
-														className={`gvh-chip ${form.nota === v ? "is-active" : ""}`}
-														onClick={() => setForm((p) => ({ ...p, nota: v }))}
-													>
-														<StarIcon size={11} /> {v}
-													</button>
-												))}
-											</div>
-										</div>
-
-										{/* Tracking Numbers + Dates with "Hoje" button */}
-										<div className="gvh-form-grid-2">
-											<label className="gvh-field">
-												<span>Horas jogadas</span>
-												<input
-													type="number"
-													min={0}
-													step={0.5}
-													value={form.tempoJogadoHoras}
-													onChange={(e) =>
-														setForm((p) => ({
-															...p,
-															tempoJogadoHoras: Math.max(0, Number(e.target.value) || 0),
-														}))
-													}
-												/>
-											</label>
-											<label className="gvh-field">
-												<span>Vezes que zerei</span>
-												<input
-													type="number"
-													min={0}
-													step={1}
-													value={form.vezesQueZerei}
-													onChange={(e) =>
-														setForm((p) => ({
-															...p,
-															vezesQueZerei: Math.max(0, Math.round(Number(e.target.value) || 0)),
-														}))
-													}
-												/>
-											</label>
-										</div>
-
-										<div className="gvh-form-grid-3">
-											<div className="gvh-field">
-												<span>Data de início</span>
-												<div className="gvh-date-with-today">
-													<input
-														type="date"
-														value={form.dataInicio}
-														onChange={(e) => setForm((p) => ({ ...p, dataInicio: e.target.value }))}
-													/>
-													<button
-														type="button"
-														className="gvh-today-btn"
-														onClick={() => setForm((p) => ({ ...p, dataInicio: today }))}
-													>
-														Hoje
-													</button>
-												</div>
-											</div>
-											<div className="gvh-field">
-												<span>Data de término</span>
-												<div className="gvh-date-with-today">
-													<input
-														type="date"
-														value={form.dataFim}
-														onChange={(e) => setForm((p) => ({ ...p, dataFim: e.target.value }))}
-													/>
-													<button
-														type="button"
-														className="gvh-today-btn"
-														onClick={() => setForm((p) => ({ ...p, dataFim: today }))}
-													>
-														Hoje
-													</button>
-												</div>
-											</div>
-											<div className="gvh-field">
-												<span>Última sessão</span>
-												<div className="gvh-date-with-today">
-													<input
-														type="date"
-														value={form.ultimaSessao}
-														onChange={(e) =>
-															setForm((p) => ({ ...p, ultimaSessao: e.target.value }))
-														}
-													/>
-													<button
-														type="button"
-														className="gvh-today-btn"
-														onClick={() => setForm((p) => ({ ...p, ultimaSessao: today }))}
-													>
-														Hoje
-													</button>
-												</div>
-											</div>
-										</div>
-									</div>
-
-									{/* Card 3: Review / Notes */}
-									<div className="gvh-studio-panel">
-										<label className="gvh-field">
-											<span>Observações / Review</span>
-											<textarea
-												rows={4}
-												placeholder="Suas impressões, memórias, pontos fortes/fracos..."
-												value={form.observacoes}
-												onChange={(e) => setForm((p) => ({ ...p, observacoes: e.target.value }))}
-											/>
-										</label>
-									</div>
-								</div>
-							)}
-
-							{tab === "plataformas" && (
-								<div className="gvh-form-stack">
-									<div className="gvh-studio-panel">
-										<div className="gvh-panel-label">PLATAFORMAS (MULTI-SELECT)</div>
-										<div className="gvh-platform-picker is-flat">
-											{consoleFamiliesToSelect.map((fam) => (
-												<div key={fam.id} className="gvh-platform-group">
-													<div className="gvh-platform-group-title" style={{ color: fam.color }}>
-														<ConsoleFamilyIcon family={fam.id} size={13} />
-														<span>{fam.label}</span>
-													</div>
-													<div className="gvh-chip-group">
-														{fam.consoles.map((c) => {
-															const active = form.plataformas.includes(c);
-															return (
+												<div className="gvh-form-grid-2">
+													<label className="gvh-field">
+														<span>Data de lançamento</span>
+														<input
+															type="date"
+															value={form.dataLancamento}
+															onChange={(e) =>
+																setForm((p) => ({ ...p, dataLancamento: e.target.value }))
+															}
+														/>
+													</label>
+													<div className="gvh-field">
+														<span>Modo</span>
+														<div className="gvh-chip-group">
+															{GAME_MODES.map((m) => (
 																<button
-																	key={c}
+																	key={m}
 																	type="button"
-																	className={`gvh-chip ${active ? "is-active" : ""}`}
-																	style={active ? { borderColor: fam.color } : undefined}
-																	onClick={() => togglePlatform(c)}
+																	className={`gvh-chip ${form.modo === m ? "is-active" : ""}`}
+																	onClick={() =>
+																		setForm((p) => ({ ...p, modo: p.modo === m ? "" : m }))
+																	}
 																>
-																	{c}
+																	{m}
 																</button>
-															);
-														})}
+															))}
+														</div>
 													</div>
 												</div>
-											))}
-										</div>
-									</div>
 
-									<div className="gvh-studio-panel">
-										<div className="gvh-panel-label">GÊNEROS (PADRÃO RAWG EM INGLÊS)</div>
-										<div className="gvh-chip-group">
-											{form.generos.map((g) => (
-												<button
-													key={g}
-													type="button"
-													className="gvh-chip is-active"
-													onClick={() => removeGenre(g)}
-												>
-													{g} <XIcon size={10} />
-												</button>
-											))}
-										</div>
-										<div className="gvh-inline-add">
-											<input
-												type="text"
-												placeholder="Adicionar gênero (ex.: RPG, Action, Horror)..."
-												value={genreInput}
-												onChange={(e) => setGenreInput(e.target.value)}
-												onKeyDown={(e) => {
-													if (e.key === "Enter") {
-														e.preventDefault();
-														addGenre(genreInput);
-													}
-												}}
-											/>
-											<button
-												type="button"
-												className="gvh-secondary-btn"
-												onClick={() => addGenre(genreInput)}
-											>
-												Adicionar
-											</button>
-										</div>
-										<div className="gvh-chip-group gvh-genre-suggestions">
-											{RAWG_STANDARD_GENRES.filter(
-												(g) => !form.generos.some((x) => x.toLowerCase() === g.toLowerCase())
-											)
-												.slice(0, 18)
-												.map((g) => (
-													<button
-														key={g}
-														type="button"
-														className="gvh-chip is-subtle"
-														onClick={() => addGenre(g)}
-													>
-														+ {g}
-													</button>
-												))}
-										</div>
-									</div>
-
-									<div className="gvh-studio-panel">
-										<div className="gvh-panel-label">ESTÚDIOS & METADADOS RAWG</div>
-										<div className="gvh-form-grid-2">
-											<label className="gvh-field">
-												<span>Desenvolvedora(s) (separar por vírgula)</span>
-												<input
-													type="text"
-													value={devText}
-													onChange={(e) => setDevText(e.target.value)}
-												/>
-											</label>
-											<label className="gvh-field">
-												<span>Publicadora(s) (separar por vírgula)</span>
-												<input
-													type="text"
-													value={pubText}
-													onChange={(e) => setPubText(e.target.value)}
-												/>
-											</label>
-										</div>
-										<div className="gvh-form-grid-2">
-											<label className="gvh-field">
-												<span>Metacritic (0–100)</span>
-												<input
-													type="number"
-													min={0}
-													max={100}
-													step={1}
-													placeholder="—"
-													value={form.metacritic ?? ""}
-													onChange={(e) =>
-														setForm((p) => ({
-															...p,
-															metacritic:
-																e.target.value === ""
-																	? null
-																	: Math.min(100, Math.max(0, Math.round(Number(e.target.value)))),
-														}))
-													}
-												/>
-											</label>
-											<label className="gvh-field">
-												<span>Tempo estimado (horas — RAWG)</span>
-												<input
-													type="number"
-													min={0}
-													step={1}
-													placeholder="—"
-													value={form.tempoEstimadoHoras ?? ""}
-													onChange={(e) =>
-														setForm((p) => ({
-															...p,
-															tempoEstimadoHoras:
-																e.target.value === "" ? null : Math.max(0, Number(e.target.value)),
-														}))
-													}
-												/>
-											</label>
-										</div>
-									</div>
-								</div>
-							)}
-
-							{tab === "colecao" && (
-								<div className="gvh-form-stack">
-									<div className="gvh-studio-panel">
-										<div className="gvh-panel-label">COLEÇÃO & FINANCEIRO</div>
-										<div className="gvh-field">
-											<span>Formato da mídia</span>
-											<div className="gvh-chip-group">
-												{MEDIA_FORMATS.map((mf) => (
-													<button
-														key={mf}
-														type="button"
-														className={`gvh-chip ${form.midiaJogo === mf ? "is-active" : ""}`}
-														onClick={() =>
-															setForm((p) => ({ ...p, midiaJogo: p.midiaJogo === mf ? "" : mf }))
-														}
-													>
-														{mf}
-													</button>
-												))}
-											</div>
-										</div>
-
-										<div className="gvh-form-grid-3">
-											<label className="gvh-field">
-												<span>Valor do jogo (R$)</span>
-												<input
-													type="number"
-													min={0}
-													step={0.01}
-													placeholder="0.00"
-													value={form.valorJogo ?? ""}
-													onChange={(e) =>
-														setForm((p) => ({
-															...p,
-															valorJogo: e.target.value === "" ? null : Number(e.target.value),
-														}))
-													}
-												/>
-											</label>
-											<label className="gvh-field">
-												<span>Valor pago (R$)</span>
-												<input
-													type="number"
-													min={0}
-													step={0.01}
-													placeholder="0.00"
-													value={form.valorPago ?? ""}
-													onChange={(e) =>
-														setForm((p) => ({
-															...p,
-															valorPago: e.target.value === "" ? null : Number(e.target.value),
-														}))
-													}
-												/>
-											</label>
-											<div className="gvh-field">
-												<span>Data de compra</span>
-												<div className="gvh-date-with-today">
-													<input
-														type="date"
-														value={form.dataCompra}
-														onChange={(e) => setForm((p) => ({ ...p, dataCompra: e.target.value }))}
-													/>
-													<button
-														type="button"
-														className="gvh-today-btn"
-														onClick={() => setForm((p) => ({ ...p, dataCompra: today }))}
-													>
-														Hoje
-													</button>
+												<div className="gvh-field">
+													<span>Gêneros</span>
+													<div className="gvh-chip-group">
+														{form.generos.map((g) => (
+															<button
+																key={g}
+																type="button"
+																className="gvh-chip is-active"
+																onClick={() => removeGenre(g)}
+																title="Clique para remover"
+															>
+																{g} <XIcon size={10} />
+															</button>
+														))}
+														<button
+															type="button"
+															className="gvh-chip is-subtle"
+															onClick={() => setTab("plataformas")}
+														>
+															+ Editar gêneros
+														</button>
+													</div>
 												</div>
 											</div>
-										</div>
 
-										{savingsInfo && savingsInfo.diff > 0 && (
-											<div className="gvh-savings-callout">
-												Economia nesta compra:{" "}
-												<strong>
-													{savingsInfo.diff.toLocaleString("pt-BR", {
-														style: "currency",
-														currency: "BRL",
+											<div className="gvh-studio-panel">
+												<div className="gvh-panel-head">
+													<span className="gvh-panel-label">STATUS & AVALIAÇÃO</span>
+													<span className="gvh-panel-sub">PROGRESSO</span>
+												</div>
+
+												<div className="gvh-status-grid">
+													{GAME_STATUSES.map((st) => {
+														const active = form.status === st.value;
+														return (
+															<button
+																key={st.value}
+																type="button"
+																className={`gvh-status-choice ${active ? "is-active" : ""}`}
+																style={
+																	active
+																		? ({ "--gvh-choice-color": st.color } as React.CSSProperties)
+																		: undefined
+																}
+																onClick={() =>
+																	setForm((p) => ({
+																		...p,
+																		status: p.status === st.value ? "" : st.value,
+																	}))
+																}
+															>
+																<span className="gvh-dot" style={{ backgroundColor: st.color }} />
+																<span>{st.label}</span>
+															</button>
+														);
 													})}
-												</strong>{" "}
-												({savingsInfo.pct}% de desconto)
-											</div>
-										)}
-									</div>
-								</div>
-							)}
+												</div>
 
-							{tab === "midia" && (
-								<div className="gvh-form-stack">
-									<div className="gvh-studio-panel">
-										<div className="gvh-media-controls">
-											<div className="gvh-chip-group">
-												<button
-													type="button"
-													className={`gvh-chip ${sgdbKind === "cover" ? "is-active" : ""}`}
-													onClick={() => handleSwitchSgdbKind("cover")}
-												>
-													Pôster Vertical (600×900)
-												</button>
-												<button
-													type="button"
-													className={`gvh-chip ${sgdbKind === "hero" ? "is-active" : ""}`}
-													onClick={() => handleSwitchSgdbKind("hero")}
-												>
-													Banner Hero (Opcional)
-												</button>
+												<div className="gvh-rating-block">
+													<div className="gvh-rating-header">
+														<span className="gvh-panel-label">NOTA PESSOAL (0 A 10)</span>
+														<div className="gvh-rating-head-right">
+															<strong style={{ color: ratingColor, fontSize: "15px" }}>
+																{form.nota !== null ? `★ ${form.nota.toFixed(1)} / 10` : "Sem nota"}
+															</strong>
+															{form.nota !== null && (
+																<button
+																	type="button"
+																	className="gvh-quick-btn"
+																	onClick={() => setForm((p) => ({ ...p, nota: null }))}
+																>
+																	Limpar
+																</button>
+															)}
+														</div>
+													</div>
+
+													<div className="gvh-rating-controls">
+														<input
+															type="range"
+															min={0}
+															max={10}
+															step={0.5}
+															value={form.nota ?? 0}
+															onChange={(e) =>
+																setForm((p) => ({ ...p, nota: Number(e.target.value) }))
+															}
+														/>
+														<input
+															type="number"
+															min={0}
+															max={10}
+															step={0.5}
+															className="gvh-rating-num"
+															value={form.nota ?? ""}
+															placeholder="—"
+															onChange={(e) => {
+																const v = e.target.value;
+																setForm((p) => ({
+																	...p,
+																	nota: v === "" ? null : Math.min(10, Math.max(0, Number(v))),
+																}));
+															}}
+														/>
+													</div>
+
+													<div className="gvh-chip-group">
+														{[5, 6, 7, 7.5, 8, 8.5, 9, 9.5, 10].map((v) => (
+															<button
+																key={v}
+																type="button"
+																className={`gvh-chip ${form.nota === v ? "is-active" : ""}`}
+																onClick={() => setForm((p) => ({ ...p, nota: v }))}
+															>
+																<StarIcon size={11} /> {v}
+															</button>
+														))}
+													</div>
+												</div>
+
+												<div className="gvh-form-grid-2">
+													<label className="gvh-field">
+														<span>Horas jogadas</span>
+														<input
+															type="number"
+															min={0}
+															step={0.5}
+															value={form.tempoJogadoHoras}
+															onChange={(e) =>
+																setForm((p) => ({
+																	...p,
+																	tempoJogadoHoras: Math.max(0, Number(e.target.value) || 0),
+																}))
+															}
+														/>
+													</label>
+													<label className="gvh-field">
+														<span>Vezes que zerei</span>
+														<input
+															type="number"
+															min={0}
+															step={1}
+															value={form.vezesQueZerei}
+															onChange={(e) =>
+																setForm((p) => ({
+																	...p,
+																	vezesQueZerei: Math.max(
+																		0,
+																		Math.round(Number(e.target.value) || 0)
+																	),
+																}))
+															}
+														/>
+													</label>
+												</div>
+
+												<div className="gvh-form-grid-3">
+													<div className="gvh-field">
+														<span>Data de início</span>
+														<div className="gvh-date-with-today">
+															<input
+																type="date"
+																value={form.dataInicio}
+																onChange={(e) =>
+																	setForm((p) => ({ ...p, dataInicio: e.target.value }))
+																}
+															/>
+															<button
+																type="button"
+																className="gvh-today-btn"
+																onClick={() => setForm((p) => ({ ...p, dataInicio: today }))}
+															>
+																Hoje
+															</button>
+														</div>
+													</div>
+													<div className="gvh-field">
+														<span>Data de término</span>
+														<div className="gvh-date-with-today">
+															<input
+																type="date"
+																value={form.dataFim}
+																onChange={(e) => setForm((p) => ({ ...p, dataFim: e.target.value }))}
+															/>
+															<button
+																type="button"
+																className="gvh-today-btn"
+																onClick={() => setForm((p) => ({ ...p, dataFim: today }))}
+															>
+																Hoje
+															</button>
+														</div>
+													</div>
+													<div className="gvh-field">
+														<span>Última sessão</span>
+														<div className="gvh-date-with-today">
+															<input
+																type="date"
+																value={form.ultimaSessao}
+																onChange={(e) =>
+																	setForm((p) => ({ ...p, ultimaSessao: e.target.value }))
+																}
+															/>
+															<button
+																type="button"
+																className="gvh-today-btn"
+																onClick={() => setForm((p) => ({ ...p, ultimaSessao: today }))}
+															>
+																Hoje
+															</button>
+														</div>
+													</div>
+												</div>
 											</div>
 
-											<div className="gvh-inline-add">
-												<input
-													type="text"
-													value={sgdbQuery}
-													placeholder="Buscar jogo no SteamGridDB..."
-													onChange={(e) => setSgdbQuery(e.target.value)}
-													onKeyDown={(e) => {
-														if (e.key === "Enter") {
-															e.preventDefault();
-															void runSgdbSearch(sgdbQuery, sgdbKind);
+											<div className="gvh-studio-panel">
+												<label className="gvh-field">
+													<span>Observações / Review</span>
+													<textarea
+														rows={4}
+														placeholder="Suas impressões, memórias, pontos fortes/fracos..."
+														value={form.observacoes}
+														onChange={(e) =>
+															setForm((p) => ({ ...p, observacoes: e.target.value }))
 														}
-													}}
-												/>
-												<button
-													type="button"
-													className="gvh-add-btn"
-													disabled={sgdbLoading}
-													onClick={() => void runSgdbSearch(sgdbQuery, sgdbKind)}
-												>
-													<SearchIcon size={14} />
-													<span>{sgdbLoading ? "Buscando..." : "Buscar"}</span>
-												</button>
+													/>
+												</label>
 											</div>
 										</div>
+									)}
 
-										{sgdbGames.length > 1 && (
-											<div className="gvh-field">
-												<span>Correspondências no SteamGridDB</span>
-												<div className="gvh-chip-group">
-													{sgdbGames.slice(0, 6).map((sg) => (
-														<button
-															key={sg.id}
-															type="button"
-															className={`gvh-chip ${selectedSgdbGameId === sg.id ? "is-active" : ""}`}
-															onClick={() => void loadSgdbImagesForGame(sg.id, sgdbKind)}
-														>
-															{sg.name}
-														</button>
+									{tab === "plataformas" && (
+										<div className="gvh-form-stack">
+											<div className="gvh-studio-panel">
+												<div className="gvh-panel-label">PLATAFORMAS (MULTI-SELECT)</div>
+												<div className="gvh-platform-picker is-flat">
+													{consoleFamiliesToSelect.map((fam) => (
+														<div key={fam.id} className="gvh-platform-group">
+															<div
+																className="gvh-platform-group-title"
+																style={{ color: fam.color }}
+															>
+																<ConsoleFamilyIcon family={fam.id} size={13} />
+																<span>{fam.label}</span>
+															</div>
+															<div className="gvh-chip-group">
+																{fam.consoles.map((c) => {
+																	const active = form.plataformas.includes(c);
+																	return (
+																		<button
+																			key={c}
+																			type="button"
+																			className={`gvh-chip ${active ? "is-active" : ""}`}
+																			style={active ? { borderColor: fam.color } : undefined}
+																			onClick={() => togglePlatform(c)}
+																		>
+																			{c}
+																		</button>
+																	);
+																})}
+															</div>
+														</div>
 													))}
 												</div>
 											</div>
-										)}
 
-										{sgdbError && <div className="gvh-error-box">{sgdbError}</div>}
-
-										{sgdbImages.length > 0 && (
-											<div
-												className={
-													sgdbKind === "cover" ? "gvh-sgdb-grid" : "gvh-sgdb-hero-grid"
-												}
-											>
-												{sgdbImages.slice(0, 18).map((img) => (
+											<div className="gvh-studio-panel">
+												<div className="gvh-panel-label">GÊNEROS (PADRÃO RAWG EM INGLÊS)</div>
+												<div className="gvh-chip-group">
+													{form.generos.map((g) => (
+														<button
+															key={g}
+															type="button"
+															className="gvh-chip is-active"
+															onClick={() => removeGenre(g)}
+														>
+															{g} <XIcon size={10} />
+														</button>
+													))}
+												</div>
+												<div className="gvh-inline-add">
+													<input
+														type="text"
+														placeholder="Adicionar gênero (ex.: RPG, Action, Horror)..."
+														value={genreInput}
+														onChange={(e) => setGenreInput(e.target.value)}
+														onKeyDown={(e) => {
+															if (e.key === "Enter") {
+																e.preventDefault();
+																addGenre(genreInput);
+															}
+														}}
+													/>
 													<button
-														key={img.id}
 														type="button"
-														className={`gvh-sgdb-item ${downloadingImgId === img.id ? "is-loading" : ""}`}
-														disabled={downloadingImgId !== null}
-														onClick={() => void handlePickSgdbImage(img)}
-														title={`Usar esta arte (${img.width}×${img.height})`}
+														className="gvh-secondary-btn"
+														onClick={() => addGenre(genreInput)}
 													>
-														<img src={img.thumb} alt="" loading="lazy" />
-														<span className="gvh-sgdb-dim">
-															{downloadingImgId === img.id
-																? "Baixando..."
-																: `${img.width}×${img.height}`}
-														</span>
+														Adicionar
 													</button>
-												))}
+												</div>
+												<div className="gvh-chip-group gvh-genre-suggestions">
+													{RAWG_STANDARD_GENRES.filter(
+														(g) =>
+															!form.generos.some((x) => x.toLowerCase() === g.toLowerCase())
+													)
+														.slice(0, 18)
+														.map((g) => (
+															<button
+																key={g}
+																type="button"
+																className="gvh-chip is-subtle"
+																onClick={() => addGenre(g)}
+															>
+																+ {g}
+															</button>
+														))}
+												</div>
 											</div>
-										)}
 
-										<div className="gvh-form-grid-2">
-											<label className="gvh-field">
-												<span>Caminho da capa (cover)</span>
-												<input
-													type="text"
-													value={form.cover}
-													placeholder="assets/covers/meu-jogo.png"
-													onChange={(e) => setForm((p) => ({ ...p, cover: e.target.value }))}
-												/>
-											</label>
-											<label className="gvh-field">
-												<span>Caminho do banner hero (opcional)</span>
-												<input
-													type="text"
-													value={form.hero}
-													placeholder="Deixe vazio para backdrop blur automático"
-													onChange={(e) => setForm((p) => ({ ...p, hero: e.target.value }))}
-												/>
-											</label>
+											<div className="gvh-studio-panel">
+												<div className="gvh-panel-label">ESTÚDIOS & METADADOS RAWG</div>
+												<div className="gvh-form-grid-2">
+													<label className="gvh-field">
+														<span>Desenvolvedora(s) (separar por vírgula)</span>
+														<input
+															type="text"
+															value={devText}
+															onChange={(e) => setDevText(e.target.value)}
+														/>
+													</label>
+													<label className="gvh-field">
+														<span>Publicadora(s) (separar por vírgula)</span>
+														<input
+															type="text"
+															value={pubText}
+															onChange={(e) => setPubText(e.target.value)}
+														/>
+													</label>
+												</div>
+												<div className="gvh-form-grid-2">
+													<label className="gvh-field">
+														<span>Metacritic (0–100)</span>
+														<input
+															type="number"
+															min={0}
+															max={100}
+															step={1}
+															placeholder="—"
+															value={form.metacritic ?? ""}
+															onChange={(e) =>
+																setForm((p) => ({
+																	...p,
+																	metacritic:
+																		e.target.value === ""
+																			? null
+																			: Math.min(100, Math.max(0, Math.round(Number(e.target.value)))),
+																}))
+															}
+														/>
+													</label>
+													<label className="gvh-field">
+														<span>Tempo estimado (horas — RAWG)</span>
+														<input
+															type="number"
+															min={0}
+															step={1}
+															placeholder="—"
+															value={form.tempoEstimadoHoras ?? ""}
+															onChange={(e) =>
+																setForm((p) => ({
+																	...p,
+																	tempoEstimadoHoras:
+																		e.target.value === ""
+																			? null
+																			: Math.max(0, Number(e.target.value)),
+																}))
+															}
+														/>
+													</label>
+												</div>
+											</div>
 										</div>
-									</div>
+									)}
+
+									{tab === "colecao" && (
+										<div className="gvh-form-stack">
+											<div className="gvh-studio-panel">
+												<div className="gvh-panel-label">COLEÇÃO & FINANCEIRO</div>
+												<div className="gvh-field">
+													<span>Formato da mídia</span>
+													<div className="gvh-chip-group">
+														{MEDIA_FORMATS.map((mf) => (
+															<button
+																key={mf}
+																type="button"
+																className={`gvh-chip ${form.midiaJogo === mf ? "is-active" : ""}`}
+																onClick={() =>
+																	setForm((p) => ({
+																		...p,
+																		midiaJogo: p.midiaJogo === mf ? "" : mf,
+																	}))
+																}
+															>
+																{mf}
+															</button>
+														))}
+													</div>
+												</div>
+
+												<div className="gvh-form-grid-3">
+													<label className="gvh-field">
+														<span>Valor do jogo (R$)</span>
+														<input
+															type="number"
+															min={0}
+															step={0.01}
+															placeholder="0.00"
+															value={form.valorJogo ?? ""}
+															onChange={(e) =>
+																setForm((p) => ({
+																	...p,
+																	valorJogo: e.target.value === "" ? null : Number(e.target.value),
+																}))
+															}
+														/>
+													</label>
+													<label className="gvh-field">
+														<span>Valor pago (R$)</span>
+														<input
+															type="number"
+															min={0}
+															step={0.01}
+															placeholder="0.00"
+															value={form.valorPago ?? ""}
+															onChange={(e) =>
+																setForm((p) => ({
+																	...p,
+																	valorPago: e.target.value === "" ? null : Number(e.target.value),
+																}))
+															}
+														/>
+													</label>
+													<div className="gvh-field">
+														<span>Data de compra</span>
+														<div className="gvh-date-with-today">
+															<input
+																type="date"
+																value={form.dataCompra}
+																onChange={(e) =>
+																	setForm((p) => ({ ...p, dataCompra: e.target.value }))
+																}
+															/>
+															<button
+																type="button"
+																className="gvh-today-btn"
+																onClick={() => setForm((p) => ({ ...p, dataCompra: today }))}
+															>
+																Hoje
+															</button>
+														</div>
+													</div>
+												</div>
+
+												{savingsInfo && savingsInfo.diff > 0 && (
+													<div className="gvh-savings-callout">
+														Economia nesta compra:{" "}
+														<strong>{formatBRL(savingsInfo.diff)}</strong> ({savingsInfo.pct}% de
+														desconto)
+													</div>
+												)}
+											</div>
+										</div>
+									)}
+
+									{tab === "midia" && (
+										<div className="gvh-form-stack">
+											<div className="gvh-studio-panel">
+												<div className="gvh-media-controls">
+													<div className="gvh-chip-group">
+														<button
+															type="button"
+															className={`gvh-chip ${sgdbKind === "cover" ? "is-active" : ""}`}
+															onClick={() => handleSwitchSgdbKind("cover")}
+														>
+															Pôster Vertical (600×900)
+														</button>
+														<button
+															type="button"
+															className={`gvh-chip ${sgdbKind === "hero" ? "is-active" : ""}`}
+															onClick={() => handleSwitchSgdbKind("hero")}
+														>
+															Banner Hero (Opcional)
+														</button>
+													</div>
+
+													<div className="gvh-inline-add">
+														<input
+															type="text"
+															value={sgdbQuery}
+															placeholder="Buscar jogo no SteamGridDB..."
+															onChange={(e) => setSgdbQuery(e.target.value)}
+															onKeyDown={(e) => {
+																if (e.key === "Enter") {
+																	e.preventDefault();
+																	void runSgdbSearch(sgdbQuery, sgdbKind);
+																}
+															}}
+														/>
+														<button
+															type="button"
+															className="gvh-add-btn"
+															disabled={sgdbLoading}
+															onClick={() => void runSgdbSearch(sgdbQuery, sgdbKind)}
+														>
+															<SearchIcon size={14} />
+															<span>{sgdbLoading ? "Buscando..." : "Buscar"}</span>
+														</button>
+													</div>
+												</div>
+
+												{sgdbGames.length > 1 && (
+													<div className="gvh-field">
+														<span>Correspondências no SteamGridDB</span>
+														<div className="gvh-chip-group">
+															{sgdbGames.slice(0, 6).map((sg) => (
+																<button
+																	key={sg.id}
+																	type="button"
+																	className={`gvh-chip ${selectedSgdbGameId === sg.id ? "is-active" : ""}`}
+																	onClick={() => void loadSgdbImagesForGame(sg.id, sgdbKind)}
+																>
+																	{sg.name}
+																</button>
+															))}
+														</div>
+													</div>
+												)}
+
+												{sgdbError && <div className="gvh-error-box">{sgdbError}</div>}
+
+												{sgdbImages.length > 0 && (
+													<div
+														className={
+															sgdbKind === "cover" ? "gvh-sgdb-grid" : "gvh-sgdb-hero-grid"
+														}
+													>
+														{sgdbImages.slice(0, 18).map((img) => (
+															<button
+																key={img.id}
+																type="button"
+																className={`gvh-sgdb-item ${downloadingImgId === img.id ? "is-loading" : ""}`}
+																disabled={downloadingImgId !== null}
+																onClick={() => void handlePickSgdbImage(img)}
+																title={`Usar esta arte (${img.width}×${img.height})`}
+															>
+																<img src={img.thumb} alt="" loading="lazy" />
+																<span className="gvh-sgdb-dim">
+																	{downloadingImgId === img.id
+																		? "Baixando..."
+																		: `${img.width}×${img.height}`}
+																</span>
+															</button>
+														))}
+													</div>
+												)}
+
+												<div className="gvh-form-grid-2">
+													<label className="gvh-field">
+														<span>Caminho da capa (cover)</span>
+														<input
+															type="text"
+															value={form.cover}
+															placeholder="assets/covers/meu-jogo.png"
+															onChange={(e) => setForm((p) => ({ ...p, cover: e.target.value }))}
+														/>
+													</label>
+													<label className="gvh-field">
+														<span>Caminho do banner hero (opcional)</span>
+														<input
+															type="text"
+															value={form.hero}
+															placeholder="Deixe vazio para backdrop blur automático"
+															onChange={(e) => setForm((p) => ({ ...p, hero: e.target.value }))}
+														/>
+													</label>
+												</div>
+											</div>
+										</div>
+									)}
 								</div>
-							)}
-						</div>
+							</>
+						)}
 					</main>
 
-					{/* RIGHT COLUMN: Lorebase-style Metadata & Quick-Filter Sidebar */}
+					{/* RIGHT COLUMN: Metadata & Quick-Filter Sidebar */}
 					<aside className="gvh-studio-right">
-						{/* Community Rating (Metacritic + RAWG Score) & Playtime Card with Refresh */}
+						{/* Community Rating & Duration Card */}
 						<div className="gvh-studio-panel">
 							<div className="gvh-panel-head">
 								<span className="gvh-panel-label">CRÍTICA & DURAÇÃO</span>
@@ -1411,16 +1758,82 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 										</span>
 									</div>
 									<div className="gvh-mc-line">
-										<ClockIcon size={13} />
 										<span>
-											Jogado: <strong>{form.tempoJogadoHoras}h</strong>
+											Época: <strong>{game.decade}</strong>
 										</span>
 									</div>
 								</div>
 							</div>
 						</div>
 
-						{/* Metadata Source Card (Lorebase-style: Connected / Re-sync / Re-link / Open RAWG) */}
+						{/* Clickable Franchise / Dev / Pub Quick Filters (hidden if all empty in Display mode!) */}
+						{(form.franquia.trim() || liveDevs.length > 0 || livePubs.length > 0 || isEditing) && (
+							<div className="gvh-studio-panel">
+								<div className="gvh-panel-label">ESTÚDIOS & SÉRIE</div>
+
+								{form.franquia.trim() && (
+									<div className="gvh-sidebar-group">
+										<span className="gvh-sidebar-sublabel">Franquia</span>
+										<div className="gvh-chip-group">
+											<button
+												type="button"
+												className="gvh-chip gvh-filter-link-chip"
+												onClick={() => onQuickFilter({ franquia: form.franquia.trim() })}
+												title={`Filtrar todos os jogos da franquia ${form.franquia.trim()}`}
+											>
+												🏷️ {form.franquia.trim()}
+											</button>
+										</div>
+									</div>
+								)}
+
+								{liveDevs.length > 0 && (
+									<div className="gvh-sidebar-group">
+										<span className="gvh-sidebar-sublabel">Desenvolvedora</span>
+										<div className="gvh-chip-group">
+											{liveDevs.map((d) => (
+												<button
+													key={d}
+													type="button"
+													className="gvh-chip gvh-filter-link-chip"
+													onClick={() => onQuickFilter({ dev: d })}
+													title={`Filtrar jogos desenvolvidos por ${d}`}
+												>
+													{d}
+												</button>
+											))}
+										</div>
+									</div>
+								)}
+
+								{livePubs.length > 0 && (
+									<div className="gvh-sidebar-group">
+										<span className="gvh-sidebar-sublabel">Publicadora</span>
+										<div className="gvh-chip-group">
+											{livePubs.map((p) => (
+												<button
+													key={p}
+													type="button"
+													className="gvh-chip gvh-filter-link-chip"
+													onClick={() => onQuickFilter({ pub: p })}
+													title={`Filtrar jogos publicados por ${p}`}
+												>
+													{p}
+												</button>
+											))}
+										</div>
+									</div>
+								)}
+
+								{!form.franquia.trim() && liveDevs.length === 0 && livePubs.length === 0 && (
+									<span className="gvh-muted-note">
+										Preencha franquia ou estúdios em <em>Plataformas & Dados</em>.
+									</span>
+								)}
+							</div>
+						)}
+
+						{/* Metadata Source Card (RAWG) */}
 						<div className="gvh-studio-panel">
 							<div className="gvh-panel-label">FONTE DE METADADOS</div>
 							<div className="gvh-source-row">
@@ -1430,7 +1843,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 										<span>{form.rawgId ? "Conectado" : "Não vinculado"}</span>
 									</div>
 									<span className="gvh-source-id">
-										{form.rawgId ? `RAWG · ${form.rawgId}` : "Clique em ↻ ou ⇄"}
+										{form.rawgId ? `RAWG · ${form.rawgId}` : "RAWG pendente"}
 									</span>
 								</div>
 
@@ -1440,21 +1853,23 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 										className={`gvh-mini-square-btn ${rawgSyncing ? "is-spinning" : ""}`}
 										disabled={rawgSyncing}
 										onClick={() => void handleRefreshRawg("full")}
-										title="Atualizar notas, tempo estimado e completar metadados faltantes no RAWG"
+										title="Sincronizar notas, duração e completar metadados vazios no RAWG"
 									>
 										<RefreshIcon size={13} />
 									</button>
-									<button
-										type="button"
-										className={`gvh-mini-square-btn ${showRawgRelink ? "is-active" : ""}`}
-										onClick={() => {
-											setShowRawgRelink((v) => !v);
-											setRawgRelinkQuery(form.title || game.title);
-										}}
-										title="Buscar e vincular outro jogo no RAWG"
-									>
-										<SwapIcon size={13} />
-									</button>
+									{isEditing && (
+										<button
+											type="button"
+											className={`gvh-mini-square-btn ${showRawgRelink ? "is-active" : ""}`}
+											onClick={() => {
+												setShowRawgRelink((v) => !v);
+												setRawgRelinkQuery(form.title || game.title);
+											}}
+											title="Buscar e vincular outro jogo no RAWG"
+										>
+											<SwapIcon size={13} />
+										</button>
+									)}
 									{form.rawgSlug && (
 										<a
 											className="gvh-mini-square-btn"
@@ -1469,7 +1884,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 								</div>
 							</div>
 
-							{showRawgRelink && (
+							{isEditing && showRawgRelink && (
 								<div className="gvh-relink-box">
 									<div className="gvh-inline-add">
 										<input
@@ -1522,112 +1937,51 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 							)}
 						</div>
 
-						{/* Clickable Franchise / Dev / Pub Quick Filters */}
-						<div className="gvh-studio-panel">
-							<div className="gvh-panel-label">ESTÚDIOS & SÉRIE (CLIQUE P/ FILTRAR)</div>
-
-							{form.franquia.trim() && (
-								<div className="gvh-sidebar-group">
-									<span className="gvh-sidebar-sublabel">Franquia</span>
-									<div className="gvh-chip-group">
-										<button
-											type="button"
-											className="gvh-chip gvh-filter-link-chip"
-											onClick={() => onQuickFilter({ franquia: form.franquia.trim() })}
-											title={`Filtrar todos os jogos da franquia ${form.franquia.trim()}`}
-										>
-											🏷️ {form.franquia.trim()}
-										</button>
-									</div>
-								</div>
-							)}
-
-							{liveDevs.length > 0 && (
-								<div className="gvh-sidebar-group">
-									<span className="gvh-sidebar-sublabel">Desenvolvedora</span>
-									<div className="gvh-chip-group">
-										{liveDevs.map((d) => (
-											<button
-												key={d}
-												type="button"
-												className="gvh-chip gvh-filter-link-chip"
-												onClick={() => onQuickFilter({ dev: d })}
-												title={`Filtrar jogos desenvolvidos por ${d}`}
-											>
-												{d}
-											</button>
-										))}
-									</div>
-								</div>
-							)}
-
-							{livePubs.length > 0 && (
-								<div className="gvh-sidebar-group">
-									<span className="gvh-sidebar-sublabel">Publicadora</span>
-									<div className="gvh-chip-group">
-										{livePubs.map((p) => (
-											<button
-												key={p}
-												type="button"
-												className="gvh-chip gvh-filter-link-chip"
-												onClick={() => onQuickFilter({ pub: p })}
-												title={`Filtrar jogos publicados por ${p}`}
-											>
-												{p}
-											</button>
-										))}
-									</div>
-								</div>
-							)}
-
-							{!form.franquia.trim() && liveDevs.length === 0 && livePubs.length === 0 && (
-								<span className="gvh-muted-note">
-									Preencha franquia ou estúdios em <em>Plataformas & Dados</em>.
-								</span>
-							)}
-						</div>
-
-						{/* Inline Tags Card (just like Lorebase right sidebar!) */}
-						<div className="gvh-studio-panel">
-							<div className="gvh-panel-label">TAGS</div>
-							<input
-								type="text"
-								className="gvh-sidebar-input"
-								placeholder="Adicionar tag e Enter..."
-								value={tagInput}
-								onChange={(e) => setTagInput(e.target.value)}
-								onKeyDown={(e) => {
-									if (e.key === "Enter") {
-										e.preventDefault();
-										addTag(tagInput);
-									}
-								}}
-							/>
-							<div className="gvh-chip-group">
-								{form.tags.map((t) => (
-									<span key={t} className="gvh-tag-pill">
-										<button
-											type="button"
-											className="gvh-tag-pill-text"
-											onClick={() => onQuickFilter({ tag: t })}
-											title={`Filtrar pela tag #${t}`}
-										>
-											#{t}
-										</button>
-										{t.toLowerCase() !== "jogo" && (
+						{/* Tags Card (Read-only clickable pills in Display; input + remove in Edit!) */}
+						{(form.tags.length > 0 || isEditing) && (
+							<div className="gvh-studio-panel">
+								<div className="gvh-panel-label">TAGS</div>
+								{isEditing && (
+									<input
+										type="text"
+										className="gvh-sidebar-input"
+										placeholder="Adicionar tag e Enter..."
+										value={tagInput}
+										onChange={(e) => setTagInput(e.target.value)}
+										onKeyDown={(e) => {
+											if (e.key === "Enter") {
+												e.preventDefault();
+												addTag(tagInput);
+											}
+										}}
+									/>
+								)}
+								<div className="gvh-chip-group">
+									{form.tags.map((t) => (
+										<span key={t} className="gvh-tag-pill">
 											<button
 												type="button"
-												className="gvh-tag-pill-x"
-												onClick={() => removeTag(t)}
-												aria-label={`Remover tag ${t}`}
+												className="gvh-tag-pill-text"
+												onClick={() => onQuickFilter({ tag: t })}
+												title={`Filtrar pela tag #${t}`}
 											>
-												<XIcon size={10} />
+												#{t}
 											</button>
-										)}
-									</span>
-								))}
+											{isEditing && t.toLowerCase() !== "jogo" && (
+												<button
+													type="button"
+													className="gvh-tag-pill-x"
+													onClick={() => removeTag(t)}
+													aria-label={`Remover tag ${t}`}
+												>
+													<XIcon size={10} />
+												</button>
+											)}
+										</span>
+									))}
+								</div>
 							</div>
-						</div>
+						)}
 
 						{/* Dates & File Info Card */}
 						<div className="gvh-studio-panel">
