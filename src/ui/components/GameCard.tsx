@@ -301,58 +301,33 @@ export const GameCard: React.FC<GameCardProps> = ({
 					</div>
 					<div className="gvh-card-sub">
 						<span>{game.releaseYear ?? "Sem ano"}</span>
-						{settings.showHoursBadge && game.tempoJogadoHoras > 0 && (
-							<span className="gvh-card-hours">
-								<ClockIcon size={11} /> {game.tempoJogadoHoras}h
-							</span>
-						)}
-					</div>
-				</div>
-
-				{/* Hover Overlay with Observações & Quick Actions */}
-				<div className="gvh-card-hover">
-					<div className="gvh-card-hover-content">
-						<div className="gvh-card-hover-title">{game.title}</div>
-						{game.generos.length > 0 && (
-							<div className="gvh-card-hover-genres">
-								{game.generos.slice(0, 3).join(" • ")}
+						<div className="gvh-card-sub-right">
+							{settings.showHoursBadge && game.tempoJogadoHoras > 0 && (
+								<span className="gvh-card-hours">
+									<ClockIcon size={11} /> {game.tempoJogadoHoras}h
+								</span>
+							)}
+							<div className="gvh-card-corner-actions" onClick={(e) => e.stopPropagation()}>
+								<button
+									type="button"
+									className="gvh-corner-icon-btn"
+									title="Trocar capa (SteamGridDB)"
+									aria-label="Trocar capa"
+									onClick={() => onOpenDetail(game, "midia")}
+								>
+									<ImageIcon size={12} />
+								</button>
+								<button
+									type="button"
+									className="gvh-corner-icon-btn"
+									title="Abrir nota .md"
+									aria-label="Abrir nota Markdown"
+									onClick={() => onOpenNote(game)}
+								>
+									<FileTextIcon size={12} />
+								</button>
 							</div>
-						)}
-						{game.observacoes ? (
-							<p className="gvh-card-hover-obs">{game.observacoes}</p>
-						) : (
-							<p className="gvh-card-hover-obs is-empty">
-								Clique para ver detalhes e editar este jogo.
-							</p>
-						)}
-					</div>
-					<div className="gvh-card-hover-actions" onClick={(e) => e.stopPropagation()}>
-						<button
-							type="button"
-							className="gvh-hover-btn"
-							title="Detalhes e edição"
-							onClick={() => onOpenDetail(game, "geral")}
-						>
-							<EditIcon size={13} />
-							<span>Editar</span>
-						</button>
-						<button
-							type="button"
-							className="gvh-hover-btn"
-							title="Buscar capa no SteamGridDB"
-							onClick={() => onOpenDetail(game, "midia")}
-						>
-							<ImageIcon size={13} />
-							<span>Capa</span>
-						</button>
-						<button
-							type="button"
-							className="gvh-hover-btn"
-							title="Abrir nota .md"
-							onClick={() => onOpenNote(game)}
-						>
-							<FileTextIcon size={13} />
-						</button>
+						</div>
 					</div>
 				</div>
 			</div>

@@ -24,7 +24,12 @@ test("mapeia todas as plataformas conhecidas para suas famílias corretas", () =
 	assert.equal(consoles.getFamilyForPlatform("Xbox 360"), "xbox");
 	assert.equal(consoles.getFamilyForPlatform("Sega Mega Drive"), "sega");
 	assert.equal(consoles.getFamilyForPlatform("Steam"), "pc");
+	assert.equal(consoles.getFamilyForPlatform("Steam Deck"), "pc");
+	assert.equal(consoles.getFamilyForPlatform("Android"), "mobile");
+	assert.equal(consoles.getFamilyForPlatform("iOS"), "mobile");
 	assert.equal(consoles.getFamilyForPlatform("Emulador"), "emulator");
+	assert.equal(consoles.getFamilyForPlatform("Atari 2600"), "emulator");
+	assert.equal(consoles.getFamilyForPlatform("Arcade"), "emulator");
 	assert.equal(consoles.getFamilyForPlatform(""), "unassigned");
 });
 
@@ -49,6 +54,6 @@ test("mapeia plataformas retornadas pelo RAWG sem duplicatas", () => {
 		"Nintendo Switch",
 		"iOS",
 	]);
-	assert.deepEqual(mapped, ["PC", "PS4", "PS5", "Switch"]);
+	assert.deepEqual(mapped, ["PC", "PS4", "PS5", "Switch", "iOS"]);
 });
 

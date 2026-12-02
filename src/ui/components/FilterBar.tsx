@@ -7,7 +7,7 @@ import type {
 	ViewMode,
 } from "../../types/game";
 import { CONSOLE_FAMILIES, GAME_MODES, GAME_STATUSES, MEDIA_FORMATS, getFamilyDef } from "../../data/consoles";
-import type { DecadeCount } from "../../data/filterAndSort";
+import type { DecadeCount, FinishedYearCount } from "../../data/filterAndSort";
 import { countActiveAdvancedFilters } from "../../data/filterAndSort";
 import {
 	BarChartIcon,
@@ -35,6 +35,7 @@ interface FilterBarProps {
 	familyCounts: Record<ConsoleFamilyId, number>;
 	subConsoleCounts: Record<string, number>;
 	decadeCounts: DecadeCount[];
+	finishedYearCounts: FinishedYearCount[];
 	availableGenres: string[];
 	availableFranchises: string[];
 	availableTags: string[];
@@ -44,6 +45,7 @@ interface FilterBarProps {
 }
 
 type OpenPopover = "filters" | "tags" | "era" | null;
+type EraPopoverTab = "decade" | "finished";
 
 export const FilterBar: React.FC<FilterBarProps> = ({
 	filter,
@@ -57,6 +59,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 	familyCounts,
 	subConsoleCounts,
 	decadeCounts,
+	finishedYearCounts,
 	availableGenres,
 	availableFranchises,
 	availableTags,
@@ -65,6 +68,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 	settings,
 }) => {
 	const [openPopover, setOpenPopover] = useState<OpenPopover>(null);
+	const [eraTab, setEraTab] = useState<EraPopoverTab>("decade");
 	const [showAllSubConsoles, setShowAllSubConsoles] = useState(false);
 	const popoverAreaRef = useRef<HTMLDivElement>(null);
 
@@ -87,11 +91,16 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 	}, [openPopover]);
 
 	const activeAdvancedCount = countActiveAdvancedFilters(filter);
-	const activeTagCount = (filter.franquia ? 1 : 0) + (filter.tag ? 1 : 0);
+	const activeTagCount =
+		(filter.franquia ? 1 : 0) +
+		(filter.tag ? 1 : 0) +
+		(filter.dev ? 1 : 0) +
+		(filter.pub ? 1 : 0);
+	const hasEraFilter = filter.decade !== null || filter.finishedYear !== null;
 	const hasAnyFilter =
 		filter.family !== "all" ||
 		filter.subConsole !== null ||
-		filter.decade !== null ||
+		hasEraFilter ||
 		activeAdvancedCount > 0 ||
 		activeTagCount > 0 ||
 		filter.search.trim().length > 0;
@@ -137,9 +146,15 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 		(f) => f.id !== "unassigned" || (familyCounts.unassigned ?? 0) > 0 || filter.family === "unassigned"
 	);
 
+	const eraBadgeText = filter.finishedYear
+		? `✓${String(filter.finishedYear).slice(-2)}`
+		: filter.decade
+			? filter.decade.replace("s", "")
+			: null;
+
 	return (
 		<div className="gvh-header" ref={popoverAreaRef}>
-			{/* Row 1: Top Action & Search Toolbar (Lorebase-inspired) */}
+			{/* Row 1: Top Action & Search Toolbar */}
 			<div className="gvh-toolbar">
 				<div className="gvh-toolbar-left">
 					{/* Advanced Filters Button with Count Badge */}
@@ -175,6 +190,8 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 													onlyFavorites: false,
 													onlyPlatinum: false,
 													onlyMissingCover: false,
+													onlyMissingRating: false,
+													onlyShortGames: false,
 													minRating: null,
 												}))
 											}
@@ -268,7 +285,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 								</div>
 
 								<div className="gvh-popover-section">
-									<div className="gvh-popover-label">Destaques & Nota mínima</div>
+									<div className="gvh-popover-label">Destaques, Curadoria & Nota</div>
 									<div className="gvh-chip-group">
 										<button
 											type="button"
@@ -299,6 +316,30 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 											}
 										>
 											🖼️ Sem capa
+										</button>
+										<button
+											type="button"
+											className={`gvh-chip ${filter.onlyMissingRating ? "is-active" : ""}`}
+											onClick={() =>
+												onChangeFilter((prev) => ({
+													...prev,
+													onlyMissingRating: !prev.onlyMissingRating,
+												}))
+											}
+										>
+											☆ Sem nota
+										</button>
+										<button
+											type="button"
+											className={`gvh-chip ${filter.onlyShortGames ? "is-active" : ""}`}
+											onClick={() =>
+												onChangeFilter((prev) => ({
+													...prev,
+													onlyShortGames: !prev.onlyShortGames,
+												}))
+											}
+										>
+											⏱️ Curtos (≤15h)
 										</button>
 										{[6, 7, 8, 9].map((r) => (
 											<button
@@ -353,7 +394,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 							type="button"
 							className={`gvh-icon-btn ${openPopover === "tags" || activeTagCount > 0 ? "is-active" : ""}`}
 							onClick={() => setOpenPopover((p) => (p === "tags" ? null : "tags"))}
-							title="Franquias e Tags"
+							title="Franquias, Estúdios e Tags"
 							aria-label="Franquias e Tags"
 						>
 							<TagIcon />
@@ -369,7 +410,13 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 											type="button"
 											className="gvh-link-btn"
 											onClick={() =>
-												onChangeFilter((prev) => ({ ...prev, franquia: null, tag: null }))
+												onChangeFilter((prev) => ({
+													...prev,
+													franquia: null,
+													tag: null,
+													dev: null,
+													pub: null,
+												}))
 											}
 										>
 											Limpar
@@ -428,69 +475,141 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 						)}
 					</div>
 
-					{/* Era / Decade Button (Calendar icon from Lorebase print!) */}
+					{/* Era / Decade + Finished Year Button */}
 					<div className="gvh-popover-anchor">
 						<button
 							type="button"
-							className={`gvh-icon-btn ${openPopover === "era" || filter.decade ? "is-active" : ""}`}
+							className={`gvh-icon-btn ${openPopover === "era" || hasEraFilter ? "is-active" : ""}`}
 							onClick={() => setOpenPopover((p) => (p === "era" ? null : "era"))}
-							title={filter.decade ? `Época: ${filter.decade}` : "Filtrar por época / década"}
-							aria-label="Filtrar por época"
+							title={
+								filter.finishedYear
+									? `Zerados em ${filter.finishedYear}`
+									: filter.decade
+										? `Época: ${filter.decade}`
+										: "Filtrar por época ou ano zerado"
+							}
+							aria-label="Filtrar por época ou ano zerado"
 						>
 							<CalendarIcon />
-							{filter.decade && <span className="gvh-btn-badge gvh-btn-badge-text">{filter.decade.replace("s", "")}</span>}
+							{eraBadgeText && (
+								<span className="gvh-btn-badge gvh-btn-badge-text">{eraBadgeText}</span>
+							)}
 						</button>
 
 						{openPopover === "era" && (
 							<div className="gvh-popover gvh-popover-era">
 								<div className="gvh-popover-header">
-									<span>Filtrar por Época</span>
-									{filter.decade && (
+									<span>Tempo & Retrospecto</span>
+									{hasEraFilter && (
 										<button
 											type="button"
 											className="gvh-link-btn"
+											onClick={() => {
+												onChangeFilter((prev) => ({
+													...prev,
+													decade: null,
+													finishedYear: null,
+												}));
+												setOpenPopover(null);
+											}}
+										>
+											Limpar
+										</button>
+									)}
+								</div>
+
+								<div className="gvh-era-tabs">
+									<button
+										type="button"
+										className={`gvh-era-tab ${eraTab === "decade" ? "is-active" : ""}`}
+										onClick={() => setEraTab("decade")}
+									>
+										Lançamento
+									</button>
+									<button
+										type="button"
+										className={`gvh-era-tab ${eraTab === "finished" ? "is-active" : ""}`}
+										onClick={() => setEraTab("finished")}
+									>
+										Zerados em
+									</button>
+								</div>
+
+								{eraTab === "decade" ? (
+									<div className="gvh-era-list">
+										<button
+											type="button"
+											className={`gvh-era-item ${filter.decade === null ? "is-active" : ""}`}
 											onClick={() => {
 												onChangeFilter((prev) => ({ ...prev, decade: null }));
 												setOpenPopover(null);
 											}}
 										>
-											Todas
+											<span>Todas as épocas</span>
+											<span className="gvh-count-pill">
+												{decadeCounts.reduce((acc, d) => acc + d.count, 0)}
+											</span>
 										</button>
-									)}
-								</div>
-
-								<div className="gvh-era-list">
-									<button
-										type="button"
-										className={`gvh-era-item ${filter.decade === null ? "is-active" : ""}`}
-										onClick={() => {
-											onChangeFilter((prev) => ({ ...prev, decade: null }));
-											setOpenPopover(null);
-										}}
-									>
-										<span>Todas as épocas</span>
-										<span className="gvh-count-pill">
-											{decadeCounts.reduce((acc, d) => acc + d.count, 0)}
-										</span>
-									</button>
-									{decadeCounts.map((d) => (
-										<button
-											key={d.decade}
-											type="button"
-											className={`gvh-era-item ${filter.decade === d.decade ? "is-active" : ""}`}
-											onClick={() => {
-												onChangeFilter((prev) => ({
-													...prev,
-													decade: prev.decade === d.decade ? null : d.decade,
-												}));
-												setOpenPopover(null);
-											}}
-										>
-											<span>{d.decade}</span>
-											<span className="gvh-count-pill">{d.count}</span>
-										</button>
-									))}
-								</div>
+										{decadeCounts.map((d) => (
+											<button
+												key={d.decade}
+												type="button"
+												className={`gvh-era-item ${filter.decade === d.decade ? "is-active" : ""}`}
+												onClick={() => {
+													onChangeFilter((prev) => ({
+														...prev,
+														decade: prev.decade === d.decade ? null : d.decade,
+													}));
+													setOpenPopover(null);
+												}}
+											>
+												<span>{d.decade}</span>
+												<span className="gvh-count-pill">{d.count}</span>
+											</button>
+										))}
+									</div>
+								) : (
+									<div className="gvh-era-list">
+										{finishedYearCounts.length === 0 ? (
+											<div className="gvh-muted-note">
+												Nenhum jogo com <code>data_fim</code> preenchida.
+											</div>
+										) : (
+											<>
+												<button
+													type="button"
+													className={`gvh-era-item ${filter.finishedYear === null ? "is-active" : ""}`}
+													onClick={() => {
+														onChangeFilter((prev) => ({ ...prev, finishedYear: null }));
+														setOpenPopover(null);
+													}}
+												>
+													<span>Todos os anos</span>
+													<span className="gvh-count-pill">
+														{finishedYearCounts.reduce((acc, y) => acc + y.count, 0)}
+													</span>
+												</button>
+												{finishedYearCounts.map((item) => (
+													<button
+														key={item.year}
+														type="button"
+														className={`gvh-era-item ${filter.finishedYear === item.year ? "is-active" : ""}`}
+														onClick={() => {
+															onChangeFilter((prev) => ({
+																...prev,
+																finishedYear: prev.finishedYear === item.year ? null : item.year,
+															}));
+															setOpenPopover(null);
+														}}
+													>
+														<span>Zerados em {item.year}</span>
+														<span className="gvh-count-pill">{item.count}</span>
+													</button>
+												))}
+											</>
+										)}
+									</div>
+								)}
 							</div>
 						)}
 					</div>
@@ -563,10 +682,13 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 						<option value="title-asc">Título (A → Z)</option>
 						<option value="title-desc">Título (Z → A)</option>
 						<option value="rating-desc">Maior Nota</option>
+						<option value="metacritic-desc">Maior Metacritic</option>
 						<option value="hours-desc">Mais Jogados</option>
+						<option value="estimated-asc">Mais Curtos (Duração)</option>
 						<option value="release-desc">Lançamento (Recente)</option>
 						<option value="release-asc">Lançamento (Antigo)</option>
 						<option value="last-session-desc">Última Sessão</option>
+						<option value="paid-desc">Maior Valor Pago</option>
 						<option value="recent-added">Adicionados Recentemente</option>
 					</select>
 
@@ -643,6 +765,15 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 							📅 {filter.decade} <XIcon size={11} />
 						</button>
 					)}
+					{filter.finishedYear !== null && (
+						<button
+							type="button"
+							className="gvh-active-tag-chip"
+							onClick={() => onChangeFilter((prev) => ({ ...prev, finishedYear: null }))}
+						>
+							✓ Zerados {filter.finishedYear} <XIcon size={11} />
+						</button>
+					)}
 					{filter.franquia && (
 						<button
 							type="button"
@@ -650,6 +781,24 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 							onClick={() => onChangeFilter((prev) => ({ ...prev, franquia: null }))}
 						>
 							🏷️ {filter.franquia} <XIcon size={11} />
+						</button>
+					)}
+					{filter.dev && (
+						<button
+							type="button"
+							className="gvh-active-tag-chip"
+							onClick={() => onChangeFilter((prev) => ({ ...prev, dev: null }))}
+						>
+							Dev: {filter.dev} <XIcon size={11} />
+						</button>
+					)}
+					{filter.pub && (
+						<button
+							type="button"
+							className="gvh-active-tag-chip"
+							onClick={() => onChangeFilter((prev) => ({ ...prev, pub: null }))}
+						>
+							Pub: {filter.pub} <XIcon size={11} />
 						</button>
 					)}
 				</div>
@@ -714,4 +863,3 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 		</div>
 	);
 };
-

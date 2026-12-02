@@ -134,3 +134,69 @@ test("calcula contagens de décadas e estatísticas financeiras corretamente", (
 	assert.equal(stats.totalSavings, 190);
 });
 
+test("suporta filtro por ano zerado (data_fim), sem nota, dev/pub e jogos curtos", () => {
+	const enriched = [
+		makeGame({
+			title: "Portal",
+			dev: "Valve Software",
+			pub: "Valve",
+			data_fim: "2024-06-10",
+			nota: null,
+			metacritic: 90,
+			tempo_estimado_horas: 4,
+		}),
+		makeGame({
+			title: "The Witcher 3",
+			dev: "CD Projekt Red",
+			pub: "CD Projekt",
+			data_fim: "2025-02-14",
+			nota: 10,
+			metacritic: 93,
+			tempo_estimado_horas: 55,
+		}),
+	];
+
+	const finished2024 = filterMod.applyFiltersAndSort(enriched, {
+		...types.DEFAULT_FILTER_STATE,
+		finishedYear: 2024,
+	});
+	assert.deepEqual(
+		finished2024.map((g) => g.title),
+		["Portal"]
+	);
+
+	const yearCounts = filterMod.computeFinishedYearCounts(enriched, types.DEFAULT_FILTER_STATE);
+	assert.deepEqual(yearCounts, [
+		{ year: 2025, count: 1 },
+		{ year: 2024, count: 1 },
+	]);
+
+	const missingRatingShort = filterMod.applyFiltersAndSort(enriched, {
+		...types.DEFAULT_FILTER_STATE,
+		onlyMissingRating: true,
+		onlyShortGames: true,
+	});
+	assert.deepEqual(
+		missingRatingShort.map((g) => g.title),
+		["Portal"]
+	);
+
+	const byDev = filterMod.applyFiltersAndSort(enriched, {
+		...types.DEFAULT_FILTER_STATE,
+		dev: "CD Projekt Red",
+	});
+	assert.deepEqual(
+		byDev.map((g) => g.title),
+		["The Witcher 3"]
+	);
+
+	const sortedMc = filterMod.applyFiltersAndSort(enriched, {
+		...types.DEFAULT_FILTER_STATE,
+		sort: "metacritic-desc",
+	});
+	assert.deepEqual(
+		sortedMc.map((g) => g.title),
+		["The Witcher 3", "Portal"]
+	);
+});
+

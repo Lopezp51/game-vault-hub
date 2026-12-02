@@ -115,10 +115,12 @@ export function normalizeFrontmatterToGame(
 ): GameRecord {
 	const title = parseCleanString(fm.title) || meta.fileName.replace(/\.md$/i, "");
 	const dataLancamento = parseDateString(fm["data_lançamento"] ?? fm["data_lancamento"]);
+	const dataFim = parseDateString(fm.data_fim);
 	const plataformas = parsePlatformsArray(fm.plataforma ?? fm.plataformas);
 	const consoleFamilies = getFamiliesForPlatforms(plataformas);
 	const releaseYear = extractReleaseYear(dataLancamento);
 	const decade = computeDecade(dataLancamento);
+	const finishedYear = extractReleaseYear(dataFim);
 
 	return {
 		filePath: meta.filePath,
@@ -132,14 +134,21 @@ export function normalizeFrontmatterToGame(
 		modo: parseCleanString(fm.modo),
 		status: parseCleanString(fm.status),
 		nota: parseNullableNumber(fm.nota),
+		metacritic: parseNullableNumber(fm.metacritic),
+		tempoEstimadoHoras: parseNullableNumber(fm.tempo_estimado_horas),
+		rawgId: parseNullableNumber(fm.rawg_id),
+		rawgSlug: parseCleanString(fm.rawg_slug),
+		rawgRating: parseNullableNumber(fm.rawg_rating),
+		rawgRatingsCount: parseNullableNumber(fm.rawg_ratings_count),
 		dataLancamento,
 		releaseYear,
 		decade,
+		finishedYear,
 		dev: parseStringArray(fm.dev),
 		pub: parseStringArray(fm.pub),
 		tempoJogadoHoras: parseNumberOrZero(fm.tempo_jogado_horas),
 		dataInicio: parseDateString(fm.data_inicio),
-		dataFim: parseDateString(fm.data_fim),
+		dataFim,
 		dataCompra: parseDateString(fm.data_compra),
 		tags: parseStringArray(fm.tags),
 		plataformas,
@@ -171,6 +180,31 @@ export function applyEditableFieldsToFrontmatter(
 	if (fields.modo !== undefined) fm.modo = fields.modo.trim();
 	if (fields.status !== undefined) fm.status = fields.status.trim();
 	if (fields.nota !== undefined) fm.nota = fields.nota === null ? "" : fields.nota;
+	if (fields.metacritic !== undefined) {
+		if (fields.metacritic === null) delete fm.metacritic;
+		else fm.metacritic = Math.round(fields.metacritic);
+	}
+	if (fields.tempoEstimadoHoras !== undefined) {
+		if (fields.tempoEstimadoHoras === null) delete fm.tempo_estimado_horas;
+		else fm.tempo_estimado_horas = fields.tempoEstimadoHoras;
+	}
+	if (fields.rawgId !== undefined) {
+		if (fields.rawgId === null) delete fm.rawg_id;
+		else fm.rawg_id = Math.round(fields.rawgId);
+	}
+	if (fields.rawgSlug !== undefined) {
+		const slug = fields.rawgSlug.trim();
+		if (slug) fm.rawg_slug = slug;
+		else delete fm.rawg_slug;
+	}
+	if (fields.rawgRating !== undefined) {
+		if (fields.rawgRating === null) delete fm.rawg_rating;
+		else fm.rawg_rating = Math.round(fields.rawgRating * 100) / 100;
+	}
+	if (fields.rawgRatingsCount !== undefined) {
+		if (fields.rawgRatingsCount === null) delete fm.rawg_ratings_count;
+		else fm.rawg_ratings_count = Math.round(fields.rawgRatingsCount);
+	}
 	if (fields.dataLancamento !== undefined) {
 		fm["data_lançamento"] = fields.dataLancamento.trim();
 	}
@@ -213,7 +247,6 @@ function yamlScalar(val: string | number | boolean | null): string {
 	if (val === null || val === "") return '""';
 	if (typeof val === "number" || typeof val === "boolean") return String(val);
 	const str = String(val);
-	// Quote strings that might be misparsed by YAML
 	if (
 		/[:#\[\]{}&*!|>'"%@`,?]/.test(str) ||
 		/^\s|\s$/.test(str) ||
@@ -241,6 +274,24 @@ export function buildNewGameMarkdown(fields: GameEditableFields, description?: s
 	lines.push(`modo: ${fields.modo.trim() ? yamlScalar(fields.modo.trim()) : ""}`);
 	lines.push(`status: ${fields.status.trim() ? yamlScalar(fields.status.trim()) : ""}`);
 	lines.push(`nota: ${fields.nota === null ? "" : fields.nota}`);
+	if (fields.metacritic !== null) {
+		lines.push(`metacritic: ${Math.round(fields.metacritic)}`);
+	}
+	if (fields.tempoEstimadoHoras !== null && fields.tempoEstimadoHoras > 0) {
+		lines.push(`tempo_estimado_horas: ${fields.tempoEstimadoHoras}`);
+	}
+	if (fields.rawgId !== null) {
+		lines.push(`rawg_id: ${Math.round(fields.rawgId)}`);
+	}
+	if (fields.rawgSlug.trim()) {
+		lines.push(`rawg_slug: ${yamlScalar(fields.rawgSlug.trim())}`);
+	}
+	if (fields.rawgRating !== null && fields.rawgRating > 0) {
+		lines.push(`rawg_rating: ${Math.round(fields.rawgRating * 100) / 100}`);
+	}
+	if (fields.rawgRatingsCount !== null && fields.rawgRatingsCount > 0) {
+		lines.push(`rawg_ratings_count: ${Math.round(fields.rawgRatingsCount)}`);
+	}
 	lines.push(`data_lançamento: ${fields.dataLancamento.trim()}`);
 	if (fields.dev.length <= 1) {
 		lines.push(`dev: ${fields.dev[0] ? yamlScalar(fields.dev[0]) : ""}`);
@@ -294,20 +345,24 @@ export function buildNewGameMarkdown(fields: GameEditableFields, description?: s
 }
 
 export function sanitizeFileName(title: string): string {
-	return title
-		.replace(/[\\/:*?"<>|]/g, " ")
-		.replace(/\s+/g, " ")
-		.trim()
-		.replace(/\.+$/, "") || "Novo Jogo";
+	return (
+		title
+			.replace(/[\\/:*?"<>|]/g, " ")
+			.replace(/\s+/g, " ")
+			.trim()
+			.replace(/\.+$/, "") || "Novo Jogo"
+	);
 }
 
 export function slugifyFileName(title: string): string {
-	return title
-		.normalize("NFD")
-		.replace(/[\u0300-\u036f]/g, "")
-		.toLowerCase()
-		.replace(/[^a-z0-9]+/g, "-")
-		.replace(/^-+|-+$/g, "") || "game-cover";
+	return (
+		title
+			.normalize("NFD")
+			.replace(/[\u0300-\u036f]/g, "")
+			.toLowerCase()
+			.replace(/[^a-z0-9]+/g, "-")
+			.replace(/^-+|-+$/g, "") || "game-cover"
+	);
 }
 
 export function resolveGameTargetFolder(
@@ -323,7 +378,6 @@ export function resolveGameTargetFolder(
 		const familyDef = getFamilyDef(families[0]);
 		return `${root}/${familyDef.label}`;
 	}
-	// default: decade
 	const decade = computeDecade(fields.dataLancamento);
 	return `${root}/${decade}`;
 }
@@ -336,6 +390,12 @@ export function createEmptyEditableFields(): GameEditableFields {
 		modo: "",
 		status: "Backlog",
 		nota: null,
+		metacritic: null,
+		tempoEstimadoHoras: null,
+		rawgId: null,
+		rawgSlug: "",
+		rawgRating: null,
+		rawgRatingsCount: null,
 		dataLancamento: "",
 		dev: [],
 		pub: [],
@@ -358,3 +418,10 @@ export function createEmptyEditableFields(): GameEditableFields {
 	};
 }
 
+export function getTodayIsoDate(): string {
+	const now = new Date();
+	const y = now.getFullYear();
+	const m = String(now.getMonth() + 1).padStart(2, "0");
+	const d = String(now.getDate()).padStart(2, "0");
+	return `${y}-${m}-${d}`;
+}

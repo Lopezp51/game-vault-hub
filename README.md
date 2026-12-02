@@ -31,3 +31,4 @@ npm run dev
 1. Coloque a pasta compilada (com `manifest.json`, `main.js` e `styles.css`) em `<Seu-Vault>/.obsidian/plugins/game-vault-hub/`.
 2. Ative **Game Vault Hub** em **Configurações → Plugins da comunidade**.
 3. Configure suas chaves **RAWG API Key** e **SteamGridDB API Key** em **Configurações → Game Vault Hub** (salvas localmente em `data.json`, ignorado pelo Git).
+

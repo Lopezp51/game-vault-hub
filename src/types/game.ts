@@ -5,6 +5,7 @@ export type ConsoleFamilyId =
 	| "nintendo"
 	| "xbox"
 	| "sega"
+	| "mobile"
 	| "emulator"
 	| "unassigned";
 
@@ -17,10 +18,13 @@ export type SortOption =
 	| "title-asc"
 	| "title-desc"
 	| "rating-desc"
+	| "metacritic-desc"
 	| "hours-desc"
+	| "estimated-asc"
 	| "release-desc"
 	| "release-asc"
 	| "last-session-desc"
+	| "paid-desc"
 	| "recent-added";
 
 export interface GameEditableFields {
@@ -30,6 +34,12 @@ export interface GameEditableFields {
 	modo: string;
 	status: string;
 	nota: number | null;
+	metacritic: number | null;
+	tempoEstimadoHoras: number | null;
+	rawgId: number | null;
+	rawgSlug: string;
+	rawgRating: number | null;
+	rawgRatingsCount: number | null;
 	dataLancamento: string;
 	dev: string[];
 	pub: string[];
@@ -59,6 +69,7 @@ export interface GameRecord extends GameEditableFields {
 	type: string;
 	releaseYear: number | null;
 	decade: string;
+	finishedYear: number | null;
 	consoleFamilies: ConsoleFamilyId[];
 	coverUrl: string | null;
 	heroUrl: string | null;
@@ -69,15 +80,20 @@ export interface FilterState {
 	family: ConsoleFamilyId;
 	subConsole: string | null;
 	decade: string | null;
+	finishedYear: number | null;
 	statuses: string[];
 	genres: string[];
 	modo: string | null;
 	midia: string | null;
 	franquia: string | null;
+	dev: string | null;
+	pub: string | null;
 	tag: string | null;
 	onlyFavorites: boolean;
 	onlyPlatinum: boolean;
 	onlyMissingCover: boolean;
+	onlyMissingRating: boolean;
+	onlyShortGames: boolean;
 	minRating: number | null;
 	sort: SortOption;
 }
@@ -87,15 +103,20 @@ export const DEFAULT_FILTER_STATE: FilterState = {
 	family: "all",
 	subConsole: null,
 	decade: null,
+	finishedYear: null,
 	statuses: [],
 	genres: [],
 	modo: null,
 	midia: null,
 	franquia: null,
+	dev: null,
+	pub: null,
 	tag: null,
 	onlyFavorites: false,
 	onlyPlatinum: false,
 	onlyMissingCover: false,
+	onlyMissingRating: false,
+	onlyShortGames: false,
 	minRating: null,
 	sort: "title-asc",
 };
@@ -159,7 +180,9 @@ export interface RawgSearchResult {
 	released: string;
 	backgroundImage: string | null;
 	metacritic: number | null;
+	playtime: number | null;
 	rating: number;
+	ratingsCount: number;
 	genres: string[];
 	platforms: string[];
 }
@@ -189,4 +212,3 @@ export interface SteamGridDbImage {
 	score: number;
 	mime: string;
 }
-

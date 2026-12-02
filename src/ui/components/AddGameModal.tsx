@@ -108,6 +108,12 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 				dataLancamento: details.released,
 				generos: details.genres,
 				modo: details.inferredMode,
+				metacritic: details.metacritic,
+				tempoEstimadoHoras: details.playtime,
+				rawgId: details.id,
+				rawgSlug: details.slug,
+				rawgRating: details.rating > 0 ? details.rating : null,
+				rawgRatingsCount: details.ratingsCount > 0 ? details.ratingsCount : null,
 				dev: details.developers,
 				pub: details.publishers,
 				plataformas: details.platforms.length > 0 ? [details.platforms[0]] : [],
@@ -565,6 +571,12 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 															{g} <XIcon size={10} />
 														</button>
 													))}
+													{form.metacritic !== null && (
+														<span className="gvh-metacritic">MC {form.metacritic}</span>
+													)}
+													{form.tempoEstimadoHoras !== null && form.tempoEstimadoHoras > 0 && (
+														<span className="gvh-mini-tag">~{form.tempoEstimadoHoras}h RAWG</span>
+													)}
 												</div>
 											</div>
 										</div>

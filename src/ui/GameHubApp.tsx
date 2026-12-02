@@ -13,6 +13,7 @@ import {
 	computeCollectionStats,
 	computeDecadeCounts,
 	computeFamilyCounts,
+	computeFinishedYearCounts,
 	computeSubConsoleCounts,
 } from "../data/filterAndSort";
 import { FilterBar } from "./components/FilterBar";
@@ -75,6 +76,10 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 		[games, filter]
 	);
 	const decadeCounts = useMemo(() => computeDecadeCounts(games, filter), [games, filter]);
+	const finishedYearCounts = useMemo(
+		() => computeFinishedYearCounts(games, filter),
+		[games, filter]
+	);
 	const stats = useMemo(() => computeCollectionStats(filteredGames), [filteredGames]);
 
 	const availableGenres = useMemo(() => {
@@ -117,6 +122,11 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 		setFilter((prev) => ({ ...DEFAULT_FILTER_STATE, sort: prev.sort }));
 	};
 
+	const handleFilterFromModal = (patch: Partial<FilterState>) => {
+		setFilter((prev) => ({ ...DEFAULT_FILTER_STATE, sort: prev.sort, ...patch }));
+		setActiveDetailPath(null);
+	};
+
 	return (
 		<div
 			className="gvh-root"
@@ -134,6 +144,7 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 				familyCounts={familyCounts}
 				subConsoleCounts={subConsoleCounts}
 				decadeCounts={decadeCounts}
+				finishedYearCounts={finishedYearCounts}
 				availableGenres={availableGenres}
 				availableFranchises={availableFranchises}
 				availableTags={availableTags}
@@ -150,6 +161,9 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 					}
 					onFilterMissingCovers={() =>
 						setFilter((prev) => ({ ...prev, onlyMissingCover: !prev.onlyMissingCover }))
+					}
+					onFilterMissingRatings={() =>
+						setFilter((prev) => ({ ...prev, onlyMissingRating: !prev.onlyMissingRating }))
 					}
 					onFilterStatus={(st) =>
 						setFilter((prev) => ({
@@ -182,6 +196,7 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 					onDownloadMedia={onDownloadMedia}
 					onOpenNote={onOpenNote}
 					onTrash={onTrashGame}
+					onQuickFilter={handleFilterFromModal}
 				/>
 			)}
 
@@ -195,4 +210,3 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 		</div>
 	);
 };
-

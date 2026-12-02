@@ -13,7 +13,7 @@ export const CONSOLE_FAMILIES: ConsoleFamilyDef[] = [
 		label: "PC",
 		shortLabel: "PC",
 		color: "#79b6e7",
-		consoles: ["PC", "Steam", "Epic Games", "GOG"],
+		consoles: ["PC", "Steam", "Epic Games", "GOG", "Steam Deck"],
 	},
 	{
 		id: "playstation",
@@ -57,11 +57,18 @@ export const CONSOLE_FAMILIES: ConsoleFamilyDef[] = [
 		consoles: ["Sega Master System", "Sega Mega Drive", "Sega Saturn", "Dreamcast"],
 	},
 	{
+		id: "mobile",
+		label: "Mobile",
+		shortLabel: "Mobile",
+		color: "#2dd4bf",
+		consoles: ["Android", "iOS"],
+	},
+	{
 		id: "emulator",
-		label: "Emulador",
+		label: "Emulador & Retrô",
 		shortLabel: "Emulador",
 		color: "#b49cde",
-		consoles: ["Emulador"],
+		consoles: ["Emulador", "Arcade", "Atari"],
 	},
 	{
 		id: "unassigned",
@@ -131,6 +138,8 @@ const PLATFORM_ALIASES: Record<string, string> = {
 	"epic games": "Epic Games",
 	epic: "Epic Games",
 	gog: "GOG",
+	"steam deck": "Steam Deck",
+	steamdeck: "Steam Deck",
 
 	ps1: "PS1",
 	psx: "PS1",
@@ -205,8 +214,22 @@ const PLATFORM_ALIASES: Record<string, string> = {
 	dreamcast: "Dreamcast",
 	"sega dreamcast": "Dreamcast",
 
+	android: "Android",
+	ios: "iOS",
+	iphone: "iOS",
+	ipad: "iOS",
+	mobile: "Android",
+
 	emulador: "Emulador",
 	emulator: "Emulador",
+	arcade: "Arcade",
+	mame: "Arcade",
+	"neo geo": "Arcade",
+	neogeo: "Arcade",
+	atari: "Atari",
+	"atari 2600": "Atari",
+	"atari 5200": "Atari",
+	"atari 7800": "Atari",
 };
 
 const CONSOLE_TO_FAMILY = new Map<string, ConsoleFamilyId>();
@@ -252,8 +275,14 @@ export function getFamilyForPlatform(platform: string): ConsoleFamilyId {
 	) {
 		return "sega";
 	}
-	if (low.includes("emula")) return "emulator";
-	if (low.includes("pc") || low.includes("steam") || low.includes("epic") || low.includes("gog")) {
+	if (low.includes("android") || low.includes("ios") || low.includes("mobile")) return "mobile";
+	if (low.includes("emula") || low.includes("atari") || low.includes("arcade")) return "emulator";
+	if (
+		low.includes("pc") ||
+		low.includes("steam") ||
+		low.includes("epic") ||
+		low.includes("gog")
+	) {
 		return "pc";
 	}
 	return "unassigned";
@@ -276,7 +305,9 @@ export function getFamilyDef(id: ConsoleFamilyId): ConsoleFamilyDef {
 export function getStatusDef(status: string): StatusDef {
 	const trimmed = status.trim();
 	const found = GAME_STATUSES.find(
-		(s) => s.value.toLowerCase() === trimmed.toLowerCase() || s.label.toLowerCase() === trimmed.toLowerCase()
+		(s) =>
+			s.value.toLowerCase() === trimmed.toLowerCase() ||
+			s.label.toLowerCase() === trimmed.toLowerCase()
 	);
 	if (found) return found;
 	if (!trimmed) {
@@ -317,3 +348,9 @@ export function getRatingColor(nota: number | null): string {
 	return "#f87171";
 }
 
+export function getMetacriticColor(score: number | null): string {
+	if (score === null || Number.isNaN(score)) return "#6b7280";
+	if (score >= 75) return "#4ade80";
+	if (score >= 50) return "#facc15";
+	return "#f87171";
+}

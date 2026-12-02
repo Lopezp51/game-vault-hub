@@ -71,6 +71,13 @@ export const EmulatorIcon: React.FC<IconProps> = ({ size = 18, className }) => (
 	</svg>
 );
 
+export const MobileIcon: React.FC<IconProps> = ({ size = 18, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<rect x="6" y="2.5" width="12" height="19" rx="2.4" />
+		<line x1="10.5" y1="18.2" x2="13.5" y2="18.2" />
+	</svg>
+);
+
 export const UnassignedIcon: React.FC<IconProps> = ({ size = 18, className }) => (
 	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className={className}>
 		<circle cx="12" cy="12" r="9" />
@@ -95,6 +102,8 @@ export const ConsoleFamilyIcon: React.FC<{ family: ConsoleFamilyId; size?: numbe
 			return <XboxIcon size={size} className={className} />;
 		case "sega":
 			return <SegaIcon size={size} className={className} />;
+		case "mobile":
+			return <MobileIcon size={size} className={className} />;
 		case "emulator":
 			return <EmulatorIcon size={size} className={className} />;
 		case "unassigned":
@@ -249,6 +258,37 @@ export const TrashIcon: React.FC<IconProps> = ({ size = 14, className }) => (
 		<path d="M10 11v6" />
 		<path d="M14 11v6" />
 		<path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+	</svg>
+);
+
+export const RefreshIcon: React.FC<IconProps> = ({ size = 14, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<path d="M21 12a9 9 0 1 1-2.64-6.36" />
+		<polyline points="21 3 21 9 15 9" />
+	</svg>
+);
+
+export const SwapIcon: React.FC<IconProps> = ({ size = 14, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<polyline points="17 1 21 5 17 9" />
+		<path d="M3 11V9a4 4 0 0 1 4-4h14" />
+		<polyline points="7 23 3 19 7 15" />
+		<path d="M21 13v2a4 4 0 0 1-4 4H3" />
+	</svg>
+);
+
+export const ExternalLinkIcon: React.FC<IconProps> = ({ size = 14, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+		<polyline points="15 3 21 3 21 9" />
+		<line x1="10" y1="14" x2="21" y2="3" />
+	</svg>
+);
+
+export const LinkIcon: React.FC<IconProps> = ({ size = 13, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+		<path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
 	</svg>
 );
 

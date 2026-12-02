@@ -1,0 +1,18 @@
+# TODO — Game Vault Hub
+
+Pendências e próximas etapas planejadas para o projeto:
+
+## 1. Fase 3 — Migração dos jogos da vault antiga (`D:\Obsidian\Jogos`)
+- [ ] Criar script CLI `scripts/migrate-jogos.mjs` (somente leitura na origem, com `--dry-run` e `--apply`).
+- [ ] Migrar as **696 notas** de `D:\Obsidian\Jogos\Databases\Jogos\` para `Jogos/<década>/`, limpando espaços sobrando nos nomes de arquivo e preservando os 25 campos + eventuais anotações extras.
+- [ ] Copiar as capas existentes (`assets/media/m-games/`, ~195 arquivos `600×900`) para `assets/covers/` atualizando o campo `cover`.
+- [ ] Traduzir/padronizar automaticamente os gêneros antigos em português para o padrão RAWG em inglês (`Ação` → `Action`, `Terror` → `Horror`, etc.).
+- [ ] Gerar relatório final de curadoria (distribuição por console/década, jogos sem capa, sem plataforma e sem nota).
+
+## 2. Ajustes visuais nos Cards
+- [ ] **Alinhamento das horas jogadas (`🕒 49h`) no rodapé do card:** hoje `.gvh-card-corner-actions` fica invisível (`opacity: 0`) mas continua reservando espaço na direita do flex, empurrando o texto de horas para a esquerda; deixar as horas alinhadas rente à direita fora do hover e mostrar os micro-ícones sem deslocar o layout.
+- [ ] **Maior destaque visual para Favoritos e Platinados:** criar tratamento visual mais marcante nos cards de jogos marcados como **Favorito** ❤️ (ex.: selo/borda coral suave) e **Platinado** 🏆 (ex.: borda/brilho dourado ou efeito especial estilo troféu), incluindo estado combinado quando o jogo for ambos.
+
+## 3. Integração com a Steam API (a definir arquitetura)
+- [ ] Avaliar e desenhar integração usando **Steam Web API Key** (+ `SteamID`) para importar/sincronizar jogos da conta, **horas jogadas** (`tempo_jogado_horas`), **última sessão** (`ultima_sessao`) e status de **100% conquistas / platina**.
+- [ ] Definir estratégia de armazenamento/cache (ex.: campo `steam_appid` no frontmatter + cache/banco local auxiliar vs. sincronização incremental direta nas notas `.md`).

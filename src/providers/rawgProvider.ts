@@ -20,7 +20,9 @@ export interface RawgRawGame {
 	released?: string | null;
 	background_image?: string | null;
 	metacritic?: number | null;
+	playtime?: number | null;
 	rating?: number;
+	ratings_count?: number;
 	description_raw?: string;
 	genres?: RawgRawNamed[];
 	platforms?: RawgRawPlatformWrapper[];
@@ -44,7 +46,9 @@ export function mapRawgSearchItem(item: RawgRawGame): RawgSearchResult {
 		released: item.released ?? "",
 		backgroundImage: item.background_image ?? null,
 		metacritic: typeof item.metacritic === "number" ? item.metacritic : null,
+		playtime: typeof item.playtime === "number" && item.playtime > 0 ? item.playtime : null,
 		rating: typeof item.rating === "number" ? item.rating : 0,
+		ratingsCount: typeof item.ratings_count === "number" ? item.ratings_count : 0,
 		genres: Array.from(new Set(rawGenres)),
 		platforms: mapRawgPlatformsToVault(rawPlatforms),
 	};

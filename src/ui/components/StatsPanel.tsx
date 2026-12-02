@@ -7,6 +7,7 @@ interface StatsPanelProps {
 	stats: CollectionStats;
 	onFilterFamily: (family: ConsoleFamilyId) => void;
 	onFilterMissingCovers: () => void;
+	onFilterMissingRatings: () => void;
 	onFilterStatus: (status: string) => void;
 }
 
@@ -18,6 +19,7 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
 	stats,
 	onFilterFamily,
 	onFilterMissingCovers,
+	onFilterMissingRatings,
 	onFilterStatus,
 }) => {
 	const maxFamily = Math.max(1, ...stats.byFamily.map((f) => f.count));
@@ -76,6 +78,16 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
 				>
 					<span className="gvh-kpi-label">🖼️ Sem Capa</span>
 					<strong className="gvh-kpi-value">{stats.missingCoverCount}</strong>
+					<small>Clique para filtrar</small>
+				</button>
+				<button
+					type="button"
+					className="gvh-kpi gvh-kpi-clickable"
+					onClick={onFilterMissingRatings}
+					title="Filtrar jogos ainda sem nota pessoal"
+				>
+					<span className="gvh-kpi-label">☆ Sem Nota</span>
+					<strong className="gvh-kpi-value">{stats.missingRatingCount}</strong>
 					<small>Clique para filtrar</small>
 				</button>
 			</div>
