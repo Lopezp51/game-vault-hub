@@ -1,0 +1,198 @@
+import React, { useEffect, useMemo, useState } from "react";
+import type {
+	ConsoleFamilyId,
+	FilterState,
+	GameEditableFields,
+	GameRecord,
+	GameVaultSettings,
+	ViewMode,
+} from "../types/game";
+import { DEFAULT_FILTER_STATE } from "../types/game";
+import {
+	applyFiltersAndSort,
+	computeCollectionStats,
+	computeDecadeCounts,
+	computeFamilyCounts,
+	computeSubConsoleCounts,
+} from "../data/filterAndSort";
+import { FilterBar } from "./components/FilterBar";
+import { GameGrid } from "./components/GameGrid";
+import { StatsPanel } from "./components/StatsPanel";
+import { GameDetailModal } from "./components/GameDetailModal";
+import { AddGameModal } from "./components/AddGameModal";
+
+export interface GameHubAppProps {
+	games: GameRecord[];
+	settings: GameVaultSettings;
+	externalAddTrigger: number;
+	onSaveGame: (filePath: string, fields: Partial<GameEditableFields>) => Promise<void>;
+	onCreateGame: (
+		fields: GameEditableFields,
+		coverDownloadUrl: string | null,
+		description?: string
+	) => Promise<void>;
+	onDownloadMedia: (
+		filePath: string,
+		url: string,
+		title: string,
+		kind: "cover" | "hero"
+	) => Promise<string>;
+	onOpenNote: (game: GameRecord) => void;
+	onTrashGame: (filePath: string) => Promise<void>;
+}
+
+export const GameHubApp: React.FC<GameHubAppProps> = ({
+	games,
+	settings,
+	externalAddTrigger,
+	onSaveGame,
+	onCreateGame,
+	onDownloadMedia,
+	onOpenNote,
+	onTrashGame,
+}) => {
+	const [filter, setFilter] = useState<FilterState>(DEFAULT_FILTER_STATE);
+	const [viewMode, setViewMode] = useState<ViewMode>(settings.defaultViewMode);
+	const [showStats, setShowStats] = useState(false);
+	const [activeDetailPath, setActiveDetailPath] = useState<string | null>(null);
+	const [detailInitialTab, setDetailInitialTab] = useState<"geral" | "midia">("geral");
+	const [showAddModal, setShowAddModal] = useState(false);
+
+	useEffect(() => {
+		setViewMode(settings.defaultViewMode);
+	}, [settings.defaultViewMode]);
+
+	useEffect(() => {
+		if (externalAddTrigger > 0) {
+			setShowAddModal(true);
+		}
+	}, [externalAddTrigger]);
+
+	const filteredGames = useMemo(() => applyFiltersAndSort(games, filter), [games, filter]);
+	const familyCounts = useMemo(() => computeFamilyCounts(games, filter), [games, filter]);
+	const subConsoleCounts = useMemo(
+		() => computeSubConsoleCounts(games, filter, filter.family),
+		[games, filter]
+	);
+	const decadeCounts = useMemo(() => computeDecadeCounts(games, filter), [games, filter]);
+	const stats = useMemo(() => computeCollectionStats(filteredGames), [filteredGames]);
+
+	const availableGenres = useMemo(() => {
+		const set = new Set<string>();
+		for (const g of games) {
+			for (const genre of g.generos) set.add(genre);
+		}
+		return Array.from(set).sort((a, b) => a.localeCompare(b));
+	}, [games]);
+
+	const availableFranchises = useMemo(() => {
+		const set = new Set<string>();
+		for (const g of games) {
+			if (g.franquia) set.add(g.franquia);
+		}
+		return Array.from(set).sort((a, b) => a.localeCompare(b, "pt-BR"));
+	}, [games]);
+
+	const availableTags = useMemo(() => {
+		const set = new Set<string>();
+		for (const g of games) {
+			for (const t of g.tags) {
+				if (t.toLowerCase() !== "jogo") set.add(t);
+			}
+		}
+		return Array.from(set).sort((a, b) => a.localeCompare(b, "pt-BR"));
+	}, [games]);
+
+	const activeDetailGame = useMemo(
+		() => (activeDetailPath ? games.find((g) => g.filePath === activeDetailPath) ?? null : null),
+		[games, activeDetailPath]
+	);
+
+	const handleOpenDetail = (game: GameRecord, initialTab: "geral" | "midia" = "geral") => {
+		setDetailInitialTab(initialTab);
+		setActiveDetailPath(game.filePath);
+	};
+
+	const handleResetAll = () => {
+		setFilter((prev) => ({ ...DEFAULT_FILTER_STATE, sort: prev.sort }));
+	};
+
+	return (
+		<div
+			className="gvh-root"
+			style={{ "--gvh-accent": settings.accentColor || "#e4a47e" } as React.CSSProperties}
+		>
+			<FilterBar
+				filter={filter}
+				onChangeFilter={setFilter}
+				onResetAll={handleResetAll}
+				viewMode={viewMode}
+				onChangeViewMode={setViewMode}
+				showStats={showStats}
+				onToggleStats={() => setShowStats((s) => !s)}
+				onOpenAddModal={() => setShowAddModal(true)}
+				familyCounts={familyCounts}
+				subConsoleCounts={subConsoleCounts}
+				decadeCounts={decadeCounts}
+				availableGenres={availableGenres}
+				availableFranchises={availableFranchises}
+				availableTags={availableTags}
+				totalShown={filteredGames.length}
+				totalAll={games.length}
+				settings={settings}
+			/>
+
+			{showStats && (
+				<StatsPanel
+					stats={stats}
+					onFilterFamily={(fam: ConsoleFamilyId) =>
+						setFilter((prev) => ({ ...prev, family: fam, subConsole: null }))
+					}
+					onFilterMissingCovers={() =>
+						setFilter((prev) => ({ ...prev, onlyMissingCover: !prev.onlyMissingCover }))
+					}
+					onFilterStatus={(st) =>
+						setFilter((prev) => ({
+							...prev,
+							statuses: prev.statuses.includes(st) ? [] : [st],
+						}))
+					}
+				/>
+			)}
+
+			<GameGrid
+				games={filteredGames}
+				totalAll={games.length}
+				viewMode={viewMode}
+				settings={settings}
+				onOpenDetail={handleOpenDetail}
+				onOpenNote={onOpenNote}
+				onResetFilters={handleResetAll}
+				onOpenAddModal={() => setShowAddModal(true)}
+			/>
+
+			{activeDetailGame && (
+				<GameDetailModal
+					key={activeDetailGame.filePath + ":" + detailInitialTab}
+					game={activeDetailGame}
+					initialTab={detailInitialTab}
+					settings={settings}
+					onClose={() => setActiveDetailPath(null)}
+					onSave={onSaveGame}
+					onDownloadMedia={onDownloadMedia}
+					onOpenNote={onOpenNote}
+					onTrash={onTrashGame}
+				/>
+			)}
+
+			{showAddModal && (
+				<AddGameModal
+					settings={settings}
+					onClose={() => setShowAddModal(false)}
+					onCreateGame={onCreateGame}
+				/>
+			)}
+		</div>
+	);
+};
+

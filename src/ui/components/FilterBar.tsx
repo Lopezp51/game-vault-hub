@@ -1,0 +1,717 @@
+import React, { useEffect, useRef, useState } from "react";
+import type {
+	ConsoleFamilyId,
+	FilterState,
+	GameVaultSettings,
+	SortOption,
+	ViewMode,
+} from "../../types/game";
+import { CONSOLE_FAMILIES, GAME_MODES, GAME_STATUSES, MEDIA_FORMATS, getFamilyDef } from "../../data/consoles";
+import type { DecadeCount } from "../../data/filterAndSort";
+import { countActiveAdvancedFilters } from "../../data/filterAndSort";
+import {
+	BarChartIcon,
+	CalendarIcon,
+	ConsoleFamilyIcon,
+	GridIcon,
+	HorizontalCardsIcon,
+	ListIcon,
+	PlusIcon,
+	SearchIcon,
+	SlidersIcon,
+	TagIcon,
+	XIcon,
+} from "../icons/ConsoleIcons";
+
+interface FilterBarProps {
+	filter: FilterState;
+	onChangeFilter: (updater: (prev: FilterState) => FilterState) => void;
+	onResetAll: () => void;
+	viewMode: ViewMode;
+	onChangeViewMode: (mode: ViewMode) => void;
+	showStats: boolean;
+	onToggleStats: () => void;
+	onOpenAddModal: () => void;
+	familyCounts: Record<ConsoleFamilyId, number>;
+	subConsoleCounts: Record<string, number>;
+	decadeCounts: DecadeCount[];
+	availableGenres: string[];
+	availableFranchises: string[];
+	availableTags: string[];
+	totalShown: number;
+	totalAll: number;
+	settings: GameVaultSettings;
+}
+
+type OpenPopover = "filters" | "tags" | "era" | null;
+
+export const FilterBar: React.FC<FilterBarProps> = ({
+	filter,
+	onChangeFilter,
+	onResetAll,
+	viewMode,
+	onChangeViewMode,
+	showStats,
+	onToggleStats,
+	onOpenAddModal,
+	familyCounts,
+	subConsoleCounts,
+	decadeCounts,
+	availableGenres,
+	availableFranchises,
+	availableTags,
+	totalShown,
+	totalAll,
+	settings,
+}) => {
+	const [openPopover, setOpenPopover] = useState<OpenPopover>(null);
+	const [showAllSubConsoles, setShowAllSubConsoles] = useState(false);
+	const popoverAreaRef = useRef<HTMLDivElement>(null);
+
+	useEffect(() => {
+		if (!openPopover) return;
+		const handleClickOutside = (e: MouseEvent) => {
+			if (popoverAreaRef.current && !popoverAreaRef.current.contains(e.target as Node)) {
+				setOpenPopover(null);
+			}
+		};
+		const handleEsc = (e: KeyboardEvent) => {
+			if (e.key === "Escape") setOpenPopover(null);
+		};
+		document.addEventListener("mousedown", handleClickOutside);
+		document.addEventListener("keydown", handleEsc);
+		return () => {
+			document.removeEventListener("mousedown", handleClickOutside);
+			document.removeEventListener("keydown", handleEsc);
+		};
+	}, [openPopover]);
+
+	const activeAdvancedCount = countActiveAdvancedFilters(filter);
+	const activeTagCount = (filter.franquia ? 1 : 0) + (filter.tag ? 1 : 0);
+	const hasAnyFilter =
+		filter.family !== "all" ||
+		filter.subConsole !== null ||
+		filter.decade !== null ||
+		activeAdvancedCount > 0 ||
+		activeTagCount > 0 ||
+		filter.search.trim().length > 0;
+
+	const activeFamilyDef = getFamilyDef(filter.family);
+	const showSubConsoleRow =
+		filter.family !== "all" &&
+		filter.family !== "unassigned" &&
+		activeFamilyDef.consoles.length > 1;
+
+	const visibleSubConsoles = showSubConsoleRow
+		? activeFamilyDef.consoles.filter(
+				(c) =>
+					!settings.hideEmptySubConsoles ||
+					showAllSubConsoles ||
+					(subConsoleCounts[c] ?? 0) > 0 ||
+					filter.subConsole === c
+			)
+		: [];
+	const hiddenSubCount = showSubConsoleRow
+		? activeFamilyDef.consoles.length - visibleSubConsoles.length
+		: 0;
+
+	const cycleViewMode = () => {
+		const order: ViewMode[] = ["grid", "horizontal", "list"];
+		const next = order[(order.indexOf(viewMode) + 1) % order.length];
+		onChangeViewMode(next);
+	};
+
+	const toggleArrayValue = (list: string[], value: string): string[] =>
+		list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
+
+	const selectFamily = (famId: ConsoleFamilyId) => {
+		setShowAllSubConsoles(false);
+		onChangeFilter((prev) => ({
+			...prev,
+			family: famId,
+			subConsole: null,
+		}));
+	};
+
+	const visibleFamilies = CONSOLE_FAMILIES.filter(
+		(f) => f.id !== "unassigned" || (familyCounts.unassigned ?? 0) > 0 || filter.family === "unassigned"
+	);
+
+	return (
+		<div className="gvh-header" ref={popoverAreaRef}>
+			{/* Row 1: Top Action & Search Toolbar (Lorebase-inspired) */}
+			<div className="gvh-toolbar">
+				<div className="gvh-toolbar-left">
+					{/* Advanced Filters Button with Count Badge */}
+					<div className="gvh-popover-anchor">
+						<button
+							type="button"
+							className={`gvh-icon-btn ${openPopover === "filters" || activeAdvancedCount > 0 ? "is-active" : ""}`}
+							onClick={() => setOpenPopover((p) => (p === "filters" ? null : "filters"))}
+							title="Filtros avançados"
+							aria-label="Filtros avançados"
+						>
+							<SlidersIcon />
+							{activeAdvancedCount > 0 && (
+								<span className="gvh-btn-badge">{activeAdvancedCount}</span>
+							)}
+						</button>
+
+						{openPopover === "filters" && (
+							<div className="gvh-popover gvh-popover-filters">
+								<div className="gvh-popover-header">
+									<span>Filtros Avançados</span>
+									{activeAdvancedCount > 0 && (
+										<button
+											type="button"
+											className="gvh-link-btn"
+											onClick={() =>
+												onChangeFilter((prev) => ({
+													...prev,
+													statuses: [],
+													genres: [],
+													modo: null,
+													midia: null,
+													onlyFavorites: false,
+													onlyPlatinum: false,
+													onlyMissingCover: false,
+													minRating: null,
+												}))
+											}
+										>
+											Limpar
+										</button>
+									)}
+								</div>
+
+								<div className="gvh-popover-section">
+									<div className="gvh-popover-label">Status</div>
+									<div className="gvh-chip-group">
+										{GAME_STATUSES.map((st) => {
+											const active = filter.statuses.includes(st.value);
+											return (
+												<button
+													key={st.value}
+													type="button"
+													className={`gvh-chip ${active ? "is-active" : ""}`}
+													style={active ? { borderColor: st.color } : undefined}
+													onClick={() =>
+														onChangeFilter((prev) => ({
+															...prev,
+															statuses: toggleArrayValue(prev.statuses, st.value),
+														}))
+													}
+												>
+													<span className="gvh-dot" style={{ backgroundColor: st.color }} />
+													{st.label}
+												</button>
+											);
+										})}
+										<button
+											type="button"
+											className={`gvh-chip ${filter.statuses.includes("__empty__") ? "is-active" : ""}`}
+											onClick={() =>
+												onChangeFilter((prev) => ({
+													...prev,
+													statuses: toggleArrayValue(prev.statuses, "__empty__"),
+												}))
+											}
+										>
+											<span className="gvh-dot" style={{ backgroundColor: "#6b7280" }} />
+											Sem status
+										</button>
+									</div>
+								</div>
+
+								<div className="gvh-popover-row-2">
+									<div className="gvh-popover-section">
+										<div className="gvh-popover-label">Modo</div>
+										<div className="gvh-chip-group">
+											{GAME_MODES.map((m) => (
+												<button
+													key={m}
+													type="button"
+													className={`gvh-chip ${filter.modo === m ? "is-active" : ""}`}
+													onClick={() =>
+														onChangeFilter((prev) => ({
+															...prev,
+															modo: prev.modo === m ? null : m,
+														}))
+													}
+												>
+													{m}
+												</button>
+											))}
+										</div>
+									</div>
+
+									<div className="gvh-popover-section">
+										<div className="gvh-popover-label">Mídia</div>
+										<div className="gvh-chip-group">
+											{MEDIA_FORMATS.map((mf) => (
+												<button
+													key={mf}
+													type="button"
+													className={`gvh-chip ${filter.midia === mf ? "is-active" : ""}`}
+													onClick={() =>
+														onChangeFilter((prev) => ({
+															...prev,
+															midia: prev.midia === mf ? null : mf,
+														}))
+													}
+												>
+													{mf}
+												</button>
+											))}
+										</div>
+									</div>
+								</div>
+
+								<div className="gvh-popover-section">
+									<div className="gvh-popover-label">Destaques & Nota mínima</div>
+									<div className="gvh-chip-group">
+										<button
+											type="button"
+											className={`gvh-chip ${filter.onlyFavorites ? "is-active" : ""}`}
+											onClick={() =>
+												onChangeFilter((prev) => ({ ...prev, onlyFavorites: !prev.onlyFavorites }))
+											}
+										>
+											❤️ Favoritos
+										</button>
+										<button
+											type="button"
+											className={`gvh-chip ${filter.onlyPlatinum ? "is-active" : ""}`}
+											onClick={() =>
+												onChangeFilter((prev) => ({ ...prev, onlyPlatinum: !prev.onlyPlatinum }))
+											}
+										>
+											🏆 Platinados
+										</button>
+										<button
+											type="button"
+											className={`gvh-chip ${filter.onlyMissingCover ? "is-active" : ""}`}
+											onClick={() =>
+												onChangeFilter((prev) => ({
+													...prev,
+													onlyMissingCover: !prev.onlyMissingCover,
+												}))
+											}
+										>
+											🖼️ Sem capa
+										</button>
+										{[6, 7, 8, 9].map((r) => (
+											<button
+												key={r}
+												type="button"
+												className={`gvh-chip ${filter.minRating === r ? "is-active" : ""}`}
+												onClick={() =>
+													onChangeFilter((prev) => ({
+														...prev,
+														minRating: prev.minRating === r ? null : r,
+													}))
+												}
+											>
+												★ {r}+
+											</button>
+										))}
+									</div>
+								</div>
+
+								{availableGenres.length > 0 && (
+									<div className="gvh-popover-section">
+										<div className="gvh-popover-label">Gêneros</div>
+										<div className="gvh-chip-group gvh-chip-scroll">
+											{availableGenres.map((genre) => {
+												const active = filter.genres.includes(genre);
+												return (
+													<button
+														key={genre}
+														type="button"
+														className={`gvh-chip ${active ? "is-active" : ""}`}
+														onClick={() =>
+															onChangeFilter((prev) => ({
+																...prev,
+																genres: toggleArrayValue(prev.genres, genre),
+															}))
+														}
+													>
+														{genre}
+													</button>
+												);
+											})}
+										</div>
+									</div>
+								)}
+							</div>
+						)}
+					</div>
+
+					{/* Tags & Franchises Button */}
+					<div className="gvh-popover-anchor">
+						<button
+							type="button"
+							className={`gvh-icon-btn ${openPopover === "tags" || activeTagCount > 0 ? "is-active" : ""}`}
+							onClick={() => setOpenPopover((p) => (p === "tags" ? null : "tags"))}
+							title="Franquias e Tags"
+							aria-label="Franquias e Tags"
+						>
+							<TagIcon />
+							{activeTagCount > 0 && <span className="gvh-btn-badge">{activeTagCount}</span>}
+						</button>
+
+						{openPopover === "tags" && (
+							<div className="gvh-popover gvh-popover-tags">
+								<div className="gvh-popover-header">
+									<span>Franquias & Tags</span>
+									{activeTagCount > 0 && (
+										<button
+											type="button"
+											className="gvh-link-btn"
+											onClick={() =>
+												onChangeFilter((prev) => ({ ...prev, franquia: null, tag: null }))
+											}
+										>
+											Limpar
+										</button>
+									)}
+								</div>
+
+								<div className="gvh-popover-section">
+									<div className="gvh-popover-label">Franquias ({availableFranchises.length})</div>
+									{availableFranchises.length === 0 ? (
+										<div className="gvh-muted-note">Nenhuma franquia cadastrada ainda.</div>
+									) : (
+										<div className="gvh-chip-group gvh-chip-scroll">
+											{availableFranchises.map((fr) => (
+												<button
+													key={fr}
+													type="button"
+													className={`gvh-chip ${filter.franquia === fr ? "is-active" : ""}`}
+													onClick={() =>
+														onChangeFilter((prev) => ({
+															...prev,
+															franquia: prev.franquia === fr ? null : fr,
+														}))
+													}
+												>
+													{fr}
+												</button>
+											))}
+										</div>
+									)}
+								</div>
+
+								{availableTags.length > 0 && (
+									<div className="gvh-popover-section">
+										<div className="gvh-popover-label">Tags</div>
+										<div className="gvh-chip-group gvh-chip-scroll">
+											{availableTags.map((t) => (
+												<button
+													key={t}
+													type="button"
+													className={`gvh-chip ${filter.tag === t ? "is-active" : ""}`}
+													onClick={() =>
+														onChangeFilter((prev) => ({
+															...prev,
+															tag: prev.tag === t ? null : t,
+														}))
+													}
+												>
+													#{t}
+												</button>
+											))}
+										</div>
+									</div>
+								)}
+							</div>
+						)}
+					</div>
+
+					{/* Era / Decade Button (Calendar icon from Lorebase print!) */}
+					<div className="gvh-popover-anchor">
+						<button
+							type="button"
+							className={`gvh-icon-btn ${openPopover === "era" || filter.decade ? "is-active" : ""}`}
+							onClick={() => setOpenPopover((p) => (p === "era" ? null : "era"))}
+							title={filter.decade ? `Época: ${filter.decade}` : "Filtrar por época / década"}
+							aria-label="Filtrar por época"
+						>
+							<CalendarIcon />
+							{filter.decade && <span className="gvh-btn-badge gvh-btn-badge-text">{filter.decade.replace("s", "")}</span>}
+						</button>
+
+						{openPopover === "era" && (
+							<div className="gvh-popover gvh-popover-era">
+								<div className="gvh-popover-header">
+									<span>Filtrar por Época</span>
+									{filter.decade && (
+										<button
+											type="button"
+											className="gvh-link-btn"
+											onClick={() => {
+												onChangeFilter((prev) => ({ ...prev, decade: null }));
+												setOpenPopover(null);
+											}}
+										>
+											Todas
+										</button>
+									)}
+								</div>
+
+								<div className="gvh-era-list">
+									<button
+										type="button"
+										className={`gvh-era-item ${filter.decade === null ? "is-active" : ""}`}
+										onClick={() => {
+											onChangeFilter((prev) => ({ ...prev, decade: null }));
+											setOpenPopover(null);
+										}}
+									>
+										<span>Todas as épocas</span>
+										<span className="gvh-count-pill">
+											{decadeCounts.reduce((acc, d) => acc + d.count, 0)}
+										</span>
+									</button>
+									{decadeCounts.map((d) => (
+										<button
+											key={d.decade}
+											type="button"
+											className={`gvh-era-item ${filter.decade === d.decade ? "is-active" : ""}`}
+											onClick={() => {
+												onChangeFilter((prev) => ({
+													...prev,
+													decade: prev.decade === d.decade ? null : d.decade,
+												}));
+												setOpenPopover(null);
+											}}
+										>
+											<span>{d.decade}</span>
+											<span className="gvh-count-pill">{d.count}</span>
+										</button>
+									))}
+								</div>
+							</div>
+						)}
+					</div>
+
+					{/* View Mode Switcher */}
+					<button
+						type="button"
+						className="gvh-icon-btn"
+						onClick={cycleViewMode}
+						title={`Visualização: ${viewMode === "grid" ? "Pôsteres 2:3" : viewMode === "horizontal" ? "Cards Horizontais" : "Lista Compacta"} (clique para alternar)`}
+						aria-label="Alternar visualização"
+					>
+						{viewMode === "grid" ? (
+							<GridIcon />
+						) : viewMode === "horizontal" ? (
+							<HorizontalCardsIcon />
+						) : (
+							<ListIcon />
+						)}
+					</button>
+
+					{/* Stats Toggle Button */}
+					<button
+						type="button"
+						className={`gvh-icon-btn ${showStats ? "is-active" : ""}`}
+						onClick={onToggleStats}
+						title="Estatísticas da coleção"
+						aria-label="Estatísticas da coleção"
+					>
+						<BarChartIcon />
+					</button>
+				</div>
+
+				<div className="gvh-toolbar-right">
+					{/* Search Input */}
+					<div className="gvh-search-box">
+						<SearchIcon className="gvh-search-icon" />
+						<input
+							type="text"
+							className="gvh-search-input"
+							placeholder="Buscar jogos, franquias, estúdios..."
+							value={filter.search}
+							onChange={(e) => {
+								const val = e.target.value;
+								onChangeFilter((prev) => ({ ...prev, search: val }));
+							}}
+						/>
+						{filter.search && (
+							<button
+								type="button"
+								className="gvh-search-clear"
+								onClick={() => onChangeFilter((prev) => ({ ...prev, search: "" }))}
+								aria-label="Limpar busca"
+							>
+								<XIcon size={13} />
+							</button>
+						)}
+					</div>
+
+					{/* Sort Select */}
+					<select
+						className="gvh-sort-select"
+						value={filter.sort}
+						aria-label="Ordenar por"
+						onChange={(e) => {
+							const val = e.target.value as SortOption;
+							onChangeFilter((prev) => ({ ...prev, sort: val }));
+						}}
+					>
+						<option value="title-asc">Título (A → Z)</option>
+						<option value="title-desc">Título (Z → A)</option>
+						<option value="rating-desc">Maior Nota</option>
+						<option value="hours-desc">Mais Jogados</option>
+						<option value="release-desc">Lançamento (Recente)</option>
+						<option value="release-asc">Lançamento (Antigo)</option>
+						<option value="last-session-desc">Última Sessão</option>
+						<option value="recent-added">Adicionados Recentemente</option>
+					</select>
+
+					{/* Add New Game CTA */}
+					<button
+						type="button"
+						className="gvh-add-btn"
+						onClick={onOpenAddModal}
+						title="Adicionar novo jogo (RAWG + SteamGridDB ou manual)"
+					>
+						<PlusIcon size={15} />
+						<span>Novo Jogo</span>
+					</button>
+				</div>
+			</div>
+
+			{/* Row 2: Lorebase-style Console Family Pill Dock */}
+			<div className="gvh-console-bar-row">
+				<div className="gvh-family-dock" role="tablist" aria-label="Famílias de consoles">
+					{visibleFamilies.map((fam) => {
+						const isActive = filter.family === fam.id;
+						const count = familyCounts[fam.id] ?? 0;
+						const pillColor = fam.id === "all" ? settings.accentColor : fam.color;
+						return (
+							<button
+								key={fam.id}
+								type="button"
+								role="tab"
+								aria-selected={isActive}
+								className={`gvh-family-pill ${isActive ? "is-active" : ""}`}
+								style={
+									isActive
+										? ({ "--gvh-pill-color": pillColor } as React.CSSProperties)
+										: undefined
+								}
+								onClick={() => selectFamily(fam.id)}
+								title={`${fam.label} (${count})`}
+							>
+								<ConsoleFamilyIcon family={fam.id} size={18} />
+								{isActive && (
+									<>
+										<span className="gvh-family-label">{fam.label}</span>
+										<span className="gvh-family-count">{count}</span>
+									</>
+								)}
+							</button>
+						);
+					})}
+
+					{hasAnyFilter && (
+						<button
+							type="button"
+							className="gvh-family-pill gvh-family-clear"
+							onClick={onResetAll}
+							title="Limpar todos os filtros"
+							aria-label="Limpar todos os filtros"
+						>
+							<XIcon size={16} />
+						</button>
+					)}
+				</div>
+
+				<div className="gvh-results-meta">
+					<span>
+						<strong>{totalShown}</strong>
+						{totalShown !== totalAll ? ` de ${totalAll}` : ""} {totalShown === 1 ? "jogo" : "jogos"}
+					</span>
+					{filter.decade && (
+						<button
+							type="button"
+							className="gvh-active-tag-chip"
+							onClick={() => onChangeFilter((prev) => ({ ...prev, decade: null }))}
+						>
+							📅 {filter.decade} <XIcon size={11} />
+						</button>
+					)}
+					{filter.franquia && (
+						<button
+							type="button"
+							className="gvh-active-tag-chip"
+							onClick={() => onChangeFilter((prev) => ({ ...prev, franquia: null }))}
+						>
+							🏷️ {filter.franquia} <XIcon size={11} />
+						</button>
+					)}
+				</div>
+			</div>
+
+			{/* Row 3 (Level 2): Sub-consoles when a family is active */}
+			{showSubConsoleRow && (
+				<div
+					className="gvh-subconsole-bar"
+					style={{ "--gvh-pill-color": activeFamilyDef.color } as React.CSSProperties}
+				>
+					<button
+						type="button"
+						className={`gvh-sub-pill ${filter.subConsole === null ? "is-active" : ""}`}
+						onClick={() => onChangeFilter((prev) => ({ ...prev, subConsole: null }))}
+					>
+						<span>Todos {activeFamilyDef.shortLabel}</span>
+						<span className="gvh-sub-count">{familyCounts[filter.family] ?? 0}</span>
+					</button>
+
+					{visibleSubConsoles.map((consoleName) => {
+						const count = subConsoleCounts[consoleName] ?? 0;
+						const active = filter.subConsole === consoleName;
+						return (
+							<button
+								key={consoleName}
+								type="button"
+								className={`gvh-sub-pill ${active ? "is-active" : ""} ${count === 0 ? "is-empty" : ""}`}
+								onClick={() =>
+									onChangeFilter((prev) => ({
+										...prev,
+										subConsole: prev.subConsole === consoleName ? null : consoleName,
+									}))
+								}
+							>
+								<span>{consoleName}</span>
+								<span className="gvh-sub-count">{count}</span>
+							</button>
+						);
+					})}
+
+					{hiddenSubCount > 0 && (
+						<button
+							type="button"
+							className="gvh-sub-toggle"
+							onClick={() => setShowAllSubConsoles(true)}
+						>
+							+{hiddenSubCount} sem jogos
+						</button>
+					)}
+					{showAllSubConsoles && settings.hideEmptySubConsoles && (
+						<button
+							type="button"
+							className="gvh-sub-toggle"
+							onClick={() => setShowAllSubConsoles(false)}
+						>
+							Ocultar vazios
+						</button>
+					)}
+				</div>
+			)}
+		</div>
+	);
+};
+

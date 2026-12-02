@@ -1,0 +1,362 @@
+import React from "react";
+import type { GameRecord, GameVaultSettings, ViewMode } from "../../types/game";
+import { getFamilyDef, getRatingColor, getStatusDef } from "../../data/consoles";
+import {
+	ClockIcon,
+	ConsoleFamilyIcon,
+	EditIcon,
+	FileTextIcon,
+	HeartIcon,
+	ImageIcon,
+	StarIcon,
+	TrophyIcon,
+} from "../icons/ConsoleIcons";
+
+interface GameCardProps {
+	game: GameRecord;
+	viewMode: ViewMode;
+	settings: GameVaultSettings;
+	onOpenDetail: (game: GameRecord, initialTab?: "geral" | "midia") => void;
+	onOpenNote: (game: GameRecord) => void;
+}
+
+export const GameCard: React.FC<GameCardProps> = ({
+	game,
+	viewMode,
+	settings,
+	onOpenDetail,
+	onOpenNote,
+}) => {
+	const primaryFamily = getFamilyDef(game.consoleFamilies[0] ?? "unassigned");
+	const statusDef = getStatusDef(game.status);
+	const ratingColor = getRatingColor(game.nota);
+
+	const handlePrimaryClick = () => {
+		if (settings.cardClickAction === "note") {
+			onOpenNote(game);
+		} else {
+			onOpenDetail(game, "geral");
+		}
+	};
+
+	const renderFallbackCover = (compact = false) => (
+		<div
+			className={`gvh-cover-fallback ${compact ? "is-compact" : ""}`}
+			style={{ "--gvh-fallback-color": primaryFamily.color } as React.CSSProperties}
+		>
+			<ConsoleFamilyIcon family={primaryFamily.id} size={compact ? 20 : 38} className="gvh-fallback-icon" />
+			{!compact && (
+				<div className="gvh-fallback-title">
+					<span>{game.title}</span>
+					{game.releaseYear && <small>{game.releaseYear}</small>}
+				</div>
+			)}
+		</div>
+	);
+
+	// 1. Compact List Mode
+	if (viewMode === "list") {
+		return (
+			<div className="gvh-list-row" onClick={handlePrimaryClick} role="button" tabIndex={0}>
+				<div className="gvh-list-thumb">
+					{game.coverUrl ? (
+						<img src={game.coverUrl} alt={game.title} loading="lazy" />
+					) : (
+						renderFallbackCover(true)
+					)}
+				</div>
+				<div className="gvh-list-main">
+					<div className="gvh-list-title">
+						<span>{game.title}</span>
+						{game.favorito && <HeartIcon size={12} className="gvh-icon-fav" />}
+						{game.platinado && <TrophyIcon size={12} className="gvh-icon-plat" />}
+					</div>
+					<div className="gvh-list-sub">
+						{game.franquia && <span>{game.franquia}</span>}
+						{game.generos.slice(0, 3).map((g) => (
+							<span key={g} className="gvh-mini-tag">
+								{g}
+							</span>
+						))}
+					</div>
+				</div>
+				<div className="gvh-list-platforms">
+					{game.plataformas.length > 0 ? (
+						game.plataformas.slice(0, 2).map((p) => (
+							<span key={p} className="gvh-plat-badge">
+								{p}
+							</span>
+						))
+					) : (
+						<span className="gvh-plat-badge is-muted">—</span>
+					)}
+					{game.plataformas.length > 2 && (
+						<span className="gvh-plat-badge">+{game.plataformas.length - 2}</span>
+					)}
+				</div>
+				<div className="gvh-list-year">{game.releaseYear ?? "—"}</div>
+				<div className="gvh-list-status">
+					{game.status ? (
+						<span className="gvh-status-pill" style={{ "--gvh-status-color": statusDef.color } as React.CSSProperties}>
+							<span className="gvh-dot" style={{ backgroundColor: statusDef.color }} />
+							{statusDef.label}
+						</span>
+					) : (
+						<span className="gvh-muted-dash">—</span>
+					)}
+				</div>
+				<div className="gvh-list-hours">
+					{game.tempoJogadoHoras > 0 ? `${game.tempoJogadoHoras}h` : "—"}
+				</div>
+				<div className="gvh-list-rating">
+					{game.nota !== null ? (
+						<span className="gvh-rating-pill" style={{ color: ratingColor }}>
+							<StarIcon size={12} /> {game.nota}
+						</span>
+					) : (
+						<span className="gvh-muted-dash">—</span>
+					)}
+				</div>
+				<div className="gvh-list-actions" onClick={(e) => e.stopPropagation()}>
+					<button
+						type="button"
+						className="gvh-action-mini"
+						title="Editar detalhes"
+						onClick={() => onOpenDetail(game, "geral")}
+					>
+						<EditIcon size={13} />
+					</button>
+					<button
+						type="button"
+						className="gvh-action-mini"
+						title="Buscar capa no SteamGridDB"
+						onClick={() => onOpenDetail(game, "midia")}
+					>
+						<ImageIcon size={13} />
+					</button>
+					<button
+						type="button"
+						className="gvh-action-mini"
+						title="Abrir nota Markdown"
+						onClick={() => onOpenNote(game)}
+					>
+						<FileTextIcon size={13} />
+					</button>
+				</div>
+			</div>
+		);
+	}
+
+	// 2. Horizontal Card Mode
+	if (viewMode === "horizontal") {
+		return (
+			<div className="gvh-hcard" onClick={handlePrimaryClick} role="button" tabIndex={0}>
+				<div className="gvh-hcard-poster">
+					{game.coverUrl ? (
+						<img src={game.coverUrl} alt={game.title} loading="lazy" />
+					) : (
+						renderFallbackCover()
+					)}
+				</div>
+				<div className="gvh-hcard-body">
+					<div className="gvh-hcard-top">
+						<div className="gvh-hcard-title-wrap">
+							<h3 className="gvh-hcard-title">{game.title}</h3>
+							<div className="gvh-hcard-meta">
+								{game.releaseYear && <span>{game.releaseYear}</span>}
+								{game.dev.length > 0 && <span>• {game.dev[0]}</span>}
+								{game.franquia && <span>• {game.franquia}</span>}
+							</div>
+						</div>
+						{settings.showRatingBadge && game.nota !== null && (
+							<span className="gvh-rating-badge" style={{ color: ratingColor }}>
+								<StarIcon size={12} />
+								{game.nota}
+							</span>
+						)}
+					</div>
+
+					<div className="gvh-hcard-badges">
+						{settings.showStatusBadge && game.status && (
+							<span className="gvh-status-pill" style={{ "--gvh-status-color": statusDef.color } as React.CSSProperties}>
+								<span className="gvh-dot" style={{ backgroundColor: statusDef.color }} />
+								{statusDef.label}
+							</span>
+						)}
+						{settings.showPlatformBadge &&
+							game.plataformas.slice(0, 3).map((p) => (
+								<span key={p} className="gvh-plat-badge">
+									{p}
+								</span>
+							))}
+						{settings.showHoursBadge && game.tempoJogadoHoras > 0 && (
+							<span className="gvh-hours-chip">
+								<ClockIcon size={11} /> {game.tempoJogadoHoras}h
+							</span>
+						)}
+						{game.platinado && (
+							<span className="gvh-icon-chip is-plat" title="Platinado">
+								<TrophyIcon size={12} />
+							</span>
+						)}
+						{game.favorito && (
+							<span className="gvh-icon-chip is-fav" title="Favorito">
+								<HeartIcon size={12} />
+							</span>
+						)}
+					</div>
+
+					{game.observacoes ? (
+						<p className="gvh-hcard-notes">{game.observacoes}</p>
+					) : game.generos.length > 0 ? (
+						<div className="gvh-hcard-genres">
+							{game.generos.slice(0, 4).map((g) => (
+								<span key={g} className="gvh-mini-tag">
+									{g}
+								</span>
+							))}
+						</div>
+					) : null}
+
+					<div className="gvh-hcard-actions" onClick={(e) => e.stopPropagation()}>
+						<button type="button" className="gvh-quick-btn" onClick={() => onOpenDetail(game, "geral")}>
+							<EditIcon size={12} /> Editar
+						</button>
+						<button type="button" className="gvh-quick-btn" onClick={() => onOpenDetail(game, "midia")}>
+							<ImageIcon size={12} /> Capa
+						</button>
+						<button type="button" className="gvh-quick-btn" onClick={() => onOpenNote(game)}>
+							<FileTextIcon size={12} /> Nota
+						</button>
+					</div>
+				</div>
+			</div>
+		);
+	}
+
+	// 3. Default Grid Mode — Lorebase-inspired full-bleed 2:3 Poster Card
+	return (
+		<div
+			className="gvh-card"
+			onClick={handlePrimaryClick}
+			role="button"
+			tabIndex={0}
+			style={{ "--gvh-card-family-color": primaryFamily.color } as React.CSSProperties}
+		>
+			<div className="gvh-card-poster">
+				{game.coverUrl ? (
+					<img src={game.coverUrl} alt={game.title} loading="lazy" />
+				) : (
+					renderFallbackCover()
+				)}
+
+				{/* Top Badges Row */}
+				<div className="gvh-card-top-badges">
+					<div className="gvh-card-top-left">
+						{settings.showStatusBadge && game.status && (
+							<span
+								className="gvh-card-status"
+								style={{ "--gvh-status-color": statusDef.color } as React.CSSProperties}
+							>
+								<span className="gvh-dot" style={{ backgroundColor: statusDef.color }} />
+								{statusDef.label}
+							</span>
+						)}
+						{game.platinado && (
+							<span className="gvh-card-flag is-plat" title="Platinado">
+								<TrophyIcon size={12} />
+							</span>
+						)}
+						{game.favorito && (
+							<span className="gvh-card-flag is-fav" title="Favorito">
+								<HeartIcon size={12} />
+							</span>
+						)}
+					</div>
+
+					{settings.showRatingBadge && game.nota !== null && (
+						<span className="gvh-card-rating" style={{ color: ratingColor }}>
+							<StarIcon size={11} />
+							<span>{game.nota}</span>
+						</span>
+					)}
+				</div>
+
+				{/* Bottom Gradient Info */}
+				<div className="gvh-card-bottom">
+					{settings.showPlatformBadge && game.plataformas.length > 0 && (
+						<div className="gvh-card-platforms">
+							{game.plataformas.slice(0, 2).map((p) => (
+								<span key={p} className="gvh-card-plat-pill">
+									{p}
+								</span>
+							))}
+							{game.plataformas.length > 2 && (
+								<span className="gvh-card-plat-pill">+{game.plataformas.length - 2}</span>
+							)}
+						</div>
+					)}
+					<div className="gvh-card-title" title={game.title}>
+						{game.title}
+					</div>
+					<div className="gvh-card-sub">
+						<span>{game.releaseYear ?? "Sem ano"}</span>
+						{settings.showHoursBadge && game.tempoJogadoHoras > 0 && (
+							<span className="gvh-card-hours">
+								<ClockIcon size={11} /> {game.tempoJogadoHoras}h
+							</span>
+						)}
+					</div>
+				</div>
+
+				{/* Hover Overlay with Observações & Quick Actions */}
+				<div className="gvh-card-hover">
+					<div className="gvh-card-hover-content">
+						<div className="gvh-card-hover-title">{game.title}</div>
+						{game.generos.length > 0 && (
+							<div className="gvh-card-hover-genres">
+								{game.generos.slice(0, 3).join(" • ")}
+							</div>
+						)}
+						{game.observacoes ? (
+							<p className="gvh-card-hover-obs">{game.observacoes}</p>
+						) : (
+							<p className="gvh-card-hover-obs is-empty">
+								Clique para ver detalhes e editar este jogo.
+							</p>
+						)}
+					</div>
+					<div className="gvh-card-hover-actions" onClick={(e) => e.stopPropagation()}>
+						<button
+							type="button"
+							className="gvh-hover-btn"
+							title="Detalhes e edição"
+							onClick={() => onOpenDetail(game, "geral")}
+						>
+							<EditIcon size={13} />
+							<span>Editar</span>
+						</button>
+						<button
+							type="button"
+							className="gvh-hover-btn"
+							title="Buscar capa no SteamGridDB"
+							onClick={() => onOpenDetail(game, "midia")}
+						>
+							<ImageIcon size={13} />
+							<span>Capa</span>
+						</button>
+						<button
+							type="button"
+							className="gvh-hover-btn"
+							title="Abrir nota .md"
+							onClick={() => onOpenNote(game)}
+						>
+							<FileTextIcon size={13} />
+						</button>
+					</div>
+				</div>
+			</div>
+		</div>
+	);
+};
+

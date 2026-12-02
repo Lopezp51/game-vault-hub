@@ -1,0 +1,254 @@
+import React from "react";
+import type { ConsoleFamilyId } from "../../types/game";
+
+interface IconProps {
+	size?: number;
+	className?: string;
+}
+
+export const GamepadIcon: React.FC<IconProps> = ({ size = 18, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<line x1="6" y1="11" x2="10" y2="11" />
+		<line x1="8" y1="9" x2="8" y2="13" />
+		<line x1="15" y1="12" x2="15.01" y2="12" />
+		<line x1="18" y1="10" x2="18.01" y2="10" />
+		<path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z" />
+	</svg>
+);
+
+export const PcIcon: React.FC<IconProps> = ({ size = 18, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<rect x="2" y="3" width="20" height="14" rx="2" />
+		<line x1="8" y1="21" x2="16" y2="21" />
+		<line x1="12" y1="17" x2="12" y2="21" />
+	</svg>
+);
+
+export const PlayStationIcon: React.FC<IconProps> = ({ size = 18, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		{/* Iconic 4 PlayStation face buttons arranged cleanly */}
+		<polygon points="12,3.2 9.4,7.8 14.6,7.8" />
+		<circle cx="18.2" cy="12" r="2.5" />
+		<rect x="3.5" y="9.6" width="4.8" height="4.8" rx="0.6" />
+		<line x1="9.7" y1="16.3" x2="14.3" y2="20.9" />
+		<line x1="14.3" y1="16.3" x2="9.7" y2="20.9" />
+	</svg>
+);
+
+export const NintendoIcon: React.FC<IconProps> = ({ size = 18, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		{/* Iconic Switch-style dual Joy-Con silhouette */}
+		<path d="M10 4H7.5A3.5 3.5 0 0 0 4 7.5v9A3.5 3.5 0 0 0 7.5 20H10V4z" />
+		<path d="M14 4h2.5A3.5 3.5 0 0 1 20 7.5v9a3.5 3.5 0 0 1-3.5 3.5H14V4z" />
+		<circle cx="7" cy="9.5" r="1.2" fill="currentColor" stroke="none" />
+		<circle cx="17" cy="14.5" r="1.2" fill="currentColor" stroke="none" />
+	</svg>
+);
+
+export const XboxIcon: React.FC<IconProps> = ({ size = 18, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<circle cx="12" cy="12" r="9.2" />
+		<path d="M6.8 6.8c2.6 1.5 6.8 5.2 10.4 10.4" />
+		<path d="M17.2 6.8c-2.6 1.5-6.8 5.2-10.4 10.4" />
+	</svg>
+);
+
+export const SegaIcon: React.FC<IconProps> = ({ size = 18, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		{/* Stylized retro Sega "S" wave inside emblem */}
+		<path d="M17.5 6.5c0-1.6-1.8-2.5-5.2-2.5-3.2 0-5.3 1.2-5.3 3.4 0 2.3 2 3.2 5.3 3.9 3.4.7 5.2 1.7 5.2 4.1 0 2.6-2.2 4.1-5.7 4.1-3.4 0-5.3-1.2-5.3-3" />
+	</svg>
+);
+
+export const EmulatorIcon: React.FC<IconProps> = ({ size = 18, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		{/* Arcade joystick */}
+		<circle cx="12" cy="6.5" r="3" />
+		<line x1="12" y1="9.5" x2="12" y2="15" />
+		<rect x="4" y="15" width="16" height="5" rx="1.8" />
+		<circle cx="8" cy="17.5" r="0.8" fill="currentColor" stroke="none" />
+		<circle cx="16.5" cy="17.5" r="0.8" fill="currentColor" stroke="none" />
+	</svg>
+);
+
+export const UnassignedIcon: React.FC<IconProps> = ({ size = 18, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<circle cx="12" cy="12" r="9" />
+		<path d="M9.5 9.5a2.5 2.5 0 0 1 4.9.8c0 1.7-2.4 2.2-2.4 3.7" />
+		<circle cx="12" cy="17.3" r="0.7" fill="currentColor" stroke="none" />
+	</svg>
+);
+
+export const ConsoleFamilyIcon: React.FC<{ family: ConsoleFamilyId; size?: number; className?: string }> = ({
+	family,
+	size = 18,
+	className,
+}) => {
+	switch (family) {
+		case "pc":
+			return <PcIcon size={size} className={className} />;
+		case "playstation":
+			return <PlayStationIcon size={size} className={className} />;
+		case "nintendo":
+			return <NintendoIcon size={size} className={className} />;
+		case "xbox":
+			return <XboxIcon size={size} className={className} />;
+		case "sega":
+			return <SegaIcon size={size} className={className} />;
+		case "emulator":
+			return <EmulatorIcon size={size} className={className} />;
+		case "unassigned":
+			return <UnassignedIcon size={size} className={className} />;
+		case "all":
+		default:
+			return <GamepadIcon size={size} className={className} />;
+	}
+};
+
+export const SlidersIcon: React.FC<IconProps> = ({ size = 17, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<line x1="4" y1="6" x2="20" y2="6" />
+		<line x1="4" y1="12" x2="20" y2="12" />
+		<line x1="4" y1="18" x2="20" y2="18" />
+		<circle cx="9" cy="6" r="2" fill="currentColor" />
+		<circle cx="15" cy="12" r="2" fill="currentColor" />
+		<circle cx="10" cy="18" r="2" fill="currentColor" />
+	</svg>
+);
+
+export const TagIcon: React.FC<IconProps> = ({ size = 17, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
+		<circle cx="7" cy="7" r="1.3" fill="currentColor" stroke="none" />
+	</svg>
+);
+
+export const CalendarIcon: React.FC<IconProps> = ({ size = 17, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<rect x="3" y="4" width="18" height="18" rx="2" />
+		<line x1="16" y1="2" x2="16" y2="6" />
+		<line x1="8" y1="2" x2="8" y2="6" />
+		<line x1="3" y1="10" x2="21" y2="10" />
+	</svg>
+);
+
+export const GridIcon: React.FC<IconProps> = ({ size = 17, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<rect x="3" y="3" width="7" height="7" rx="1.2" />
+		<rect x="14" y="3" width="7" height="7" rx="1.2" />
+		<rect x="3" y="14" width="7" height="7" rx="1.2" />
+		<rect x="14" y="14" width="7" height="7" rx="1.2" />
+	</svg>
+);
+
+export const HorizontalCardsIcon: React.FC<IconProps> = ({ size = 17, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<rect x="3" y="4" width="18" height="7" rx="1.5" />
+		<rect x="3" y="13" width="18" height="7" rx="1.5" />
+	</svg>
+);
+
+export const ListIcon: React.FC<IconProps> = ({ size = 17, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<line x1="8" y1="6" x2="21" y2="6" />
+		<line x1="8" y1="12" x2="21" y2="12" />
+		<line x1="8" y1="18" x2="21" y2="18" />
+		<circle cx="4" cy="6" r="1" fill="currentColor" />
+		<circle cx="4" cy="12" r="1" fill="currentColor" />
+		<circle cx="4" cy="18" r="1" fill="currentColor" />
+	</svg>
+);
+
+export const BarChartIcon: React.FC<IconProps> = ({ size = 17, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<line x1="18" y1="20" x2="18" y2="10" />
+		<line x1="12" y1="20" x2="12" y2="4" />
+		<line x1="6" y1="20" x2="6" y2="14" />
+	</svg>
+);
+
+export const SearchIcon: React.FC<IconProps> = ({ size = 16, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<circle cx="11" cy="11" r="8" />
+		<line x1="21" y1="21" x2="16.65" y2="16.65" />
+	</svg>
+);
+
+export const PlusIcon: React.FC<IconProps> = ({ size = 16, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<line x1="12" y1="5" x2="12" y2="19" />
+		<line x1="5" y1="12" x2="19" y2="12" />
+	</svg>
+);
+
+export const XIcon: React.FC<IconProps> = ({ size = 15, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<line x1="18" y1="6" x2="6" y2="18" />
+		<line x1="6" y1="6" x2="18" y2="18" />
+	</svg>
+);
+
+export const StarIcon: React.FC<IconProps & { filled?: boolean }> = ({ size = 13, filled = true, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill={filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+	</svg>
+);
+
+export const HeartIcon: React.FC<IconProps & { filled?: boolean }> = ({ size = 13, filled = true, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill={filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+	</svg>
+);
+
+export const TrophyIcon: React.FC<IconProps> = ({ size = 13, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+		<path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+		<path d="M4 22h16" />
+		<path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+		<path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+		<path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+	</svg>
+);
+
+export const ClockIcon: React.FC<IconProps> = ({ size = 12, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<circle cx="12" cy="12" r="10" />
+		<polyline points="12 6 12 12 16 14" />
+	</svg>
+);
+
+export const ImageIcon: React.FC<IconProps> = ({ size = 14, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<rect x="3" y="3" width="18" height="18" rx="2" />
+		<circle cx="8.5" cy="8.5" r="1.5" />
+		<polyline points="21 15 16 10 5 21" />
+	</svg>
+);
+
+export const FileTextIcon: React.FC<IconProps> = ({ size = 14, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+		<polyline points="14 2 14 8 20 8" />
+		<line x1="16" y1="13" x2="8" y2="13" />
+		<line x1="16" y1="17" x2="8" y2="17" />
+	</svg>
+);
+
+export const EditIcon: React.FC<IconProps> = ({ size = 14, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+		<path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+	</svg>
+);
+
+export const TrashIcon: React.FC<IconProps> = ({ size = 14, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<polyline points="3 6 5 6 21 6" />
+		<path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+		<path d="M10 11v6" />
+		<path d="M14 11v6" />
+		<path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+	</svg>
+);
+

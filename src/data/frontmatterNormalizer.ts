@@ -1,0 +1,360 @@
+import type {
+	GameEditableFields,
+	GameRecord,
+	GameVaultSettings,
+} from "../types/game";
+import { getFamiliesForPlatforms, getFamilyDef, normalizePlatformName } from "./consoles";
+
+export const UNKNOWN_DECADE = "Sem Data";
+
+export function parseDateString(value: unknown): string {
+	if (value === null || value === undefined) return "";
+	if (value instanceof Date && !Number.isNaN(value.getTime())) {
+		const y = value.getUTCFullYear();
+		const m = String(value.getUTCMonth() + 1).padStart(2, "0");
+		const d = String(value.getUTCDate()).padStart(2, "0");
+		return `${y}-${m}-${d}`;
+	}
+	const str = String(value).trim();
+	if (!str || str === '""' || str === "''") return "";
+	return str;
+}
+
+export function extractReleaseYear(dateStr: string): number | null {
+	if (!dateStr) return null;
+	const match = dateStr.match(/\b(19\d{2}|20\d{2}|21\d{2})\b/);
+	if (!match) return null;
+	const year = Number(match[1]);
+	return Number.isFinite(year) ? year : null;
+}
+
+export function computeDecade(dateStr: string): string {
+	const year = extractReleaseYear(dateStr);
+	if (year === null) return UNKNOWN_DECADE;
+	const decadeStart = Math.floor(year / 10) * 10;
+	return `${decadeStart}s`;
+}
+
+export function parseStringArray(value: unknown): string[] {
+	if (value === null || value === undefined) return [];
+	if (Array.isArray(value)) {
+		const out: string[] = [];
+		const seen = new Set<string>();
+		for (const item of value) {
+			const s = String(item ?? "").trim();
+			if (s && !seen.has(s)) {
+				seen.add(s);
+				out.push(s);
+			}
+		}
+		return out;
+	}
+	const str = String(value).trim();
+	if (!str) return [];
+	if (str.includes(",")) {
+		return parseStringArray(str.split(","));
+	}
+	return [str];
+}
+
+export function parsePlatformsArray(value: unknown): string[] {
+	const rawList = parseStringArray(value);
+	const out: string[] = [];
+	const seen = new Set<string>();
+	for (const item of rawList) {
+		const normalized = normalizePlatformName(item);
+		if (normalized && !seen.has(normalized)) {
+			seen.add(normalized);
+			out.push(normalized);
+		}
+	}
+	return out;
+}
+
+export function parseNullableNumber(value: unknown): number | null {
+	if (value === null || value === undefined || value === "") return null;
+	if (typeof value === "number") return Number.isFinite(value) ? value : null;
+	const cleaned = String(value).trim().replace(",", ".");
+	if (!cleaned) return null;
+	const n = Number(cleaned);
+	return Number.isFinite(n) ? n : null;
+}
+
+export function parseNumberOrZero(value: unknown): number {
+	const n = parseNullableNumber(value);
+	return n ?? 0;
+}
+
+export function parseBoolean(value: unknown): boolean {
+	if (typeof value === "boolean") return value;
+	if (typeof value === "number") return value !== 0;
+	if (typeof value === "string") {
+		const low = value.trim().toLowerCase();
+		return low === "true" || low === "sim" || low === "yes" || low === "1";
+	}
+	return false;
+}
+
+export function parseCleanString(value: unknown): string {
+	if (value === null || value === undefined) return "";
+	return String(value).trim();
+}
+
+export interface FileMetaInput {
+	filePath: string;
+	fileName: string;
+	mtime: number;
+	ctime: number;
+	coverUrl: string | null;
+	heroUrl: string | null;
+}
+
+export function normalizeFrontmatterToGame(
+	fm: Record<string, unknown>,
+	meta: FileMetaInput
+): GameRecord {
+	const title = parseCleanString(fm.title) || meta.fileName.replace(/\.md$/i, "");
+	const dataLancamento = parseDateString(fm["data_lançamento"] ?? fm["data_lancamento"]);
+	const plataformas = parsePlatformsArray(fm.plataforma ?? fm.plataformas);
+	const consoleFamilies = getFamiliesForPlatforms(plataformas);
+	const releaseYear = extractReleaseYear(dataLancamento);
+	const decade = computeDecade(dataLancamento);
+
+	return {
+		filePath: meta.filePath,
+		fileName: meta.fileName,
+		mtime: meta.mtime,
+		ctime: meta.ctime,
+		type: parseCleanString(fm.type) || "jogo",
+		title,
+		franquia: parseCleanString(fm.franquia),
+		generos: parseStringArray(fm.generos),
+		modo: parseCleanString(fm.modo),
+		status: parseCleanString(fm.status),
+		nota: parseNullableNumber(fm.nota),
+		dataLancamento,
+		releaseYear,
+		decade,
+		dev: parseStringArray(fm.dev),
+		pub: parseStringArray(fm.pub),
+		tempoJogadoHoras: parseNumberOrZero(fm.tempo_jogado_horas),
+		dataInicio: parseDateString(fm.data_inicio),
+		dataFim: parseDateString(fm.data_fim),
+		dataCompra: parseDateString(fm.data_compra),
+		tags: parseStringArray(fm.tags),
+		plataformas,
+		consoleFamilies,
+		favorito: parseBoolean(fm.favorito),
+		platinado: parseBoolean(fm.platinado),
+		ultimaSessao: parseDateString(fm.ultima_sessao),
+		observacoes: parseCleanString(fm.observacoes),
+		valorJogo: parseNullableNumber(fm.valor_jogo),
+		valorPago: parseNullableNumber(fm.valor_pago),
+		vezesQueZerei: Math.max(0, Math.round(parseNumberOrZero(fm.vezes_que_zerei))),
+		midiaJogo: parseCleanString(fm.midia_jogo),
+		cover: parseCleanString(fm.cover),
+		coverUrl: meta.coverUrl,
+		hero: parseCleanString(fm.hero),
+		heroUrl: meta.heroUrl,
+	};
+}
+
+export function applyEditableFieldsToFrontmatter(
+	fm: Record<string, unknown>,
+	fields: Partial<GameEditableFields>
+): void {
+	if (!fm.type) fm.type = "jogo";
+
+	if (fields.title !== undefined) fm.title = fields.title.trim();
+	if (fields.franquia !== undefined) fm.franquia = fields.franquia.trim();
+	if (fields.generos !== undefined) fm.generos = fields.generos;
+	if (fields.modo !== undefined) fm.modo = fields.modo.trim();
+	if (fields.status !== undefined) fm.status = fields.status.trim();
+	if (fields.nota !== undefined) fm.nota = fields.nota === null ? "" : fields.nota;
+	if (fields.dataLancamento !== undefined) {
+		fm["data_lançamento"] = fields.dataLancamento.trim();
+	}
+	if (fields.dev !== undefined) {
+		fm.dev = fields.dev.length === 0 ? "" : fields.dev.length === 1 ? fields.dev[0] : fields.dev;
+	}
+	if (fields.pub !== undefined) {
+		fm.pub = fields.pub.length === 0 ? "" : fields.pub.length === 1 ? fields.pub[0] : fields.pub;
+	}
+	if (fields.tempoJogadoHoras !== undefined) fm.tempo_jogado_horas = fields.tempoJogadoHoras;
+	if (fields.dataInicio !== undefined) fm.data_inicio = fields.dataInicio.trim();
+	if (fields.dataFim !== undefined) fm.data_fim = fields.dataFim.trim();
+	if (fields.dataCompra !== undefined) fm.data_compra = fields.dataCompra.trim();
+	if (fields.tags !== undefined) {
+		const tags = fields.tags.length > 0 ? fields.tags : ["jogo"];
+		fm.tags = tags;
+	}
+	if (fields.plataformas !== undefined) {
+		if (fields.plataformas.length === 0) fm.plataforma = "";
+		else if (fields.plataformas.length === 1) fm.plataforma = fields.plataformas[0];
+		else fm.plataforma = fields.plataformas;
+	}
+	if (fields.favorito !== undefined) fm.favorito = fields.favorito;
+	if (fields.platinado !== undefined) fm.platinado = fields.platinado;
+	if (fields.ultimaSessao !== undefined) fm.ultima_sessao = fields.ultimaSessao.trim();
+	if (fields.observacoes !== undefined) fm.observacoes = fields.observacoes.trim();
+	if (fields.valorJogo !== undefined) fm.valor_jogo = fields.valorJogo === null ? "" : fields.valorJogo;
+	if (fields.valorPago !== undefined) fm.valor_pago = fields.valorPago === null ? "" : fields.valorPago;
+	if (fields.vezesQueZerei !== undefined) fm.vezes_que_zerei = fields.vezesQueZerei;
+	if (fields.midiaJogo !== undefined) fm.midia_jogo = fields.midiaJogo.trim();
+	if (fields.cover !== undefined) fm.cover = fields.cover.trim();
+	if (fields.hero !== undefined) {
+		const h = fields.hero.trim();
+		if (h) fm.hero = h;
+		else delete fm.hero;
+	}
+}
+
+function yamlScalar(val: string | number | boolean | null): string {
+	if (val === null || val === "") return '""';
+	if (typeof val === "number" || typeof val === "boolean") return String(val);
+	const str = String(val);
+	// Quote strings that might be misparsed by YAML
+	if (
+		/[:#\[\]{}&*!|>'"%@`,?]/.test(str) ||
+		/^\s|\s$/.test(str) ||
+		/^(true|false|yes|no|null|~)$/i.test(str) ||
+		/^\d+(\.\d+)?$/.test(str) ||
+		str.includes("\n")
+	) {
+		return JSON.stringify(str);
+	}
+	return str;
+}
+
+function yamlList(key: string, items: string[]): string[] {
+	if (items.length === 0) return [`${key}: []`];
+	return [`${key}:`, ...items.map((item) => `  - ${yamlScalar(item)}`)];
+}
+
+export function buildNewGameMarkdown(fields: GameEditableFields, description?: string): string {
+	const tags = fields.tags.length > 0 ? fields.tags : ["jogo"];
+	const lines: string[] = ["---"];
+	lines.push("type: jogo");
+	lines.push(`title: ${yamlScalar(fields.title.trim())}`);
+	lines.push(`franquia: ${fields.franquia.trim() ? yamlScalar(fields.franquia.trim()) : ""}`);
+	lines.push(...yamlList("generos", fields.generos));
+	lines.push(`modo: ${fields.modo.trim() ? yamlScalar(fields.modo.trim()) : ""}`);
+	lines.push(`status: ${fields.status.trim() ? yamlScalar(fields.status.trim()) : ""}`);
+	lines.push(`nota: ${fields.nota === null ? "" : fields.nota}`);
+	lines.push(`data_lançamento: ${fields.dataLancamento.trim()}`);
+	if (fields.dev.length <= 1) {
+		lines.push(`dev: ${fields.dev[0] ? yamlScalar(fields.dev[0]) : ""}`);
+	} else {
+		lines.push(...yamlList("dev", fields.dev));
+	}
+	if (fields.pub.length <= 1) {
+		lines.push(`pub: ${fields.pub[0] ? yamlScalar(fields.pub[0]) : ""}`);
+	} else {
+		lines.push(...yamlList("pub", fields.pub));
+	}
+	lines.push(`tempo_jogado_horas: ${fields.tempoJogadoHoras ?? 0}`);
+	lines.push(`data_inicio: ${fields.dataInicio.trim()}`);
+	lines.push(`data_fim: ${fields.dataFim.trim()}`);
+	lines.push(`data_compra: ${fields.dataCompra.trim()}`);
+	lines.push(...yamlList("tags", tags));
+	if (fields.plataformas.length <= 1) {
+		lines.push(`plataforma: ${fields.plataformas[0] ? yamlScalar(fields.plataformas[0]) : ""}`);
+	} else {
+		lines.push(...yamlList("plataforma", fields.plataformas));
+	}
+	lines.push(`favorito: ${fields.favorito ? "true" : "false"}`);
+	lines.push(`platinado: ${fields.platinado ? "true" : "false"}`);
+	lines.push(`ultima_sessao: ${fields.ultimaSessao.trim()}`);
+	lines.push(`observacoes: ${fields.observacoes.trim() ? yamlScalar(fields.observacoes.trim()) : ""}`);
+	lines.push(`valor_jogo: ${fields.valorJogo === null ? "" : fields.valorJogo}`);
+	lines.push(`valor_pago: ${fields.valorPago === null ? "" : fields.valorPago}`);
+	lines.push(`vezes_que_zerei: ${fields.vezesQueZerei ?? 0}`);
+	lines.push(`midia_jogo: ${fields.midiaJogo.trim() ? yamlScalar(fields.midiaJogo.trim()) : ""}`);
+	lines.push(`cover: ${fields.cover.trim() ? yamlScalar(fields.cover.trim()) : ""}`);
+	if (fields.hero.trim()) {
+		lines.push(`hero: ${yamlScalar(fields.hero.trim())}`);
+	}
+	lines.push("---");
+	lines.push("");
+	lines.push(`# ${fields.title.trim()}`);
+	if (description && description.trim()) {
+		lines.push("");
+		lines.push("## Sobre");
+		lines.push("");
+		lines.push(description.trim());
+	}
+	if (fields.observacoes.trim()) {
+		lines.push("");
+		lines.push("## Minhas Observações");
+		lines.push("");
+		lines.push(fields.observacoes.trim());
+	}
+	lines.push("");
+	return lines.join("\n");
+}
+
+export function sanitizeFileName(title: string): string {
+	return title
+		.replace(/[\\/:*?"<>|]/g, " ")
+		.replace(/\s+/g, " ")
+		.trim()
+		.replace(/\.+$/, "") || "Novo Jogo";
+}
+
+export function slugifyFileName(title: string): string {
+	return title
+		.normalize("NFD")
+		.replace(/[\u0300-\u036f]/g, "")
+		.toLowerCase()
+		.replace(/[^a-z0-9]+/g, "-")
+		.replace(/^-+|-+$/g, "") || "game-cover";
+}
+
+export function resolveGameTargetFolder(
+	fields: Pick<GameEditableFields, "dataLancamento" | "plataformas">,
+	settings: Pick<GameVaultSettings, "gamesFolder" | "subfolderRule">
+): string {
+	const root = settings.gamesFolder.replace(/^\/+|\/+$/g, "") || "Jogos";
+	if (settings.subfolderRule === "flat") {
+		return root;
+	}
+	if (settings.subfolderRule === "family") {
+		const families = getFamiliesForPlatforms(fields.plataformas);
+		const familyDef = getFamilyDef(families[0]);
+		return `${root}/${familyDef.label}`;
+	}
+	// default: decade
+	const decade = computeDecade(fields.dataLancamento);
+	return `${root}/${decade}`;
+}
+
+export function createEmptyEditableFields(): GameEditableFields {
+	return {
+		title: "",
+		franquia: "",
+		generos: [],
+		modo: "",
+		status: "Backlog",
+		nota: null,
+		dataLancamento: "",
+		dev: [],
+		pub: [],
+		tempoJogadoHoras: 0,
+		dataInicio: "",
+		dataFim: "",
+		dataCompra: "",
+		tags: ["jogo"],
+		plataformas: [],
+		favorito: false,
+		platinado: false,
+		ultimaSessao: "",
+		observacoes: "",
+		valorJogo: null,
+		valorPago: null,
+		vezesQueZerei: 0,
+		midiaJogo: "",
+		cover: "",
+		hero: "",
+	};
+}
+

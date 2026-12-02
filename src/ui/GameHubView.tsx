@@ -1,0 +1,114 @@
+import { ItemView, WorkspaceLeaf } from "obsidian";
+import React from "react";
+import { createRoot, type Root } from "react-dom/client";
+import type GameVaultHubPlugin from "../main";
+import type { GameEditableFields, GameRecord } from "../types/game";
+import { GameHubApp } from "./GameHubApp";
+
+export const VIEW_TYPE_GAME_HUB = "game-vault-hub-view";
+
+export class GameHubView extends ItemView {
+	private plugin: GameVaultHubPlugin;
+	private root: Root | null = null;
+	private addTrigger = 0;
+
+	constructor(leaf: WorkspaceLeaf, plugin: GameVaultHubPlugin) {
+		super(leaf);
+		this.plugin = plugin;
+	}
+
+	getViewType(): string {
+		return VIEW_TYPE_GAME_HUB;
+	}
+
+	getDisplayText(): string {
+		return "Game Vault Hub";
+	}
+
+	getIcon(): string {
+		return "gamepad-2";
+	}
+
+	async onOpen(): Promise<void> {
+		this.contentEl.empty();
+		this.contentEl.addClass("gvh-view-content");
+		this.root = createRoot(this.contentEl);
+		this.renderApp();
+	}
+
+	async onClose(): Promise<void> {
+		if (this.root) {
+			this.root.unmount();
+			this.root = null;
+		}
+		this.contentEl.empty();
+	}
+
+	refresh(): void {
+		this.renderApp();
+	}
+
+	triggerAddModal(): void {
+		this.addTrigger += 1;
+		this.renderApp();
+	}
+
+	private renderApp(): void {
+		if (!this.root) return;
+		const games = this.plugin.indexService.getAllGames();
+
+		this.root.render(
+			React.createElement(GameHubApp, {
+				games,
+				settings: this.plugin.settings,
+				externalAddTrigger: this.addTrigger,
+				onSaveGame: async (filePath: string, fields: Partial<GameEditableFields>) => {
+					await this.plugin.writerService.updateGame(filePath, fields);
+					this.plugin.scheduleRefreshAllViews();
+				},
+				onCreateGame: async (
+					fields: GameEditableFields,
+					coverDownloadUrl: string | null,
+					description?: string
+				) => {
+					const finalFields: GameEditableFields = { ...fields };
+					if (coverDownloadUrl) {
+						const coverPath = await this.plugin.writerService.downloadImageToVault(
+							coverDownloadUrl,
+							finalFields.title,
+							"cover"
+						);
+						finalFields.cover = coverPath;
+					}
+					await this.plugin.writerService.createGameNote(finalFields, description);
+					this.plugin.scheduleRefreshAllViews();
+				},
+				onDownloadMedia: async (
+					filePath: string,
+					url: string,
+					title: string,
+					kind: "cover" | "hero"
+				) => {
+					const savedPath = await this.plugin.writerService.downloadImageToVault(
+						url,
+						title,
+						kind
+					);
+					await this.plugin.writerService.updateGame(filePath, {
+						[kind]: savedPath,
+					});
+					this.plugin.scheduleRefreshAllViews();
+					return savedPath;
+				},
+				onOpenNote: (game: GameRecord) => {
+					void this.plugin.writerService.openGameNote(game.filePath, true);
+				},
+				onTrashGame: async (filePath: string) => {
+					await this.plugin.writerService.trashGame(filePath);
+					this.plugin.scheduleRefreshAllViews();
+				},
+			})
+		);
+	}
+}
+

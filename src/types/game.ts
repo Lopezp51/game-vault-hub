@@ -1,0 +1,192 @@
+export type ConsoleFamilyId =
+	| "all"
+	| "pc"
+	| "playstation"
+	| "nintendo"
+	| "xbox"
+	| "sega"
+	| "emulator"
+	| "unassigned";
+
+export type ViewMode = "grid" | "horizontal" | "list";
+export type CardSize = "compact" | "medium" | "large";
+export type SubfolderRule = "decade" | "family" | "flat";
+export type CardClickAction = "modal" | "note";
+
+export type SortOption =
+	| "title-asc"
+	| "title-desc"
+	| "rating-desc"
+	| "hours-desc"
+	| "release-desc"
+	| "release-asc"
+	| "last-session-desc"
+	| "recent-added";
+
+export interface GameEditableFields {
+	title: string;
+	franquia: string;
+	generos: string[];
+	modo: string;
+	status: string;
+	nota: number | null;
+	dataLancamento: string;
+	dev: string[];
+	pub: string[];
+	tempoJogadoHoras: number;
+	dataInicio: string;
+	dataFim: string;
+	dataCompra: string;
+	tags: string[];
+	plataformas: string[];
+	favorito: boolean;
+	platinado: boolean;
+	ultimaSessao: string;
+	observacoes: string;
+	valorJogo: number | null;
+	valorPago: number | null;
+	vezesQueZerei: number;
+	midiaJogo: string;
+	cover: string;
+	hero: string;
+}
+
+export interface GameRecord extends GameEditableFields {
+	filePath: string;
+	fileName: string;
+	mtime: number;
+	ctime: number;
+	type: string;
+	releaseYear: number | null;
+	decade: string;
+	consoleFamilies: ConsoleFamilyId[];
+	coverUrl: string | null;
+	heroUrl: string | null;
+}
+
+export interface FilterState {
+	search: string;
+	family: ConsoleFamilyId;
+	subConsole: string | null;
+	decade: string | null;
+	statuses: string[];
+	genres: string[];
+	modo: string | null;
+	midia: string | null;
+	franquia: string | null;
+	tag: string | null;
+	onlyFavorites: boolean;
+	onlyPlatinum: boolean;
+	onlyMissingCover: boolean;
+	minRating: number | null;
+	sort: SortOption;
+}
+
+export const DEFAULT_FILTER_STATE: FilterState = {
+	search: "",
+	family: "all",
+	subConsole: null,
+	decade: null,
+	statuses: [],
+	genres: [],
+	modo: null,
+	midia: null,
+	franquia: null,
+	tag: null,
+	onlyFavorites: false,
+	onlyPlatinum: false,
+	onlyMissingCover: false,
+	minRating: null,
+	sort: "title-asc",
+};
+
+export interface GameVaultSettings {
+	rawgApiKey: string;
+	steamGridDbApiKey: string;
+	gamesFolder: string;
+	subfolderRule: SubfolderRule;
+	coversFolder: string;
+	heroesFolder: string;
+	indexAllTypeJogo: boolean;
+	accentColor: string;
+	defaultViewMode: ViewMode;
+	cardSize: CardSize;
+	cardClickAction: CardClickAction;
+	hideEmptySubConsoles: boolean;
+	showStatusBadge: boolean;
+	showRatingBadge: boolean;
+	showPlatformBadge: boolean;
+	showHoursBadge: boolean;
+}
+
+export const DEFAULT_SETTINGS: GameVaultSettings = {
+	rawgApiKey: "",
+	steamGridDbApiKey: "",
+	gamesFolder: "Jogos",
+	subfolderRule: "decade",
+	coversFolder: "assets/covers",
+	heroesFolder: "assets/heroes",
+	indexAllTypeJogo: true,
+	accentColor: "#e4a47e",
+	defaultViewMode: "grid",
+	cardSize: "medium",
+	cardClickAction: "modal",
+	hideEmptySubConsoles: true,
+	showStatusBadge: true,
+	showRatingBadge: true,
+	showPlatformBadge: true,
+	showHoursBadge: true,
+};
+
+export interface ConsoleFamilyDef {
+	id: ConsoleFamilyId;
+	label: string;
+	shortLabel: string;
+	color: string;
+	consoles: string[];
+}
+
+export interface StatusDef {
+	value: string;
+	label: string;
+	color: string;
+}
+
+export interface RawgSearchResult {
+	id: number;
+	slug: string;
+	name: string;
+	released: string;
+	backgroundImage: string | null;
+	metacritic: number | null;
+	rating: number;
+	genres: string[];
+	platforms: string[];
+}
+
+export interface RawgGameDetails extends RawgSearchResult {
+	descriptionRaw: string;
+	developers: string[];
+	publishers: string[];
+	tags: string[];
+	inferredMode: string;
+}
+
+export interface SteamGridDbGame {
+	id: number;
+	name: string;
+	verified: boolean;
+	releaseDate?: number;
+}
+
+export interface SteamGridDbImage {
+	id: number;
+	url: string;
+	thumb: string;
+	width: number;
+	height: number;
+	style: string;
+	score: number;
+	mime: string;
+}
+
