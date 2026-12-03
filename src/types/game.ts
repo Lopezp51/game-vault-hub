@@ -130,6 +130,7 @@ export interface GameVaultSettings {
 	heroesFolder: string;
 	indexAllTypeJogo: boolean;
 	accentColor: string;
+	openInShowcase: boolean;
 	defaultViewMode: ViewMode;
 	cardSize: CardSize;
 	cardClickAction: CardClickAction;
@@ -149,6 +150,7 @@ export const DEFAULT_SETTINGS: GameVaultSettings = {
 	heroesFolder: "assets/heroes",
 	indexAllTypeJogo: true,
 	accentColor: "#e4a47e",
+	openInShowcase: false,
 	defaultViewMode: "grid",
 	cardSize: "medium",
 	cardClickAction: "modal",

@@ -160,6 +160,18 @@ export class GameVaultSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
+			.setName("Abrir hub na Vitrine (estilo Steam)")
+			.setDesc("Quando ativo, abre primeiro na tela de Vitrine com Jogando Agora, Recentes, Mais Jogados e Platinas.")
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.plugin.settings.openInShowcase)
+					.onChange(async (value) => {
+						this.plugin.settings.openInShowcase = value;
+						await this.plugin.saveSettings();
+					})
+			);
+
+		new Setting(containerEl)
 			.setName("Visualização padrão")
 			.setDesc("Modo inicial de exibição dos jogos ao abrir o hub.")
 			.addDropdown((dd) =>

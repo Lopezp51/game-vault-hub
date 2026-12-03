@@ -18,9 +18,11 @@ import {
 } from "../data/filterAndSort";
 import { FilterBar } from "./components/FilterBar";
 import { GameGrid } from "./components/GameGrid";
+import { ShowcaseView } from "./components/ShowcaseView";
 import { StatsPanel } from "./components/StatsPanel";
 import { GameDetailModal } from "./components/GameDetailModal";
 import { AddGameModal } from "./components/AddGameModal";
+import { getFamilyDef } from "../data/consoles";
 
 export interface GameHubAppProps {
 	games: GameRecord[];
@@ -54,6 +56,7 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 }) => {
 	const [filter, setFilter] = useState<FilterState>(DEFAULT_FILTER_STATE);
 	const [viewMode, setViewMode] = useState<ViewMode>(settings.defaultViewMode);
+	const [showShowcase, setShowShowcase] = useState<boolean>(settings.openInShowcase);
 	const [showStats, setShowStats] = useState(false);
 	const [activeDetailPath, setActiveDetailPath] = useState<string | null>(null);
 	const [detailInitialTab, setDetailInitialTab] = useState<"geral" | "midia">("geral");
@@ -124,8 +127,27 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 
 	const handleFilterFromModal = (patch: Partial<FilterState>) => {
 		setFilter((prev) => ({ ...DEFAULT_FILTER_STATE, sort: prev.sort, ...patch }));
+		setShowShowcase(false);
 		setActiveDetailPath(null);
 	};
+
+	const handleJumpToLibrary = (patch?: Partial<FilterState>) => {
+		if (patch) {
+			setFilter((prev) => ({
+				...DEFAULT_FILTER_STATE,
+				family: prev.family,
+				subConsole: prev.subConsole,
+				...patch,
+			}));
+		}
+		setShowShowcase(false);
+	};
+
+	const activeScopeLabel = useMemo(() => {
+		if (filter.subConsole) return filter.subConsole;
+		if (filter.family !== "all") return getFamilyDef(filter.family).label;
+		return null;
+	}, [filter.family, filter.subConsole]);
 
 	return (
 		<div
@@ -137,7 +159,12 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 				onChangeFilter={setFilter}
 				onResetAll={handleResetAll}
 				viewMode={viewMode}
-				onChangeViewMode={setViewMode}
+				onChangeViewMode={(mode) => {
+					setViewMode(mode);
+					setShowShowcase(false);
+				}}
+				showShowcase={showShowcase}
+				onToggleShowcase={() => setShowShowcase((s) => !s)}
 				showStats={showStats}
 				onToggleStats={() => setShowStats((s) => !s)}
 				onOpenAddModal={() => setShowAddModal(true)}
@@ -174,16 +201,27 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 				/>
 			)}
 
-			<GameGrid
-				games={filteredGames}
-				totalAll={games.length}
-				viewMode={viewMode}
-				settings={settings}
-				onOpenDetail={handleOpenDetail}
-				onOpenNote={onOpenNote}
-				onResetFilters={handleResetAll}
-				onOpenAddModal={() => setShowAddModal(true)}
-			/>
+			{showShowcase ? (
+				<ShowcaseView
+					games={filteredGames}
+					stats={stats}
+					settings={settings}
+					activeScopeLabel={activeScopeLabel}
+					onOpenDetail={handleOpenDetail}
+					onJumpToLibrary={handleJumpToLibrary}
+				/>
+			) : (
+				<GameGrid
+					games={filteredGames}
+					totalAll={games.length}
+					viewMode={viewMode}
+					settings={settings}
+					onOpenDetail={handleOpenDetail}
+					onOpenNote={onOpenNote}
+					onResetFilters={handleResetAll}
+					onOpenAddModal={() => setShowAddModal(true)}
+				/>
+			)}
 
 			{activeDetailGame && (
 				<GameDetailModal

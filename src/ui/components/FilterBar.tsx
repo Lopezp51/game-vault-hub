@@ -14,6 +14,7 @@ import {
 	CalendarIcon,
 	ConsoleFamilyIcon,
 	GridIcon,
+	HomeIcon,
 	HorizontalCardsIcon,
 	ListIcon,
 	PlusIcon,
@@ -29,6 +30,8 @@ interface FilterBarProps {
 	onResetAll: () => void;
 	viewMode: ViewMode;
 	onChangeViewMode: (mode: ViewMode) => void;
+	showShowcase: boolean;
+	onToggleShowcase: () => void;
 	showStats: boolean;
 	onToggleStats: () => void;
 	onOpenAddModal: () => void;
@@ -53,6 +56,8 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 	onResetAll,
 	viewMode,
 	onChangeViewMode,
+	showShowcase,
+	onToggleShowcase,
 	showStats,
 	onToggleStats,
 	onOpenAddModal,
@@ -157,6 +162,17 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 			{/* Row 1: Top Action & Search Toolbar */}
 			<div className="gvh-toolbar">
 				<div className="gvh-toolbar-left">
+					{/* Showcase / Home Vitrine Toggle */}
+					<button
+						type="button"
+						className={`gvh-icon-btn ${showShowcase ? "is-active" : ""}`}
+						onClick={onToggleShowcase}
+						title={showShowcase ? "Voltar para a Biblioteca completa" : "Abrir Vitrine estilo Steam"}
+						aria-label="Vitrine"
+					>
+						<HomeIcon />
+					</button>
+
 					{/* Advanced Filters Button with Count Badge */}
 					<div className="gvh-popover-anchor">
 						<button

@@ -292,3 +292,22 @@ export const LinkIcon: React.FC<IconProps> = ({ size = 13, className }) => (
 	</svg>
 );
 
+export const HomeIcon: React.FC<IconProps> = ({ size = 17, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<path d="M3 10.5L12 3l9 7.5" />
+		<path d="M5 9.5V20a1 1 0 0 0 1 1h4.5v-6h3v6H18a1 1 0 0 0 1-1V9.5" />
+	</svg>
+);
+
+export const ChevronLeftIcon: React.FC<IconProps> = ({ size = 16, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<polyline points="15 18 9 12 15 6" />
+	</svg>
+);
+
+export const ChevronRightIcon: React.FC<IconProps> = ({ size = 16, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<polyline points="9 18 15 12 9 6" />
+	</svg>
+);
+
