@@ -13,6 +13,10 @@ export type ViewMode = "grid" | "horizontal" | "list";
 export type CardSize = "compact" | "medium" | "large";
 export type SubfolderRule = "decade" | "family" | "flat";
 export type CardClickAction = "modal" | "note";
+export type SettingsLayoutMode = "tabs" | "list";
+export type GridSizingMode = "width" | "columns";
+export type SettingsTabId = "general" | "cards" | "library" | "integrations" | "data" | "about";
+export type MediaCategoryId = "games";
 
 export type SortOption =
 	| "title-asc"
@@ -133,12 +137,21 @@ export interface GameVaultSettings {
 	openInShowcase: boolean;
 	defaultViewMode: ViewMode;
 	cardSize: CardSize;
+	gridSizingMode: GridSizingMode;
+	cardWidthPx: number;
+	gridColumns: number;
+	gridGapPx: number;
+	cardBorderRadius: number;
 	cardClickAction: CardClickAction;
 	hideEmptySubConsoles: boolean;
 	showStatusBadge: boolean;
 	showRatingBadge: boolean;
 	showPlatformBadge: boolean;
 	showHoursBadge: boolean;
+	showFavoriteBadge: boolean;
+	showPlatinumBadge: boolean;
+	highlightFavoritePlatinum: boolean;
+	settingsLayoutMode: SettingsLayoutMode;
 }
 
 export const DEFAULT_SETTINGS: GameVaultSettings = {
@@ -150,15 +163,24 @@ export const DEFAULT_SETTINGS: GameVaultSettings = {
 	heroesFolder: "assets/heroes",
 	indexAllTypeJogo: true,
 	accentColor: "#e4a47e",
-	openInShowcase: false,
+	openInShowcase: true,
 	defaultViewMode: "grid",
 	cardSize: "medium",
+	gridSizingMode: "width",
+	cardWidthPx: 180,
+	gridColumns: 5,
+	gridGapPx: 16,
+	cardBorderRadius: 13,
 	cardClickAction: "modal",
 	hideEmptySubConsoles: true,
 	showStatusBadge: true,
 	showRatingBadge: true,
 	showPlatformBadge: true,
 	showHoursBadge: true,
+	showFavoriteBadge: true,
+	showPlatinumBadge: true,
+	highlightFavoritePlatinum: true,
+	settingsLayoutMode: "tabs",
 };
 
 export interface ConsoleFamilyDef {
