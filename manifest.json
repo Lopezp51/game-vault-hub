@@ -1,7 +1,7 @@
 {
 	"id": "game-vault-hub",
 	"name": "Game Vault Hub",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"minAppVersion": "1.7.0",
 	"description": "Hub visual de coleção de jogos por família e console com integração RAWG e SteamGridDB, 100% baseado em notas Markdown.",
 	"author": "Game Vault",

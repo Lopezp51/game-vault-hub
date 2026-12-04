@@ -1,6 +1,6 @@
 {
 	"name": "game-vault-hub",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"description": "Hub visual de coleção de jogos para Obsidian com integração RAWG e SteamGridDB.",
 	"main": "main.js",
 	"scripts": {
