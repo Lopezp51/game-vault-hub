@@ -86,12 +86,27 @@ export const GameGrid: React.FC<GameGridProps> = ({
 	}
 
 	const slice = games.slice(0, visibleCount);
+	const gridModeClass =
+		settings.gridSizingMode === "columns" ? "is-mode-columns" : "is-mode-width";
 	const containerClass =
 		viewMode === "grid"
-			? `gvh-grid gvh-grid-${settings.cardSize}`
+			? `gvh-grid gvh-grid-${settings.cardSize} ${gridModeClass}`
 			: viewMode === "horizontal"
 				? "gvh-hgrid"
 				: "gvh-list";
+
+	const gridStyle: React.CSSProperties | undefined =
+		viewMode === "grid"
+			? ({
+					"--gvh-card-width": `${settings.cardWidthPx}px`,
+					"--gvh-grid-cols": String(settings.gridColumns),
+					"--gvh-grid-gap": `${settings.gridGapPx}px`,
+				} as React.CSSProperties)
+			: viewMode === "horizontal"
+				? ({
+						"--gvh-grid-gap": `${settings.gridGapPx}px`,
+					} as React.CSSProperties)
+				: undefined;
 
 	return (
 		<div className="gvh-grid-wrapper">
@@ -108,7 +123,7 @@ export const GameGrid: React.FC<GameGridProps> = ({
 				</div>
 			)}
 
-			<div className={containerClass}>
+			<div className={containerClass} style={gridStyle}>
 				{slice.map((game) => (
 					<GameCard
 						key={game.filePath}

@@ -42,21 +42,24 @@ function formatShortIsoPt(iso: string): string {
 
 interface ShelfCardProps {
 	game: GameRecord;
+	settings: GameVaultSettings;
 	contextPill?: { text: string; color?: string };
 	rank?: number;
 	onOpen: (game: GameRecord) => void;
 }
 
-const ShelfCard: React.FC<ShelfCardProps> = ({ game, contextPill, rank, onOpen }) => {
+const ShelfCard: React.FC<ShelfCardProps> = ({ game, settings, contextPill, rank, onOpen }) => {
 	const primaryFamily = getFamilyDef(game.consoleFamilies[0] ?? "unassigned");
 	const statusDef = getStatusDef(game.status);
 	const ratingColor = getRatingColor(game.nota);
-	const highlightClass = [
-		game.favorito ? "is-favorite" : "",
-		game.platinado ? "is-platinum" : "",
-	]
-		.filter(Boolean)
-		.join(" ");
+	const showFavBadge = settings.showFavoriteBadge !== false;
+	const showPlatBadge = settings.showPlatinumBadge !== false;
+	const allowHighlight = settings.highlightFavoritePlatinum !== false;
+	const highlightClass = allowHighlight
+		? [game.favorito ? "is-favorite" : "", game.platinado ? "is-platinum" : ""]
+				.filter(Boolean)
+				.join(" ")
+		: "";
 
 	return (
 		<div
@@ -86,7 +89,7 @@ const ShelfCard: React.FC<ShelfCardProps> = ({ game, contextPill, rank, onOpen }
 					<div className="gvh-card-top-left">
 						{rank !== undefined ? (
 							<span className="gvh-rank-badge">#{rank}</span>
-						) : game.status ? (
+						) : settings.showStatusBadge && game.status ? (
 							<span
 								className="gvh-card-status"
 								style={{ "--gvh-status-color": statusDef.color } as React.CSSProperties}
@@ -96,14 +99,14 @@ const ShelfCard: React.FC<ShelfCardProps> = ({ game, contextPill, rank, onOpen }
 							</span>
 						) : null}
 
-						{(game.platinado || game.favorito) && (
+						{((showPlatBadge && game.platinado) || (showFavBadge && game.favorito)) && (
 							<div className="gvh-card-flags-row">
-								{game.platinado && (
+								{showPlatBadge && game.platinado && (
 									<span className="gvh-card-flag-pill is-plat" title="Platinado">
 										<TrophyIcon size={10} />
 									</span>
 								)}
-								{game.favorito && (
+								{showFavBadge && game.favorito && (
 									<span className="gvh-card-flag-pill is-fav" title="Favorito">
 										<HeartIcon size={10} />
 									</span>
@@ -112,7 +115,7 @@ const ShelfCard: React.FC<ShelfCardProps> = ({ game, contextPill, rank, onOpen }
 						)}
 					</div>
 
-					{game.nota !== null && (
+					{settings.showRatingBadge && game.nota !== null && (
 						<span className="gvh-card-rating" style={{ color: ratingColor }}>
 							<StarIcon size={11} />
 							<span>{game.nota}</span>
@@ -121,7 +124,7 @@ const ShelfCard: React.FC<ShelfCardProps> = ({ game, contextPill, rank, onOpen }
 				</div>
 
 				<div className="gvh-card-bottom">
-					{game.plataformas.length > 0 && (
+					{settings.showPlatformBadge && game.plataformas.length > 0 && (
 						<div className="gvh-card-platforms">
 							<span className="gvh-card-plat-pill">{game.plataformas[0]}</span>
 							{game.plataformas.length > 1 && (
@@ -210,6 +213,7 @@ const ShelfRow: React.FC<ShelfRowProps> = ({ title, subtitle, games, onSeeAll, r
 export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 	games,
 	stats,
+	settings,
 	activeScopeLabel,
 	onOpenDetail,
 	onJumpToLibrary,
@@ -379,6 +383,7 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 					<ShelfCard
 						key={g.filePath}
 						game={g}
+						settings={settings}
 						contextPill={
 							g.tempoJogadoHoras > 0
 								? {
@@ -402,6 +407,7 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 					<ShelfCard
 						key={g.filePath}
 						game={g}
+						settings={settings}
 						contextPill={{ text: `Sessão: ${formatShortIsoPt(g.ultimaSessao)}` }}
 						onOpen={(game) => onOpenDetail(game, "geral")}
 					/>
@@ -418,6 +424,7 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 					<ShelfCard
 						key={g.filePath}
 						game={g}
+						settings={settings}
 						rank={i + 1}
 						contextPill={{
 							text: `${g.tempoJogadoHoras}h jogadas`,
@@ -438,6 +445,7 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 					<ShelfCard
 						key={g.filePath}
 						game={g}
+						settings={settings}
 						contextPill={{ text: `Zerado: ${formatShortIsoPt(g.dataFim)}`, color: "#4ade80" }}
 						onOpen={(game) => onOpenDetail(game, "geral")}
 					/>
@@ -454,6 +462,7 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 					<ShelfCard
 						key={g.filePath}
 						game={g}
+						settings={settings}
 						contextPill={
 							g.platinado && g.favorito
 								? { text: "🏆 Platina · ❤️ Favorito", color: "#fde047" }

@@ -18,6 +18,7 @@ interface GameCardProps {
 	settings: GameVaultSettings;
 	onOpenDetail: (game: GameRecord, initialTab?: "geral" | "midia") => void;
 	onOpenNote: (game: GameRecord) => void;
+	isPreview?: boolean;
 }
 
 export const GameCard: React.FC<GameCardProps> = ({
@@ -26,18 +27,22 @@ export const GameCard: React.FC<GameCardProps> = ({
 	settings,
 	onOpenDetail,
 	onOpenNote,
+	isPreview = false,
 }) => {
 	const primaryFamily = getFamilyDef(game.consoleFamilies[0] ?? "unassigned");
 	const statusDef = getStatusDef(game.status);
 	const ratingColor = getRatingColor(game.nota);
-	const highlightClass = [
-		game.favorito ? "is-favorite" : "",
-		game.platinado ? "is-platinum" : "",
-	]
-		.filter(Boolean)
-		.join(" ");
+	const showFavBadge = settings.showFavoriteBadge !== false;
+	const showPlatBadge = settings.showPlatinumBadge !== false;
+	const allowHighlight = settings.highlightFavoritePlatinum !== false;
+	const highlightClass = allowHighlight
+		? [game.favorito ? "is-favorite" : "", game.platinado ? "is-platinum" : ""]
+				.filter(Boolean)
+				.join(" ")
+		: "";
 
 	const handlePrimaryClick = () => {
+		if (isPreview) return;
 		if (settings.cardClickAction === "note") {
 			onOpenNote(game);
 		} else {
@@ -79,8 +84,8 @@ export const GameCard: React.FC<GameCardProps> = ({
 				<div className="gvh-list-main">
 					<div className="gvh-list-title">
 						<span>{game.title}</span>
-						{game.favorito && <HeartIcon size={12} className="gvh-icon-fav" />}
-						{game.platinado && <TrophyIcon size={12} className="gvh-icon-plat" />}
+						{showFavBadge && game.favorito && <HeartIcon size={12} className="gvh-icon-fav" />}
+						{showPlatBadge && game.platinado && <TrophyIcon size={12} className="gvh-icon-plat" />}
 					</div>
 					<div className="gvh-list-sub">
 						{game.franquia && <span>{game.franquia}</span>}
@@ -210,12 +215,12 @@ export const GameCard: React.FC<GameCardProps> = ({
 								<ClockIcon size={11} /> {game.tempoJogadoHoras}h
 							</span>
 						)}
-						{game.platinado && (
+						{showPlatBadge && game.platinado && (
 							<span className="gvh-highlight-pill is-plat" title="Platinado">
 								<TrophyIcon size={11} /> Platinado
 							</span>
 						)}
-						{game.favorito && (
+						{showFavBadge && game.favorito && (
 							<span className="gvh-highlight-pill is-fav" title="Favorito">
 								<HeartIcon size={11} /> Favorito
 							</span>
@@ -234,17 +239,19 @@ export const GameCard: React.FC<GameCardProps> = ({
 						</div>
 					) : null}
 
-					<div className="gvh-hcard-actions" onClick={(e) => e.stopPropagation()}>
-						<button type="button" className="gvh-quick-btn" onClick={() => onOpenDetail(game, "geral")}>
-							<EditIcon size={12} /> Editar
-						</button>
-						<button type="button" className="gvh-quick-btn" onClick={() => onOpenDetail(game, "midia")}>
-							<ImageIcon size={12} /> Capa
-						</button>
-						<button type="button" className="gvh-quick-btn" onClick={() => onOpenNote(game)}>
-							<FileTextIcon size={12} /> Nota
-						</button>
-					</div>
+					{!isPreview && (
+						<div className="gvh-hcard-actions" onClick={(e) => e.stopPropagation()}>
+							<button type="button" className="gvh-quick-btn" onClick={() => onOpenDetail(game, "geral")}>
+								<EditIcon size={12} /> Editar
+							</button>
+							<button type="button" className="gvh-quick-btn" onClick={() => onOpenDetail(game, "midia")}>
+								<ImageIcon size={12} /> Capa
+							</button>
+							<button type="button" className="gvh-quick-btn" onClick={() => onOpenNote(game)}>
+								<FileTextIcon size={12} /> Nota
+							</button>
+						</div>
+					)}
 				</div>
 			</div>
 		);
@@ -278,18 +285,18 @@ export const GameCard: React.FC<GameCardProps> = ({
 								{statusDef.label}
 							</span>
 						)}
-						{(game.platinado || game.favorito) && (
+						{((showPlatBadge && game.platinado) || (showFavBadge && game.favorito)) && (
 							<div className="gvh-card-flags-row">
-								{game.platinado && (
+								{showPlatBadge && game.platinado && (
 									<span className="gvh-card-flag-pill is-plat" title="Platinado">
 										<TrophyIcon size={11} />
 										<span>Platina</span>
 									</span>
 								)}
-								{game.favorito && (
+								{showFavBadge && game.favorito && (
 									<span className="gvh-card-flag-pill is-fav" title="Favorito">
 										<HeartIcon size={11} />
-										{!game.platinado && <span>Favorito</span>}
+										{!(showPlatBadge && game.platinado) && <span>Favorito</span>}
 									</span>
 								)}
 							</div>
@@ -329,26 +336,28 @@ export const GameCard: React.FC<GameCardProps> = ({
 									<ClockIcon size={11} /> {game.tempoJogadoHoras}h
 								</span>
 							)}
-							<div className="gvh-card-corner-actions" onClick={(e) => e.stopPropagation()}>
-								<button
-									type="button"
-									className="gvh-corner-icon-btn"
-									title="Trocar capa (SteamGridDB)"
-									aria-label="Trocar capa"
-									onClick={() => onOpenDetail(game, "midia")}
-								>
-									<ImageIcon size={12} />
-								</button>
-								<button
-									type="button"
-									className="gvh-corner-icon-btn"
-									title="Abrir nota .md"
-									aria-label="Abrir nota Markdown"
-									onClick={() => onOpenNote(game)}
-								>
-									<FileTextIcon size={12} />
-								</button>
-							</div>
+							{!isPreview && (
+								<div className="gvh-card-corner-actions" onClick={(e) => e.stopPropagation()}>
+									<button
+										type="button"
+										className="gvh-corner-icon-btn"
+										title="Trocar capa (SteamGridDB)"
+										aria-label="Trocar capa"
+										onClick={() => onOpenDetail(game, "midia")}
+									>
+										<ImageIcon size={12} />
+									</button>
+									<button
+										type="button"
+										className="gvh-corner-icon-btn"
+										title="Abrir nota .md"
+										aria-label="Abrir nota Markdown"
+										onClick={() => onOpenNote(game)}
+									>
+										<FileTextIcon size={12} />
+									</button>
+								</div>
+							)}
 						</div>
 					</div>
 				</div>

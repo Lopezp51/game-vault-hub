@@ -42,6 +42,7 @@ export interface GameHubAppProps {
 	) => Promise<string>;
 	onOpenNote: (game: GameRecord) => void;
 	onTrashGame: (filePath: string) => Promise<void>;
+	onOpenSettings: () => void;
 }
 
 export const GameHubApp: React.FC<GameHubAppProps> = ({
@@ -53,6 +54,7 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 	onDownloadMedia,
 	onOpenNote,
 	onTrashGame,
+	onOpenSettings,
 }) => {
 	const [filter, setFilter] = useState<FilterState>(DEFAULT_FILTER_STATE);
 	const [viewMode, setViewMode] = useState<ViewMode>(settings.defaultViewMode);
@@ -65,6 +67,10 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 	useEffect(() => {
 		setViewMode(settings.defaultViewMode);
 	}, [settings.defaultViewMode]);
+
+	useEffect(() => {
+		setShowShowcase(settings.openInShowcase);
+	}, [settings.openInShowcase]);
 
 	useEffect(() => {
 		if (externalAddTrigger > 0) {
@@ -152,7 +158,12 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 	return (
 		<div
 			className="gvh-root"
-			style={{ "--gvh-accent": settings.accentColor || "#e4a47e" } as React.CSSProperties}
+			style={
+				{
+					"--gvh-accent": settings.accentColor || "#e4a47e",
+					"--gvh-card-radius": `${settings.cardBorderRadius ?? 13}px`,
+				} as React.CSSProperties
+			}
 		>
 			<FilterBar
 				filter={filter}
@@ -168,6 +179,7 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 				showStats={showStats}
 				onToggleStats={() => setShowStats((s) => !s)}
 				onOpenAddModal={() => setShowAddModal(true)}
+				onOpenSettings={onOpenSettings}
 				familyCounts={familyCounts}
 				subConsoleCounts={subConsoleCounts}
 				decadeCounts={decadeCounts}

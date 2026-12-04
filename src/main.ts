@@ -1,6 +1,7 @@
-import { Plugin, debounce } from "obsidian";
+import { Plugin, TFolder, debounce } from "obsidian";
 import type { GameVaultSettings } from "./types/game";
 import { DEFAULT_SETTINGS } from "./types/game";
+import { normalizeSettings } from "./data/settingsHelpers";
 import { GameIndexService } from "./data/vaultIndex";
 import { GameWriterService } from "./data/gameWriter";
 import { GameHubView, VIEW_TYPE_GAME_HUB } from "./ui/GameHubView";
@@ -90,12 +91,33 @@ export default class GameVaultHubPlugin extends Plugin {
 
 	async loadSettings(): Promise<void> {
 		const loaded = await this.loadData();
-		this.settings = Object.assign({}, DEFAULT_SETTINGS, loaded ?? {});
+		this.settings = normalizeSettings(loaded);
 	}
 
 	async saveSettings(): Promise<void> {
+		this.settings = normalizeSettings(this.settings);
 		await this.saveData(this.settings);
 		this.refreshAllViews();
+	}
+
+	openSettings(): void {
+		const settingManager = (
+			this.app as unknown as {
+				setting?: { open?: () => void; openTabById?: (id: string) => void };
+			}
+		).setting;
+		settingManager?.open?.();
+		settingManager?.openTabById?.(this.manifest.id);
+	}
+
+	getVaultFolderPaths(): string[] {
+		const folders = new Set<string>();
+		for (const f of this.app.vault.getAllLoadedFiles()) {
+			if (f instanceof TFolder && f.path && f.path !== "/" && !f.path.startsWith(".")) {
+				folders.add(f.path);
+			}
+		}
+		return Array.from(folders).sort((a, b) => a.localeCompare(b, "pt-BR"));
 	}
 
 	refreshAllViews(): void {

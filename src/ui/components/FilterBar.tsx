@@ -19,6 +19,7 @@ import {
 	ListIcon,
 	PlusIcon,
 	SearchIcon,
+	SettingsIcon,
 	SlidersIcon,
 	TagIcon,
 	XIcon,
@@ -35,6 +36,7 @@ interface FilterBarProps {
 	showStats: boolean;
 	onToggleStats: () => void;
 	onOpenAddModal: () => void;
+	onOpenSettings: () => void;
 	familyCounts: Record<ConsoleFamilyId, number>;
 	subConsoleCounts: Record<string, number>;
 	decadeCounts: DecadeCount[];
@@ -61,6 +63,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 	showStats,
 	onToggleStats,
 	onOpenAddModal,
+	onOpenSettings,
 	familyCounts,
 	subConsoleCounts,
 	decadeCounts,
@@ -656,6 +659,17 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 						aria-label="Estatísticas da coleção"
 					>
 						<BarChartIcon />
+					</button>
+
+					{/* Direct Plugin Settings Shortcut */}
+					<button
+						type="button"
+						className="gvh-icon-btn"
+						onClick={onOpenSettings}
+						title="Configurações do Game Vault Hub"
+						aria-label="Configurações do Game Vault Hub"
+					>
+						<SettingsIcon />
 					</button>
 				</div>
 

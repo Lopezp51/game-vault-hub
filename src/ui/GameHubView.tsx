@@ -107,6 +107,9 @@ export class GameHubView extends ItemView {
 					await this.plugin.writerService.trashGame(filePath);
 					this.plugin.scheduleRefreshAllViews();
 				},
+				onOpenSettings: () => {
+					this.plugin.openSettings();
+				},
 			})
 		);
 	}
