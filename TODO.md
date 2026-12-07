@@ -24,4 +24,9 @@ Pendências e próximas etapas planejadas para o projeto:
 - [ ] Integrar a **IGDB API** (Twitch OAuth2) usando o endpoint oficial `game_time_to_beats` para puxar tempos estimados mais precisos (`hastily`, `normally` e `completely` / 100%) com fallback automático para o `playtime` da RAWG quando um jogo não tiver registro na IGDB.
 - [ ] Adicionar o provedor **IGDB** na aba **Integrações** das Configurações (com bolinha de status, credenciais Client ID / Client Secret e teste de conexão) e exibir os 3 tempos estimados no bloco *Crítica & Duração* do modal.
 
+## 5. Categoria / Suporte a Jogos Live Service (Contínuos / Sem Fim)
+- [ ] Definir modelagem no frontmatter para jogos **Live Service / Contínuos** (ex.: nova opção no campo `status` como `Live Service` ou `Contínuo`, ou flag/categoria dedicada como `live_service: true` / opção em `modo`), cobrindo MMOs, jogos de serviço, luta competitiva, esporte e endless (ex.: *Destiny*, *Fallout Shelter*, *Street Fighter*, *Rocket League*).
+- [ ] Adicionar filtro rápido, badge discreto nos cards/modal e tratamento específico nas métricas e prateleiras da Vitrine para que jogos Live Service não fiquem pendentes de `data_fim` nem distorçam estatísticas de backlog/zerados.
+
+
 
