@@ -2894,6 +2894,7 @@
 
 .gvh-dates-list span {
 	color: var(--text-faint);
+	flex-shrink: 0;
 }
 
 .gvh-dates-list strong {

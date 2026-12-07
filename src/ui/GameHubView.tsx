@@ -53,6 +53,16 @@ export class GameHubView extends ItemView {
 		this.renderApp();
 	}
 
+	private collectOtherGamesMediaPaths(excludeFilePath?: string): string[] {
+		const used: string[] = [];
+		for (const g of this.plugin.indexService.getAllGames()) {
+			if (excludeFilePath && g.filePath === excludeFilePath) continue;
+			if (g.cover) used.push(g.cover);
+			if (g.hero) used.push(g.hero);
+		}
+		return used;
+	}
+
 	private renderApp(): void {
 		if (!this.root) return;
 		const games = this.plugin.indexService.getAllGames();
@@ -72,15 +82,26 @@ export class GameHubView extends ItemView {
 					description?: string
 				) => {
 					const finalFields: GameEditableFields = { ...fields };
+					const targetNotePath =
+						await this.plugin.writerService.resolveNewNotePath(finalFields);
 					if (coverDownloadUrl) {
 						const coverPath = await this.plugin.writerService.downloadImageToVault(
 							coverDownloadUrl,
 							finalFields.title,
-							"cover"
+							"cover",
+							{
+								noteFilePath: targetNotePath,
+								usedByOtherNotes: this.collectOtherGamesMediaPaths(),
+								avoidOverwriteExisting: true,
+							}
 						);
 						finalFields.cover = coverPath;
 					}
-					await this.plugin.writerService.createGameNote(finalFields, description);
+					await this.plugin.writerService.createGameNote(
+						finalFields,
+						description,
+						targetNotePath
+					);
 					this.plugin.scheduleRefreshAllViews();
 				},
 				onDownloadMedia: async (
@@ -92,7 +113,12 @@ export class GameHubView extends ItemView {
 					const savedPath = await this.plugin.writerService.downloadImageToVault(
 						url,
 						title,
-						kind
+						kind,
+						{
+							noteFilePath: filePath,
+							usedByOtherNotes: this.collectOtherGamesMediaPaths(filePath),
+							avoidOverwriteExisting: false,
+						}
 					);
 					await this.plugin.writerService.updateGame(filePath, {
 						[kind]: savedPath,

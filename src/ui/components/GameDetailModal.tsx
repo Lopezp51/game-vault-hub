@@ -1988,6 +1988,10 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 							<div className="gvh-panel-label">ARQUIVO & DATAS</div>
 							<div className="gvh-dates-list">
 								<div>
+									<span>Arquivo</span>
+									<strong title={game.fileName}>{game.fileName}</strong>
+								</div>
+								<div>
 									<span>Pasta</span>
 									<strong>{folderOnly}</strong>
 								</div>
