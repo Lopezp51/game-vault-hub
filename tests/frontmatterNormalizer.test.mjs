@@ -130,3 +130,73 @@ test("gera Markdown válido com YAML seguro para caracteres especiais", () => {
 	assert.match(md, /# The Legend of Zelda: Ocarina of Time/);
 });
 
+test("resolveUniqueMediaPath separa capas de notas com mesmo título e nunca sobrescreve arte de outro jogo", () => {
+	// 1. Nota única normal mantém slug limpo
+	assert.equal(
+		norm.resolveUniqueMediaPath({
+			targetFolder: "assets/covers",
+			title: "Grand Theft Auto VI",
+			noteFilePath: "Jogos/2020s/Grand Theft Auto VI.md",
+			kind: "cover",
+			ext: "png",
+			usedByOtherNotes: [],
+		}),
+		"assets/covers/grand-theft-auto-vi.png"
+	);
+
+	// 2. Duas notas separadas do mesmo jogo geram arquivos de capa distintos pelo nome da nota
+	assert.equal(
+		norm.resolveUniqueMediaPath({
+			targetFolder: "assets/covers",
+			title: "Grand Theft Auto V",
+			noteFilePath: "Jogos/2010s/Grand Theft Auto V (360).md",
+			kind: "cover",
+			ext: "jpg",
+			usedByOtherNotes: ["assets/covers/grand-theft-auto-v.jpg"],
+		}),
+		"assets/covers/grand-theft-auto-v-360.jpg"
+	);
+
+	assert.equal(
+		norm.resolveUniqueMediaPath({
+			targetFolder: "assets/heroes",
+			title: "Grand Theft Auto V",
+			noteFilePath: "Jogos/2010s/Grand Theft Auto V (PS4).md",
+			kind: "hero",
+			ext: "jpg",
+			usedByOtherNotes: ["assets/heroes/grand-theft-auto-v-hero.jpg"],
+		}),
+		"assets/heroes/grand-theft-auto-v-ps4-hero.jpg"
+	);
+
+	// 3. Mesmo stem colidindo com imagem já referenciada por outra nota incrementa sufixo (-2, -3)
+	assert.equal(
+		norm.resolveUniqueMediaPath({
+			targetFolder: "assets/covers",
+			title: "Grand Theft Auto V",
+			noteFilePath: "Jogos/2010s/Grand Theft Auto V.md",
+			kind: "cover",
+			ext: "jpg",
+			usedByOtherNotes: [
+				"assets/covers/grand-theft-auto-v.jpg",
+				"[[grand-theft-auto-v-2.jpg]]",
+			],
+		}),
+		"assets/covers/grand-theft-auto-v-3.jpg"
+	);
+
+	// 4. Quando apenas a própria nota usa o arquivo (não está em usedByOtherNotes), reaproveita o nome limpo
+	assert.equal(
+		norm.resolveUniqueMediaPath({
+			targetFolder: "assets/covers",
+			title: "Grand Theft Auto V",
+			noteFilePath: "Jogos/2010s/Grand Theft Auto V.md",
+			kind: "cover",
+			ext: "jpg",
+			usedByOtherNotes: ["assets/covers/grand-theft-auto-v-360.jpg"],
+		}),
+		"assets/covers/grand-theft-auto-v.jpg"
+	);
+});
+
+

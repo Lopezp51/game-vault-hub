@@ -4,9 +4,15 @@ import {
 	applyEditableFieldsToFrontmatter,
 	buildNewGameMarkdown,
 	resolveGameTargetFolder,
+	resolveUniqueMediaPath,
 	sanitizeFileName,
-	slugifyFileName,
 } from "./frontmatterNormalizer";
+
+export interface DownloadMediaOptions {
+	noteFilePath?: string;
+	usedByOtherNotes?: Iterable<string>;
+	avoidOverwriteExisting?: boolean;
+}
 
 function detectExtension(url: string, contentType?: string): string {
 	const ct = (contentType ?? "").toLowerCase();
@@ -51,7 +57,8 @@ export class GameWriterService {
 	async downloadImageToVault(
 		imageUrl: string,
 		title: string,
-		kind: "cover" | "hero"
+		kind: "cover" | "hero",
+		options?: DownloadMediaOptions
 	): Promise<string> {
 		const settings = this.getSettings();
 		const targetFolder = normalizePath(
@@ -71,18 +78,49 @@ export class GameWriterService {
 		const contentType =
 			response.headers["content-type"] ?? response.headers["Content-Type"] ?? "";
 		const ext = detectExtension(imageUrl, contentType);
-		const slug = slugifyFileName(title);
-		const suffix = kind === "hero" ? "-hero" : "";
-		const filePath = normalizePath(`${targetFolder}/${slug}${suffix}.${ext}`);
 
-		await this.app.vault.adapter.writeBinary(filePath, response.arrayBuffer);
+		const blocked = new Set<string>(options?.usedByOtherNotes ?? []);
+		let filePath = normalizePath(
+			resolveUniqueMediaPath({
+				targetFolder,
+				title,
+				noteFilePath: options?.noteFilePath,
+				kind,
+				ext,
+				usedByOtherNotes: blocked,
+			})
+		);
+
+		// For brand-new notes, also avoid overwriting any pre-existing unreferenced image on disk
+		if (options?.avoidOverwriteExisting) {
+			while (await this.app.vault.adapter.exists(filePath)) {
+				blocked.add(filePath);
+				filePath = normalizePath(
+					resolveUniqueMediaPath({
+						targetFolder,
+						title,
+						noteFilePath: options?.noteFilePath,
+						kind,
+						ext,
+						usedByOtherNotes: blocked,
+					})
+				);
+			}
+		}
+
+		const existing = this.app.vault.getAbstractFileByPath(filePath);
+		if (existing instanceof TFile) {
+			await this.app.vault.modifyBinary(existing, response.arrayBuffer);
+		} else if (await this.app.vault.adapter.exists(filePath)) {
+			await this.app.vault.adapter.writeBinary(filePath, response.arrayBuffer);
+		} else {
+			await this.app.vault.createBinary(filePath, response.arrayBuffer);
+		}
+
 		return filePath;
 	}
 
-	async createGameNote(
-		fields: GameEditableFields,
-		description?: string
-	): Promise<TFile> {
+	async resolveNewNotePath(fields: GameEditableFields): Promise<string> {
 		const settings = this.getSettings();
 		const folder = resolveGameTargetFolder(fields, settings);
 		await this.ensureFolderExists(folder);
@@ -94,7 +132,17 @@ export class GameWriterService {
 			filePath = normalizePath(`${folder}/${baseName} (${counter}).md`);
 			counter++;
 		}
+		return filePath;
+	}
 
+	async createGameNote(
+		fields: GameEditableFields,
+		description?: string,
+		preResolvedPath?: string
+	): Promise<TFile> {
+		const filePath = preResolvedPath
+			? normalizePath(preResolvedPath)
+			: await this.resolveNewNotePath(fields);
 		const content = buildNewGameMarkdown(fields, description);
 		return await this.app.vault.create(filePath, content);
 	}

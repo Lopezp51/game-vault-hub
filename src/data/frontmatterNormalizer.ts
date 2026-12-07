@@ -365,6 +365,85 @@ export function slugifyFileName(title: string): string {
 	);
 }
 
+export function extractNoteStem(filePath?: string): string {
+	if (!filePath) return "";
+	const normalized = filePath.replace(/\\/g, "/").trim();
+	const base = normalized.split("/").pop() ?? "";
+	return base.replace(/\.md$/i, "").trim();
+}
+
+export function normalizeMediaRefKey(ref: string): string {
+	const trimmed = ref.trim();
+	if (!trimmed) return "";
+	const wiki = trimmed.match(/^\[\[([^\]|]+)(?:\|[^\]]+)?\]\]$/);
+	const raw = (wiki ? wiki[1] : trimmed).replace(/\\/g, "/").replace(/^\.?\//, "").trim();
+	return raw.toLowerCase();
+}
+
+export interface ResolveUniqueMediaPathParams {
+	targetFolder: string;
+	title: string;
+	noteFilePath?: string;
+	kind: "cover" | "hero";
+	ext: string;
+	usedByOtherNotes?: Iterable<string>;
+	avoidExistingFiles?: Iterable<string>;
+}
+
+/**
+ * Resolves a conflict-free cover/hero path inside targetFolder.
+ * - Uses the note's filename stem when available so separate editions/platforms
+ *   with the same `title` (e.g. "Grand Theft Auto V (360).md" vs "(PS4).md")
+ *   naturally save to distinct files.
+ * - Never reuses a path already referenced by another game note (or listed in avoidExistingFiles).
+ */
+export function resolveUniqueMediaPath(params: ResolveUniqueMediaPathParams): string {
+	const folder = params.targetFolder.replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
+	const stem = extractNoteStem(params.noteFilePath) || params.title;
+	const slug = slugifyFileName(stem);
+	const suffix = params.kind === "hero" ? "-hero" : "";
+	const cleanExt = params.ext.replace(/^\.+/, "").toLowerCase() || "png";
+
+	const blockedFull = new Set<string>();
+	const blockedBaseNames = new Set<string>();
+
+	const registerBlocked = (ref: string) => {
+		const key = normalizeMediaRefKey(ref);
+		if (!key) return;
+		blockedFull.add(key);
+		if (!key.includes("/")) {
+			blockedBaseNames.add(key);
+		}
+	};
+
+	if (params.usedByOtherNotes) {
+		for (const ref of params.usedByOtherNotes) registerBlocked(ref);
+	}
+	if (params.avoidExistingFiles) {
+		for (const ref of params.avoidExistingFiles) registerBlocked(ref);
+	}
+
+	const isBlocked = (candidate: string): boolean => {
+		const norm = candidate.replace(/\\/g, "/").replace(/^\/+/, "").toLowerCase();
+		const baseName = norm.split("/").pop() ?? norm;
+		return blockedFull.has(norm) || blockedBaseNames.has(baseName);
+	};
+
+	const buildCandidate = (index: number): string => {
+		const numSuffix = index === 1 ? "" : `-${index}`;
+		const fileName = `${slug}${numSuffix}${suffix}.${cleanExt}`;
+		return folder ? `${folder}/${fileName}` : fileName;
+	};
+
+	let counter = 1;
+	let candidate = buildCandidate(counter);
+	while (isBlocked(candidate)) {
+		counter += 1;
+		candidate = buildCandidate(counter);
+	}
+	return candidate;
+}
+
 export function resolveGameTargetFolder(
 	fields: Pick<GameEditableFields, "dataLancamento" | "plataformas">,
 	settings: Pick<GameVaultSettings, "gamesFolder" | "subfolderRule">
