@@ -26,6 +26,8 @@ import {
 } from "../../data/consoles";
 import { getTodayIsoDate } from "../../data/frontmatterNormalizer";
 import { getRawgGameDetails, searchRawgGames } from "../../providers/rawgProvider";
+import { getSteamStoreUrl, parseSteamAppIdInput } from "../../providers/steamProvider";
+import type { SteamSingleSyncResult } from "../../data/steamSyncService";
 import {
 	getSteamGridDbHeroes,
 	getSteamGridDbVerticalGrids,
@@ -45,6 +47,7 @@ import {
 	RefreshIcon,
 	SearchIcon,
 	StarIcon,
+	SteamIcon,
 	SwapIcon,
 	TrashIcon,
 	TrophyIcon,
@@ -66,6 +69,10 @@ interface GameDetailModalProps {
 	onOpenNote: (game: GameRecord) => void;
 	onTrash: (filePath: string) => Promise<void>;
 	onQuickFilter: (patch: Partial<FilterState>) => void;
+	onSyncSteam?: (
+		game: GameRecord,
+		explicitAppId?: number | null
+	) => Promise<SteamSingleSyncResult>;
 }
 
 type DetailTab = "geral" | "plataformas" | "colecao" | "midia";
@@ -84,6 +91,7 @@ function toEditable(game: GameRecord): GameEditableFields {
 		rawgSlug: game.rawgSlug,
 		rawgRating: game.rawgRating,
 		rawgRatingsCount: game.rawgRatingsCount,
+		steamAppId: game.steamAppId,
 		dataLancamento: game.dataLancamento,
 		dev: [...game.dev],
 		pub: [...game.pub],
@@ -148,6 +156,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 	onOpenNote,
 	onTrash,
 	onQuickFilter,
+	onSyncSteam,
 }) => {
 	// Starts LOCKED in Display Mode unless opened via the "Trocar capa" shortcut!
 	const [isEditing, setIsEditing] = useState<boolean>(initialTab === "midia");
@@ -181,6 +190,14 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 	const [rawgRelinkSearching, setRawgRelinkSearching] = useState(false);
 	const [rawgRelinkError, setRawgRelinkError] = useState<string | null>(null);
 
+	// Steam individual sync & manual AppID linker state
+	const [steamSyncing, setSteamSyncing] = useState(false);
+	const [showSteamLinkBox, setShowSteamLinkBox] = useState(false);
+	const [steamAppIdInput, setSteamAppIdInput] = useState(
+		game.steamAppId ? String(game.steamAppId) : ""
+	);
+	const [steamAchInfo, setSteamAchInfo] = useState<string>("");
+
 	// Sync external game updates (e.g. after saving or downloading cover) when not actively editing
 	useEffect(() => {
 		if (!isEditing) {
@@ -196,6 +213,8 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 		setPubText(game.pub.join(", "));
 		setConfirmTrash(false);
 		setShowRawgRelink(false);
+		setShowSteamLinkBox(false);
+		setSteamAppIdInput(game.steamAppId ? String(game.steamAppId) : "");
 		setIsEditing(false);
 	};
 
@@ -530,6 +549,76 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 	const enterEditMode = (targetTab: DetailTab = "geral") => {
 		setTab(targetTab);
 		setIsEditing(true);
+	};
+
+	const steamConfigured = Boolean(
+		settings.steamApiKey.trim() &&
+			(settings.steamResolvedId64.trim() || settings.steamId.trim())
+	);
+
+	const handleSyncSteamSingle = async () => {
+		if (!onSyncSteam) return;
+		if (!steamConfigured) {
+			new Notice("Configure sua Steam Web API Key e SteamID em Configurações → Integrações.");
+			return;
+		}
+		setSteamSyncing(true);
+		try {
+			const res = await onSyncSteam(game, form.steamAppId);
+			setForm((prev) => ({
+				...prev,
+				steamAppId: res.appId,
+				tempoJogadoHoras: Math.max(prev.tempoJogadoHoras, res.playtimeHours),
+				ultimaSessao:
+					res.lastPlayedIso && (!prev.ultimaSessao || res.lastPlayedIso > prev.ultimaSessao)
+						? res.lastPlayedIso
+						: prev.ultimaSessao,
+				platinado: prev.platinado || Boolean(res.achievements?.isCompleted),
+				status:
+					!prev.status.trim() && res.achievements?.isCompleted
+						? "Finalizado"
+						: prev.status,
+			}));
+			setSteamAppIdInput(String(res.appId));
+
+			const achSummary =
+				res.achievements && res.achievements.hasAchievements
+					? `${res.achievements.unlocked}/${res.achievements.total} conquistas${
+							res.achievements.isCompleted ? " (100% 🏆)" : ""
+						}`
+					: "";
+			setSteamAchInfo(achSummary);
+
+			const msgParts =
+				res.changes.length > 0
+					? [`Steam atualizado: ${res.changes.join(" · ")}`]
+					: ["Steam já está em dia"];
+			if (achSummary) msgParts.push(achSummary);
+			new Notice(msgParts.join(" · "), 5000);
+		} catch (err) {
+			new Notice(err instanceof Error ? err.message : "Erro ao sincronizar com a Steam.", 5000);
+		} finally {
+			setSteamSyncing(false);
+		}
+	};
+
+	const handleApplySteamAppId = () => {
+		const raw = steamAppIdInput.trim();
+		if (!raw) {
+			setForm((p) => ({ ...p, steamAppId: null }));
+			setShowSteamLinkBox(false);
+			new Notice("Steam AppID removido (salve a nota para confirmar).");
+			return;
+		}
+		const parsed = parseSteamAppIdInput(raw);
+		if (!parsed) {
+			new Notice("Informe um AppID numérico válido ou URL da loja Steam (ex.: store.steampowered.com/app/620).");
+			return;
+		}
+		setForm((p) => ({ ...p, steamAppId: parsed }));
+		setSteamAppIdInput(String(parsed));
+		setShowSteamLinkBox(false);
+		new Notice(`Steam AppID ${parsed} definido (salve a nota para gravar).`);
 	};
 
 	const primaryFamily = getFamilyDef(game.consoleFamilies[0] ?? "unassigned");
@@ -1992,6 +2081,92 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 											))}
 										</div>
 									)}
+								</div>
+							)}
+
+							{/* Steam Web API Source Row */}
+							{(form.steamAppId !== null || steamConfigured || isEditing) && (
+								<div className="gvh-source-row gvh-source-row-steam">
+									<div className="gvh-source-status">
+										<div className={`gvh-source-state ${form.steamAppId ? "is-connected" : ""}`}>
+											<SteamIcon size={12} />
+											<span>{form.steamAppId ? "Conectado" : "Não vinculado"}</span>
+										</div>
+										<span className="gvh-source-id">
+											{form.steamAppId ? `Steam · ${form.steamAppId}` : "Steam AppID pendente"}
+										</span>
+										{steamAchInfo && (
+											<span className="gvh-source-ach-hint">{steamAchInfo}</span>
+										)}
+									</div>
+
+									<div className="gvh-source-actions">
+										{onSyncSteam && steamConfigured && (
+											<button
+												type="button"
+												className={`gvh-mini-square-btn ${steamSyncing ? "is-spinning" : ""}`}
+												disabled={steamSyncing}
+												onClick={() => void handleSyncSteamSingle()}
+												title="Sincronizar horas, última sessão e conquistas deste jogo na Steam"
+											>
+												<RefreshIcon size={13} />
+											</button>
+										)}
+										{isEditing && (
+											<button
+												type="button"
+												className={`gvh-mini-square-btn ${showSteamLinkBox ? "is-active" : ""}`}
+												onClick={() => {
+													setShowSteamLinkBox((v) => !v);
+													setSteamAppIdInput(form.steamAppId ? String(form.steamAppId) : "");
+												}}
+												title="Definir ou alterar Steam AppID manualmente"
+											>
+												<SwapIcon size={13} />
+											</button>
+										)}
+										{form.steamAppId !== null && form.steamAppId > 0 && (
+											<a
+												className="gvh-mini-square-btn"
+												href={getSteamStoreUrl(form.steamAppId)}
+												target="_blank"
+												rel="noopener noreferrer"
+												title="Abrir página do jogo na loja Steam"
+											>
+												<ExternalLinkIcon size={13} />
+											</a>
+										)}
+									</div>
+								</div>
+							)}
+
+							{isEditing && showSteamLinkBox && (
+								<div className="gvh-relink-box">
+									<div className="gvh-inline-add">
+										<input
+											type="text"
+											className="gvh-sidebar-input"
+											placeholder="AppID ou URL store.steampowered.com/app/..."
+											value={steamAppIdInput}
+											onChange={(e) => setSteamAppIdInput(e.target.value)}
+											onKeyDown={(e) => {
+												if (e.key === "Enter") {
+													e.preventDefault();
+													handleApplySteamAppId();
+												}
+											}}
+										/>
+										<button
+											type="button"
+											className="gvh-quick-btn"
+											onClick={handleApplySteamAppId}
+										>
+											OK
+										</button>
+									</div>
+									<span className="gvh-muted-note">
+										Cole o número (ex.: 620) ou a URL da loja Steam. Deixe vazio para desvincular.
+									</span>
 								</div>
 							)}
 						</div>
