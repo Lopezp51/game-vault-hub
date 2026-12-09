@@ -98,42 +98,185 @@ test("computeSafeSteamPatch nunca diminui horas nem retrocede ultima_sessao", ()
 	assert.equal(newer.patch.ultimaSessao, "2026-09-21");
 });
 
-test("computeAchievementPatch marca platinado e status Finalizado se vazio sem inventar data_fim", () => {
-	const emptyStatusGame = makeGame({ title: "Portal 2", status: "", platinado: false });
+test("computeAchievementPatch salva progresso X/Y, preenche data_inicio vazia e marca 100% sem inventar data_fim", () => {
+	const emptyStatusGame = makeGame({ title: "Portal 2", status: "", platinado: false, data_inicio: "" });
 	const completed = steamSync.computeAchievementPatch(emptyStatusGame, {
 		appId: 620,
 		hasAchievements: true,
 		total: 51,
 		unlocked: 51,
+		percent: 100,
 		isCompleted: true,
+		firstUnlockIso: "2024-01-12",
 		lastUnlockIso: "2025-03-10",
 	});
 	assert.equal(completed.hasChanges, true);
 	assert.equal(completed.patch.platinado, true);
 	assert.equal(completed.patch.status, "Finalizado");
+	assert.equal(completed.patch.steamAchievementsUnlocked, 51);
+	assert.equal(completed.patch.steamAchievementsTotal, 51);
+	assert.equal(completed.patch.dataInicio, "2024-01-12");
 	assert.equal("dataFim" in completed.patch, false);
 
-	const playingGame = makeGame({ title: "Elden Ring", status: "Rejogando", platinado: false });
+	// Não sobrescreve data_inicio nem status já preenchidos
+	const playingGame = makeGame({
+		title: "Elden Ring",
+		status: "Rejogando",
+		platinado: false,
+		data_inicio: "2022-02-25",
+	});
 	const keepStatus = steamSync.computeAchievementPatch(playingGame, {
 		appId: 1245620,
 		hasAchievements: true,
 		total: 42,
 		unlocked: 42,
+		percent: 100,
 		isCompleted: true,
+		firstUnlockIso: "2022-03-01",
 		lastUnlockIso: "2025-06-01",
 	});
 	assert.equal(keepStatus.patch.platinado, true);
 	assert.equal("status" in keepStatus.patch, false);
+	assert.equal("dataInicio" in keepStatus.patch, false);
 
+	// Progresso parcial grava X/Y e data_inicio sem marcar platinado
 	const partial = steamSync.computeAchievementPatch(emptyStatusGame, {
 		appId: 620,
 		hasAchievements: true,
 		total: 51,
-		unlocked: 40,
+		unlocked: 41,
+		percent: 80,
 		isCompleted: false,
+		firstUnlockIso: "2024-02-01",
 		lastUnlockIso: "2025-03-10",
 	});
-	assert.equal(partial.hasChanges, false);
+	assert.equal(partial.hasChanges, true);
+	assert.equal(partial.patch.steamAchievementsUnlocked, 41);
+	assert.equal(partial.patch.steamAchievementsTotal, 51);
+	assert.equal(partial.patch.dataInicio, "2024-02-01");
+	assert.equal("platinado" in partial.patch, false);
+
+	// Quando já está sincronizado com os mesmos números e data_inicio, não gera diff
+	const syncedGame = makeGame({
+		title: "Portal 2",
+		data_inicio: "2024-02-01",
+		steam_conquistas_desbloqueadas: 41,
+		steam_conquistas_total: 51,
+	});
+	const noOp = steamSync.computeAchievementPatch(syncedGame, {
+		appId: 620,
+		hasAchievements: true,
+		total: 51,
+		unlocked: 41,
+		percent: 80,
+		isCompleted: false,
+		firstUnlockIso: "2024-02-01",
+		lastUnlockIso: "2025-03-10",
+	});
+	assert.equal(noOp.hasChanges, false);
+});
+
+test("Steam Fase 2: Steam Deck, horas 14d, notas da comunidade e filtro Quase platinados (>=80%)", () => {
+	const game = makeGame({
+		title: "Hades",
+		steam_appid: 1145360,
+		tempo_jogado_horas: 20,
+		plataforma: ["PC", "Steam"],
+	});
+
+	const deckAnd14d = steamSync.computeSafeSteamPatch(game, {
+		appId: 1145360,
+		name: "Hades",
+		playtimeMinutes: 1500,
+		playtimeHours: 25,
+		playtime2WeeksMinutes: 270,
+		playtime2WeeksHours: 4.5,
+		playtimeDeckMinutes: 420,
+		playtimeDeckHours: 7,
+		lastPlayedUnix: 1790000000,
+		lastPlayedIso: "2026-09-21",
+		imgIconUrl: "",
+	});
+	assert.equal(deckAnd14d.hasChanges, true);
+	assert.deepEqual(deckAnd14d.patch.plataformas, ["PC", "Steam", "Steam Deck"]);
+	assert.equal(deckAnd14d.patch.steamPlaytime2WeeksHours, 4.5);
+
+	// Limpa steam_horas_14d quando zerar atividade recente
+	const stale14d = makeGame({
+		title: "Hades",
+		steam_appid: 1145360,
+		tempo_jogado_horas: 25,
+		steam_horas_14d: 4.5,
+		ultima_sessao: "2026-09-21",
+		plataforma: ["PC", "Steam", "Steam Deck"],
+	});
+	const cleared = steamSync.computeSafeSteamPatch(stale14d, {
+		appId: 1145360,
+		name: "Hades",
+		playtimeMinutes: 1500,
+		playtimeHours: 25,
+		playtime2WeeksMinutes: 0,
+		playtime2WeeksHours: 0,
+		playtimeDeckMinutes: 420,
+		playtimeDeckHours: 7,
+		lastPlayedUnix: 1790000000,
+		lastPlayedIso: "2026-09-21",
+		imgIconUrl: "",
+	});
+	assert.equal(cleared.hasChanges, true);
+	assert.equal(cleared.patch.steamPlaytime2WeeksHours, null);
+
+	// Tradução, classificação oficial e patch de notas da comunidade
+	assert.equal(steamProvider.translateSteamReviewDesc(9, "Overwhelmingly Positive"), "Extremamente Positivas");
+	assert.equal(steamProvider.translateSteamReviewDesc(5, "Mixed"), "Neutras");
+	assert.deepEqual(steamProvider.computeSteamReviewTier(96, 797792), {
+		reviewScore: 9,
+		descriptionPt: "Extremamente Positivas",
+	});
+	assert.deepEqual(steamProvider.computeSteamReviewTier(90, 894935), {
+		reviewScore: 8,
+		descriptionPt: "Muito Positivas",
+	});
+	assert.deepEqual(steamProvider.computeSteamReviewTier(72, 1200), {
+		reviewScore: 6,
+		descriptionPt: "Ligeiramente Positivas",
+	});
+	const revPatch = steamSync.computeSteamReviewPatch(game, {
+		appId: 1145360,
+		totalReviews: 250000,
+		totalPositive: 245000,
+		totalNegative: 5000,
+		percent: 98,
+		reviewScore: 9,
+		descriptionPt: "Extremamente Positivas",
+	});
+	assert.equal(revPatch.hasChanges, true);
+	assert.equal(revPatch.patch.steamReviewPercent, 98);
+	assert.equal(revPatch.patch.steamReviewDesc, "Extremamente Positivas");
+	assert.equal(revPatch.patch.steamReviewCount, 250000);
+
+	// Filtro Quase platinados (>= 80% e ainda não platinado)
+	const almost = makeGame({
+		title: "Celeste",
+		platinado: false,
+		steam_conquistas_desbloqueadas: 26,
+		steam_conquistas_total: 32,
+	});
+	const alreadyPlat = makeGame({
+		title: "Hollow Knight",
+		platinado: true,
+		steam_conquistas_desbloqueadas: 63,
+		steam_conquistas_total: 63,
+	});
+	const lowPct = makeGame({
+		title: "Control",
+		platinado: false,
+		steam_conquistas_desbloqueadas: 10,
+		steam_conquistas_total: 50,
+	});
+	assert.equal(steamSync.isAlmostPlatinumGame(almost), true);
+	assert.equal(steamSync.isAlmostPlatinumGame(alreadyPlat), false);
+	assert.equal(steamSync.isAlmostPlatinumGame(lowPct), false);
 });
 
 test("planSteamSync protege notas exclusivas de console, separa auto-match/revisão e respeita ignorados", () => {

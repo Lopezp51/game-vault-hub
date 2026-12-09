@@ -4,9 +4,11 @@ import type {
 	SteamConnectionTestResult,
 	SteamOwnedGame,
 	SteamPlayerSummary,
+	SteamReviewSummary,
 } from "../types/game";
 
 const STEAM_API_BASE = "https://api.steampowered.com";
+const STEAM_STORE_BASE = "https://store.steampowered.com";
 const STEAM_CDN_BASE = "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps";
 
 export type ParsedSteamId =
@@ -182,6 +184,8 @@ interface RawSteamOwnedGame {
 	appid?: number;
 	name?: string;
 	playtime_forever?: number;
+	playtime_2weeks?: number;
+	playtime_deck_forever?: number;
 	rtime_last_played?: number;
 	img_icon_url?: string;
 }
@@ -219,12 +223,18 @@ export async function getSteamOwnedGames(
 		.filter((g) => typeof g.appid === "number" && g.appid > 0)
 		.map((g) => {
 			const playtimeMinutes = Math.max(0, Number(g.playtime_forever ?? 0) || 0);
+			const playtime2WeeksMinutes = Math.max(0, Number(g.playtime_2weeks ?? 0) || 0);
+			const playtimeDeckMinutes = Math.max(0, Number(g.playtime_deck_forever ?? 0) || 0);
 			const lastPlayedUnix = Math.max(0, Number(g.rtime_last_played ?? 0) || 0);
 			return {
 				appId: Math.round(g.appid as number),
 				name: (g.name ?? `App ${g.appid}`).trim(),
 				playtimeMinutes,
 				playtimeHours: minutesToRoundedHours(playtimeMinutes),
+				playtime2WeeksMinutes,
+				playtime2WeeksHours: minutesToRoundedHours(playtime2WeeksMinutes),
+				playtimeDeckMinutes,
+				playtimeDeckHours: minutesToRoundedHours(playtimeDeckMinutes),
 				lastPlayedUnix,
 				lastPlayedIso: unixToIsoDate(lastPlayedUnix),
 				imgIconUrl: g.img_icon_url ?? "",
@@ -256,7 +266,9 @@ export async function getSteamPlayerAchievements(
 			hasAchievements: false,
 			total: 0,
 			unlocked: 0,
+			percent: 0,
 			isCompleted: false,
+			firstUnlockIso: "",
 			lastUnlockIso: "",
 		};
 	}
@@ -288,7 +300,9 @@ export async function getSteamPlayerAchievements(
 			hasAchievements: false,
 			total: 0,
 			unlocked: 0,
+			percent: 0,
 			isCompleted: false,
+			firstUnlockIso: "",
 			lastUnlockIso: "",
 		};
 	}
@@ -296,14 +310,20 @@ export async function getSteamPlayerAchievements(
 	const list = stats.achievements ?? [];
 	const total = list.length;
 	let unlocked = 0;
+	let minUnlockUnix = 0;
 	let maxUnlockUnix = 0;
 
 	for (const ach of list) {
 		if (Number(ach.achieved) === 1) {
 			unlocked++;
 			const ut = Number(ach.unlocktime ?? 0);
-			if (Number.isFinite(ut) && ut > maxUnlockUnix) {
-				maxUnlockUnix = ut;
+			if (Number.isFinite(ut) && ut > 0) {
+				if (minUnlockUnix === 0 || ut < minUnlockUnix) {
+					minUnlockUnix = ut;
+				}
+				if (ut > maxUnlockUnix) {
+					maxUnlockUnix = ut;
+				}
 			}
 		}
 	}
@@ -313,8 +333,147 @@ export async function getSteamPlayerAchievements(
 		hasAchievements: total > 0,
 		total,
 		unlocked,
+		percent: total > 0 ? Math.round((unlocked / total) * 100) : 0,
 		isCompleted: total > 0 && unlocked === total,
+		firstUnlockIso: unixToIsoDate(minUnlockUnix),
 		lastUnlockIso: unixToIsoDate(maxUnlockUnix),
+	};
+}
+
+const STEAM_REVIEW_SCORE_PT: Record<number, string> = {
+	9: "Extremamente Positivas",
+	8: "Muito Positivas",
+	7: "Positivas",
+	6: "Ligeiramente Positivas",
+	5: "Neutras",
+	4: "Ligeiramente Negativas",
+	3: "Negativas",
+	2: "Muito Negativas",
+	1: "Extremamente Negativas",
+};
+
+const STEAM_REVIEW_DESC_PT: Record<string, string> = {
+	"overwhelmingly positive": "Extremamente Positivas",
+	"very positive": "Muito Positivas",
+	positive: "Positivas",
+	"mostly positive": "Ligeiramente Positivas",
+	mixed: "Neutras",
+	"mostly negative": "Ligeiramente Negativas",
+	negative: "Negativas",
+	"very negative": "Muito Negativas",
+	"overwhelmingly negative": "Extremamente Negativas",
+};
+
+export function translateSteamReviewDesc(reviewScore: number, rawDesc = ""): string {
+	const byDesc = STEAM_REVIEW_DESC_PT[rawDesc.trim().toLowerCase()];
+	if (byDesc) return byDesc;
+	const byScore = STEAM_REVIEW_SCORE_PT[Math.round(reviewScore)];
+	if (byScore) return byScore;
+	return rawDesc.trim() || "Sem análises suficientes";
+}
+
+export function computeSteamReviewTier(
+	percent: number,
+	totalReviews: number
+): { reviewScore: number; descriptionPt: string } {
+	if (totalReviews < 10) {
+		return { reviewScore: 0, descriptionPt: "Poucas análises" };
+	}
+	if (percent >= 95 && totalReviews >= 500) {
+		return { reviewScore: 9, descriptionPt: "Extremamente Positivas" };
+	}
+	if (percent >= 80 && totalReviews >= 50) {
+		return { reviewScore: 8, descriptionPt: "Muito Positivas" };
+	}
+	if (percent >= 80) {
+		return { reviewScore: 7, descriptionPt: "Positivas" };
+	}
+	if (percent >= 70) {
+		return { reviewScore: 6, descriptionPt: "Ligeiramente Positivas" };
+	}
+	if (percent >= 40) {
+		return { reviewScore: 5, descriptionPt: "Neutras" };
+	}
+	if (percent >= 20) {
+		return { reviewScore: 4, descriptionPt: "Ligeiramente Negativas" };
+	}
+	if (totalReviews >= 500) {
+		return { reviewScore: 1, descriptionPt: "Extremamente Negativas" };
+	}
+	if (totalReviews >= 50) {
+		return { reviewScore: 2, descriptionPt: "Muito Negativas" };
+	}
+	return { reviewScore: 3, descriptionPt: "Negativas" };
+}
+
+export function getSteamReviewColor(percent: number | null): string {
+	if (percent === null || Number.isNaN(percent)) return "#9ca3af";
+	if (percent >= 85) return "#4ade80";
+	if (percent >= 70) return "#66c0f4";
+	if (percent >= 40) return "#facc15";
+	return "#f87171";
+}
+
+interface RawHistogramBucket {
+	recommendations_up?: number;
+	recommendations_down?: number;
+}
+
+interface RawHistogramResponse {
+	success?: number;
+	results?: {
+		rollups?: RawHistogramBucket[];
+		recent?: RawHistogramBucket[];
+	};
+}
+
+/**
+ * Fetches all-time community review summary from Steam's public appreviewhistogram endpoint (no API key or age-gate).
+ */
+export async function getSteamAppReviews(appId: number): Promise<SteamReviewSummary | null> {
+	const cleanAppId = Math.round(appId);
+	if (!Number.isFinite(cleanAppId) || cleanAppId <= 0) return null;
+
+	const url = `${STEAM_STORE_BASE}/appreviewhistogram/${cleanAppId}?l=english`;
+	const resp = await requestUrl({ url, method: "GET", throw: false });
+	if (resp.status < 200 || resp.status >= 300) return null;
+
+	let data: RawHistogramResponse | null = null;
+	try {
+		data = (resp.json ?? JSON.parse(resp.text)) as RawHistogramResponse;
+	} catch {
+		return null;
+	}
+
+	if (!data || data.success !== 1 || !data.results) return null;
+	const buckets =
+		Array.isArray(data.results.rollups) && data.results.rollups.length > 0
+			? data.results.rollups
+			: Array.isArray(data.results.recent)
+				? data.results.recent
+				: [];
+
+	let totalPositive = 0;
+	let totalNegative = 0;
+	for (const b of buckets) {
+		totalPositive += Math.max(0, Number(b.recommendations_up ?? 0) || 0);
+		totalNegative += Math.max(0, Number(b.recommendations_down ?? 0) || 0);
+	}
+
+	const totalReviews = totalPositive + totalNegative;
+	if (totalReviews <= 0) return null;
+
+	const percent = Math.round((totalPositive / totalReviews) * 100);
+	const { reviewScore, descriptionPt } = computeSteamReviewTier(percent, totalReviews);
+
+	return {
+		appId: cleanAppId,
+		totalReviews,
+		totalPositive,
+		totalNegative,
+		percent,
+		reviewScore,
+		descriptionPt,
 	};
 }
 

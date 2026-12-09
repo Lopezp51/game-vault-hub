@@ -3,6 +3,7 @@ import type {
 	GameRecord,
 	SteamAchievementSummary,
 	SteamOwnedGame,
+	SteamReviewSummary,
 } from "../types/game";
 
 const ROMAN_MAP: Record<string, string> = {
@@ -64,7 +65,7 @@ export function computeSafeSteamPatch(
 	game: Pick<
 		GameRecord,
 		"steamAppId" | "tempoJogadoHoras" | "ultimaSessao" | "plataformas"
-	>,
+	> & { steamPlaytime2WeeksHours?: number | null },
 	owned: SteamOwnedGame,
 	options?: { linkAppId?: boolean; ensureSteamPlatform?: boolean }
 ): SafePatchResult {
@@ -76,17 +77,34 @@ export function computeSafeSteamPatch(
 		changes.push(`steam_appid: ${owned.appId}`);
 	}
 
+	let nextPlatforms: string[] | null = null;
+	const currentPlatforms = [...game.plataformas];
+
 	if (options?.ensureSteamPlatform) {
-		const hasSteam = game.plataformas.some((p) => p.trim().toLowerCase() === "steam");
+		const hasSteam = currentPlatforms.some((p) => p.trim().toLowerCase() === "steam");
 		if (!hasSteam) {
-			if (game.plataformas.length === 0) {
-				patch.plataformas = ["PC", "Steam"];
+			if (currentPlatforms.length === 0) {
+				nextPlatforms = ["PC", "Steam"];
 				changes.push("plataforma: PC, Steam");
 			} else {
-				patch.plataformas = [...game.plataformas, "Steam"];
+				nextPlatforms = [...currentPlatforms, "Steam"];
 				changes.push("plataforma: +Steam");
 			}
 		}
+	}
+
+	// Automatic Steam Deck detection from playtime_deck_forever
+	if ((owned.playtimeDeckMinutes ?? 0) > 0) {
+		const baseList = nextPlatforms ?? currentPlatforms;
+		const hasDeck = baseList.some((p) => p.trim().toLowerCase() === "steam deck");
+		if (!hasDeck) {
+			nextPlatforms = [...baseList, "Steam Deck"];
+			changes.push("plataforma: +Steam Deck");
+		}
+	}
+
+	if (nextPlatforms) {
+		patch.plataformas = nextPlatforms;
 	}
 
 	const currentHours = Number.isFinite(game.tempoJogadoHoras) ? game.tempoJogadoHoras : 0;
@@ -101,6 +119,17 @@ export function computeSafeSteamPatch(
 		changes.push(`última sessão: ${currentLast || "—"} → ${owned.lastPlayedIso}`);
 	}
 
+	// Recent 2-week activity tracking (auto-clears stale 14d hours when inactive)
+	const owned2w = owned.playtime2WeeksHours ?? 0;
+	const current2w = game.steamPlaytime2WeeksHours ?? 0;
+	if (owned2w > 0 && owned2w !== current2w) {
+		patch.steamPlaytime2WeeksHours = owned2w;
+		changes.push(`últimos 14d: ${owned2w}h`);
+	} else if (owned2w <= 0 && current2w > 0) {
+		patch.steamPlaytime2WeeksHours = null;
+		changes.push("últimos 14d: encerrado");
+	}
+
 	return {
 		patch,
 		changes,
@@ -109,24 +138,47 @@ export function computeSafeSteamPatch(
 }
 
 export function computeAchievementPatch(
-	game: Pick<GameRecord, "platinado" | "status">,
+	game: Pick<GameRecord, "platinado" | "status"> & {
+		dataInicio?: string;
+		steamAchievementsUnlocked?: number | null;
+		steamAchievementsTotal?: number | null;
+	},
 	summary: SteamAchievementSummary
 ): SafePatchResult {
 	const patch: Partial<GameEditableFields> = {};
 	const changes: string[] = [];
 
-	if (!summary.isCompleted) {
+	if (!summary.hasAchievements || summary.total <= 0) {
 		return { patch, changes, hasChanges: false };
 	}
 
-	if (!game.platinado) {
-		patch.platinado = true;
-		changes.push(`platinado: true (${summary.unlocked}/${summary.total})`);
+	const prevUnlocked = game.steamAchievementsUnlocked ?? null;
+	const prevTotal = game.steamAchievementsTotal ?? null;
+	if (prevUnlocked !== summary.unlocked || prevTotal !== summary.total) {
+		patch.steamAchievementsUnlocked = summary.unlocked;
+		patch.steamAchievementsTotal = summary.total;
+		const pct =
+			summary.percent ?? Math.round((summary.unlocked / summary.total) * 100);
+		changes.push(`conquistas: ${summary.unlocked}/${summary.total} (${pct}%)`);
 	}
 
-	if (!game.status.trim()) {
-		patch.status = "Finalizado";
-		changes.push("status: Finalizado");
+	// Fallback data_inicio from earliest unlocked achievement (never overwrites an existing date)
+	const existingStart = (game.dataInicio ?? "").trim();
+	if (!existingStart && summary.firstUnlockIso) {
+		patch.dataInicio = summary.firstUnlockIso;
+		changes.push(`data_inicio: ${summary.firstUnlockIso} (1ª conquista)`);
+	}
+
+	if (summary.isCompleted) {
+		if (!game.platinado) {
+			patch.platinado = true;
+			changes.push(`platinado: true (${summary.unlocked}/${summary.total})`);
+		}
+
+		if (!game.status.trim()) {
+			patch.status = "Finalizado";
+			changes.push("status: Finalizado");
+		}
 	}
 
 	return {
@@ -134,6 +186,46 @@ export function computeAchievementPatch(
 		changes,
 		hasChanges: changes.length > 0,
 	};
+}
+
+export function computeSteamReviewPatch(
+	game: Pick<GameRecord, "steamReviewPercent" | "steamReviewDesc" | "steamReviewCount">,
+	review: SteamReviewSummary | null
+): SafePatchResult {
+	const patch: Partial<GameEditableFields> = {};
+	const changes: string[] = [];
+
+	if (!review || review.totalReviews <= 0) {
+		return { patch, changes, hasChanges: false };
+	}
+
+	if (
+		game.steamReviewPercent !== review.percent ||
+		game.steamReviewDesc !== review.descriptionPt ||
+		game.steamReviewCount !== review.totalReviews
+	) {
+		patch.steamReviewPercent = review.percent;
+		patch.steamReviewDesc = review.descriptionPt;
+		patch.steamReviewCount = review.totalReviews;
+		changes.push(`Steam: ${review.percent}% (${review.descriptionPt})`);
+	}
+
+	return {
+		patch,
+		changes,
+		hasChanges: changes.length > 0,
+	};
+}
+
+export function isAlmostPlatinumGame(
+	game: Pick<GameRecord, "platinado" | "steamAchievementsUnlocked" | "steamAchievementsTotal">,
+	thresholdPercent = 80
+): boolean {
+	if (game.platinado) return false;
+	const total = game.steamAchievementsTotal ?? 0;
+	const unlocked = game.steamAchievementsUnlocked ?? 0;
+	if (total <= 0 || unlocked >= total) return false;
+	return (unlocked / total) * 100 >= thresholdPercent;
 }
 
 export interface SteamSyncCandidate {
