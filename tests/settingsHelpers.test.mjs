@@ -104,20 +104,27 @@ test("serializeSettingsBackup e parseSettingsBackup omitem API keys por padrão 
 	const current = helpers.normalizeSettings({
 		rawgApiKey: "my-rawg-key",
 		steamGridDbApiKey: "my-sgdb-key",
+		steamApiKey: "my-steam-key",
+		steamId: "76561198012345678",
+		steamIgnoredAppIds: [431960, -5, 431960],
 		accentColor: "#34d399",
 		gridSizingMode: "columns",
 		gridColumns: 6,
 	});
 
+	assert.deepEqual(current.steamIgnoredAppIds, [431960]);
+
 	const safeJson = helpers.serializeSettingsBackup(current, false);
 	assert.ok(!safeJson.includes("my-rawg-key"));
 	assert.ok(!safeJson.includes("my-sgdb-key"));
+	assert.ok(!safeJson.includes("my-steam-key"));
 
 	const importedSafe = helpers.parseSettingsBackup(safeJson, current);
 	assert.equal(importedSafe.ok, true);
 	if (importedSafe.ok) {
 		assert.equal(importedSafe.importedApiKeys, false);
 		assert.equal(importedSafe.settings.rawgApiKey, "my-rawg-key");
+		assert.equal(importedSafe.settings.steamApiKey, "my-steam-key");
 		assert.equal(importedSafe.settings.accentColor, "#34d399");
 		assert.equal(importedSafe.settings.gridColumns, 6);
 	}

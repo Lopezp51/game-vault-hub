@@ -123,6 +123,23 @@ function asSettingsLayoutMode(value: unknown): SettingsLayoutMode {
 	return value === "tabs" || value === "list" ? value : DEFAULT_SETTINGS.settingsLayoutMode;
 }
 
+function asPositiveIntArray(value: unknown): number[] {
+	if (!Array.isArray(value)) return [];
+	const out: number[] = [];
+	const seen = new Set<number>();
+	for (const item of value) {
+		const n = typeof item === "number" ? item : Number(item);
+		if (Number.isFinite(n) && n > 0) {
+			const rounded = Math.round(n);
+			if (!seen.has(rounded)) {
+				seen.add(rounded);
+				out.push(rounded);
+			}
+		}
+	}
+	return out;
+}
+
 export function cardSizeFromWidth(widthPx: number): CardSize {
 	if (widthPx <= 160) return "compact";
 	if (widthPx >= 210) return "large";
@@ -143,6 +160,12 @@ export function normalizeSettings(raw: unknown): GameVaultSettings {
 	return {
 		rawgApiKey: asString(src.rawgApiKey, DEFAULT_SETTINGS.rawgApiKey).trim(),
 		steamGridDbApiKey: asString(src.steamGridDbApiKey, DEFAULT_SETTINGS.steamGridDbApiKey).trim(),
+		steamApiKey: asString(src.steamApiKey, DEFAULT_SETTINGS.steamApiKey).trim(),
+		steamId: asString(src.steamId, DEFAULT_SETTINGS.steamId).trim(),
+		steamResolvedId64: asString(src.steamResolvedId64, DEFAULT_SETTINGS.steamResolvedId64).trim(),
+		steamProfileName: asString(src.steamProfileName, DEFAULT_SETTINGS.steamProfileName).trim(),
+		steamLastSyncAt: asString(src.steamLastSyncAt, DEFAULT_SETTINGS.steamLastSyncAt).trim(),
+		steamIgnoredAppIds: asPositiveIntArray(src.steamIgnoredAppIds),
 		gamesFolder: asNonEmptyFolder(src.gamesFolder, DEFAULT_SETTINGS.gamesFolder),
 		subfolderRule: asSubfolderRule(src.subfolderRule),
 		coversFolder: asNonEmptyFolder(src.coversFolder, DEFAULT_SETTINGS.coversFolder),
@@ -212,6 +235,12 @@ export function resetSettingsPreservingKeys(
 		...DEFAULT_SETTINGS,
 		rawgApiKey: preserveApiKeys ? current.rawgApiKey : "",
 		steamGridDbApiKey: preserveApiKeys ? current.steamGridDbApiKey : "",
+		steamApiKey: preserveApiKeys ? current.steamApiKey : "",
+		steamId: preserveApiKeys ? current.steamId : "",
+		steamResolvedId64: preserveApiKeys ? current.steamResolvedId64 : "",
+		steamProfileName: preserveApiKeys ? current.steamProfileName : "",
+		steamLastSyncAt: preserveApiKeys ? current.steamLastSyncAt : "",
+		steamIgnoredAppIds: preserveApiKeys ? [...current.steamIgnoredAppIds] : [],
 		settingsLayoutMode: current.settingsLayoutMode,
 	};
 }
@@ -232,6 +261,7 @@ export function serializeSettingsBackup(
 	if (!includeApiKeys) {
 		delete cloned.rawgApiKey;
 		delete cloned.steamGridDbApiKey;
+		delete cloned.steamApiKey;
 	}
 	const envelope: SettingsBackupEnvelope = {
 		schema: "game-vault-hub-settings",
@@ -275,17 +305,20 @@ export function parseSettingsBackup(
 	const hasImportedRawg = typeof rawSettings.rawgApiKey === "string" && rawSettings.rawgApiKey.trim().length > 0;
 	const hasImportedSgdb =
 		typeof rawSettings.steamGridDbApiKey === "string" && rawSettings.steamGridDbApiKey.trim().length > 0;
+	const hasImportedSteam =
+		typeof rawSettings.steamApiKey === "string" && rawSettings.steamApiKey.trim().length > 0;
 
 	const mergedRaw: Record<string, unknown> = {
 		...rawSettings,
 		rawgApiKey: hasImportedRawg ? rawSettings.rawgApiKey : currentSettings.rawgApiKey,
 		steamGridDbApiKey: hasImportedSgdb ? rawSettings.steamGridDbApiKey : currentSettings.steamGridDbApiKey,
+		steamApiKey: hasImportedSteam ? rawSettings.steamApiKey : currentSettings.steamApiKey,
 	};
 
 	return {
 		ok: true,
 		settings: normalizeSettings(mergedRaw),
-		importedApiKeys: hasImportedRawg || hasImportedSgdb,
+		importedApiKeys: hasImportedRawg || hasImportedSgdb || hasImportedSteam,
 	};
 }
 
@@ -376,6 +409,7 @@ export function exportGamesToCsv(games: GameRecord[]): string {
 		"Publicadora",
 		"Tags",
 		"RAWG ID",
+		"Steam AppID",
 		"Capa",
 		"Arquivo",
 	];
@@ -410,6 +444,7 @@ export function exportGamesToCsv(games: GameRecord[]): string {
 			g.pub.join(" | "),
 			g.tags.join(" | "),
 			g.rawgId ?? "",
+			g.steamAppId ?? "",
 			g.cover,
 			g.filePath,
 		];
@@ -452,6 +487,7 @@ export function exportGamesToJson(games: GameRecord[]): string {
 		observacoes: g.observacoes,
 		rawgId: g.rawgId,
 		rawgSlug: g.rawgSlug,
+		steamAppId: g.steamAppId,
 		cover: g.cover,
 		hero: g.hero,
 		filePath: g.filePath,
@@ -491,6 +527,7 @@ export const SAMPLE_PREVIEW_GAME: GameRecord = {
 	rawgSlug: "elden-ring",
 	rawgRating: 4.4,
 	rawgRatingsCount: 4120,
+	steamAppId: 1245620,
 	dataLancamento: "2022-02-25",
 	releaseYear: 2022,
 	decade: "2020s",

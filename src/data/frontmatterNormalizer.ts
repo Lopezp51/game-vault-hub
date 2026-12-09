@@ -140,6 +140,7 @@ export function normalizeFrontmatterToGame(
 		rawgSlug: parseCleanString(fm.rawg_slug),
 		rawgRating: parseNullableNumber(fm.rawg_rating),
 		rawgRatingsCount: parseNullableNumber(fm.rawg_ratings_count),
+		steamAppId: parseNullableNumber(fm.steam_appid),
 		dataLancamento,
 		releaseYear,
 		decade,
@@ -204,6 +205,10 @@ export function applyEditableFieldsToFrontmatter(
 	if (fields.rawgRatingsCount !== undefined) {
 		if (fields.rawgRatingsCount === null) delete fm.rawg_ratings_count;
 		else fm.rawg_ratings_count = Math.round(fields.rawgRatingsCount);
+	}
+	if (fields.steamAppId !== undefined) {
+		if (fields.steamAppId === null || fields.steamAppId <= 0) delete fm.steam_appid;
+		else fm.steam_appid = Math.round(fields.steamAppId);
 	}
 	if (fields.dataLancamento !== undefined) {
 		fm["data_lançamento"] = fields.dataLancamento.trim();
@@ -291,6 +296,9 @@ export function buildNewGameMarkdown(fields: GameEditableFields, description?: s
 	}
 	if (fields.rawgRatingsCount !== null && fields.rawgRatingsCount > 0) {
 		lines.push(`rawg_ratings_count: ${Math.round(fields.rawgRatingsCount)}`);
+	}
+	if (fields.steamAppId !== null && fields.steamAppId > 0) {
+		lines.push(`steam_appid: ${Math.round(fields.steamAppId)}`);
 	}
 	lines.push(`data_lançamento: ${fields.dataLancamento.trim()}`);
 	if (fields.dev.length <= 1) {
@@ -475,6 +483,7 @@ export function createEmptyEditableFields(): GameEditableFields {
 		rawgSlug: "",
 		rawgRating: null,
 		rawgRatingsCount: null,
+		steamAppId: null,
 		dataLancamento: "",
 		dev: [],
 		pub: [],
