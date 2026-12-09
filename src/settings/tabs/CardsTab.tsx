@@ -16,6 +16,7 @@ import {
 	computeGridPreviewMetrics,
 	hasMultipleMediaCategories,
 } from "../../data/settingsHelpers";
+import { isLiveServiceGame } from "../../data/consoles";
 import { GameCard } from "../../ui/components/GameCard";
 import {
 	ColumnsIcon,
@@ -59,6 +60,7 @@ export const CardsTab: React.FC<CardsTabProps> = ({ settings, games, onUpdate })
 			(g.coverUrl ? 10 : 0) +
 			(g.favorito ? 4 : 0) +
 			(g.platinado ? 4 : 0) +
+			(isLiveServiceGame(g) ? 3 : 0) +
 			(g.nota !== null ? 3 : 0) +
 			(g.tempoJogadoHoras > 0 ? 2 : 0) +
 			(g.status ? 2 : 0) +
@@ -105,6 +107,7 @@ export const CardsTab: React.FC<CardsTabProps> = ({ settings, games, onUpdate })
 				showHoursBadge: DEFAULT_SETTINGS.showHoursBadge,
 				showFavoriteBadge: DEFAULT_SETTINGS.showFavoriteBadge,
 				showPlatinumBadge: DEFAULT_SETTINGS.showPlatinumBadge,
+				showLiveServiceBadge: DEFAULT_SETTINGS.showLiveServiceBadge,
 				highlightFavoritePlatinum: DEFAULT_SETTINGS.highlightFavoritePlatinum,
 			},
 			true
@@ -118,6 +121,7 @@ export const CardsTab: React.FC<CardsTabProps> = ({ settings, games, onUpdate })
 		settings.showHoursBadge,
 		settings.showFavoriteBadge,
 		settings.showPlatinumBadge,
+		settings.showLiveServiceBadge,
 	].filter(Boolean).length;
 
 	return (
@@ -350,7 +354,7 @@ export const CardsTab: React.FC<CardsTabProps> = ({ settings, games, onUpdate })
 					<SettingsAccordion
 						icon={<TagIcon size={15} />}
 						title="Badges visíveis"
-						badge={`${activeBadgesCount}/6 ativos`}
+						badge={`${activeBadgesCount}/7 ativos`}
 						defaultOpen
 					>
 						<SettingsRow
@@ -421,6 +425,18 @@ export const CardsTab: React.FC<CardsTabProps> = ({ settings, games, onUpdate })
 									checked={settings.showPlatinumBadge}
 									ariaLabel="Exibir badge de Platina"
 									onChange={(val) => onUpdate({ showPlatinumBadge: val }, true)}
+								/>
+							}
+						/>
+						<div className="gvh-st-divider" />
+						<SettingsRow
+							title="Badge de Live Service"
+							description="Exibe o selo discreto (♾️) em jogos marcados como Live Service no status ou modo."
+							control={
+								<ToggleSwitch
+									checked={settings.showLiveServiceBadge}
+									ariaLabel="Exibir badge de Live Service"
+									onChange={(val) => onUpdate({ showLiveServiceBadge: val }, true)}
 								/>
 							}
 						/>

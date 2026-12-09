@@ -208,6 +208,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 													midia: null,
 													onlyFavorites: false,
 													onlyPlatinum: false,
+													onlyLiveService: false,
 													onlyMissingCover: false,
 													onlyMissingRating: false,
 													onlyShortGames: false,
@@ -323,6 +324,19 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 											}
 										>
 											🏆 Platinados
+										</button>
+										<button
+											type="button"
+											className={`gvh-chip ${filter.onlyLiveService ? "is-active" : ""}`}
+											style={filter.onlyLiveService ? { borderColor: "#2dd4bf" } : undefined}
+											onClick={() =>
+												onChangeFilter((prev) => ({
+													...prev,
+													onlyLiveService: !prev.onlyLiveService,
+												}))
+											}
+										>
+											♾️ Live Service
 										</button>
 										<button
 											type="button"
@@ -802,6 +816,15 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 							onClick={() => onChangeFilter((prev) => ({ ...prev, finishedYear: null }))}
 						>
 							✓ Zerados {filter.finishedYear} <XIcon size={11} />
+						</button>
+					)}
+					{filter.onlyLiveService && (
+						<button
+							type="button"
+							className="gvh-active-tag-chip is-live"
+							onClick={() => onChangeFilter((prev) => ({ ...prev, onlyLiveService: false }))}
+						>
+							♾️ Live Service <XIcon size={11} />
 						</button>
 					)}
 					{filter.franquia && (

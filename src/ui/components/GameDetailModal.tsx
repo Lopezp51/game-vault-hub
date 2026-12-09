@@ -14,6 +14,7 @@ import {
 	CONSOLE_FAMILIES,
 	GAME_MODES,
 	GAME_STATUSES,
+	LIVE_SERVICE_VALUE,
 	MEDIA_FORMATS,
 	RAWG_STANDARD_GENRES,
 	getFamilyDef,
@@ -21,6 +22,7 @@ import {
 	getPlaytimeTier,
 	getRatingColor,
 	getStatusDef,
+	isLiveServiceGame,
 } from "../../data/consoles";
 import { getTodayIsoDate } from "../../data/frontmatterNormalizer";
 import { getRawgGameDetails, searchRawgGames } from "../../providers/rawgProvider";
@@ -38,6 +40,7 @@ import {
 	FileTextIcon,
 	HeartIcon,
 	ImageIcon,
+	InfinityIcon,
 	LinkIcon,
 	RefreshIcon,
 	SearchIcon,
@@ -531,6 +534,9 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 
 	const primaryFamily = getFamilyDef(game.consoleFamilies[0] ?? "unassigned");
 	const statusDef = getStatusDef(form.status);
+	const isLiveService = isLiveServiceGame(form);
+	const statusIsLiveService =
+		form.status.trim().toLowerCase() === LIVE_SERVICE_VALUE.toLowerCase();
 	const ratingColor = getRatingColor(form.nota);
 	const mcColor = getMetacriticColor(form.metacritic);
 	const playtimeTier = getPlaytimeTier(form.tempoJogadoHoras);
@@ -675,8 +681,17 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 										className="gvh-status-pill"
 										style={{ "--gvh-status-color": statusDef.color } as React.CSSProperties}
 									>
-										<span className="gvh-dot" style={{ backgroundColor: statusDef.color }} />
+										{statusIsLiveService ? (
+											<InfinityIcon size={12} className="gvh-icon-live" />
+										) : (
+											<span className="gvh-dot" style={{ backgroundColor: statusDef.color }} />
+										)}
 										{statusDef.label}
+									</span>
+								)}
+								{isLiveService && !statusIsLiveService && (
+									<span className="gvh-banner-chip is-live" title="Jogo contínuo / Live Service">
+										<InfinityIcon size={11} /> Live Service
 									</span>
 								)}
 								{form.nota !== null && (
@@ -741,12 +756,31 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 										<span>{form.favorito ? "Destaque da coleção" : "Não marcado"}</span>
 									</div>
 								</div>
+								{isLiveService && (
+									<div className="gvh-display-seal is-live">
+										<InfinityIcon size={16} />
+										<div>
+											<strong>Live Service</strong>
+											<span>Jogo contínuo / sem fim fixo</span>
+										</div>
+									</div>
+								)}
 								{(form.midiaJogo || form.modo) && (
 									<div className="gvh-display-meta-pills">
 										{form.midiaJogo && (
 											<span className="gvh-plat-badge">Mídia {form.midiaJogo}</span>
 										)}
-										{form.modo && <span className="gvh-plat-badge">{form.modo}</span>}
+										{form.modo && (
+											<span
+												className={`gvh-plat-badge ${
+													form.modo.toLowerCase() === LIVE_SERVICE_VALUE.toLowerCase()
+														? "is-live"
+														: ""
+												}`}
+											>
+												{form.modo}
+											</span>
+										)}
 									</div>
 								)}
 							</div>
@@ -877,11 +911,15 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 										>
 											{form.status ? statusDef.label : "Sem status"}
 										</strong>
-										{form.vezesQueZerei > 0 && (
+										{form.vezesQueZerei > 0 ? (
 											<span className="gvh-display-sub-val">
 												Zerado {form.vezesQueZerei}×
 											</span>
-										)}
+										) : isLiveService && !statusIsLiveService ? (
+											<span className="gvh-display-sub-val is-live">
+												♾️ Live Service
+											</span>
+										) : null}
 									</div>
 								</div>
 
@@ -946,10 +984,26 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 											</strong>
 										</div>
 										<div className="gvh-timeline-node">
-											<span className="gvh-timeline-dot is-finish" />
+											<span
+												className={`gvh-timeline-dot ${
+													isLiveService && !form.dataFim ? "is-live" : "is-finish"
+												}`}
+											/>
 											<span className="gvh-timeline-label">Finalizado em</span>
-											<strong className={form.dataFim ? "" : "is-empty"}>
-												{form.dataFim ? formatIsoDatePt(form.dataFim) : "—"}
+											<strong
+												className={
+													form.dataFim
+														? ""
+														: isLiveService
+															? "is-live"
+															: "is-empty"
+												}
+											>
+												{form.dataFim
+													? formatIsoDatePt(form.dataFim)
+													: isLiveService
+														? "Contínuo"
+														: "—"}
 											</strong>
 										</div>
 									</div>
@@ -1270,7 +1324,12 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 														</div>
 													</div>
 													<div className="gvh-field">
-														<span>Data de término</span>
+														<span>
+															Data de término
+															{isLiveService && (
+																<small className="gvh-field-hint"> (opcional — contínuo)</small>
+															)}
+														</span>
 														<div className="gvh-date-with-today">
 															<input
 																type="date"

@@ -1,6 +1,12 @@
 import React from "react";
 import type { GameRecord, GameVaultSettings, ViewMode } from "../../types/game";
-import { getFamilyDef, getRatingColor, getStatusDef } from "../../data/consoles";
+import {
+	LIVE_SERVICE_VALUE,
+	getFamilyDef,
+	getRatingColor,
+	getStatusDef,
+	isLiveServiceGame,
+} from "../../data/consoles";
 import {
 	ClockIcon,
 	ConsoleFamilyIcon,
@@ -8,6 +14,7 @@ import {
 	FileTextIcon,
 	HeartIcon,
 	ImageIcon,
+	InfinityIcon,
 	StarIcon,
 	TrophyIcon,
 } from "../icons/ConsoleIcons";
@@ -34,6 +41,12 @@ export const GameCard: React.FC<GameCardProps> = ({
 	const ratingColor = getRatingColor(game.nota);
 	const showFavBadge = settings.showFavoriteBadge !== false;
 	const showPlatBadge = settings.showPlatinumBadge !== false;
+	const showLiveBadge = settings.showLiveServiceBadge !== false;
+	const isLiveService = isLiveServiceGame(game);
+	const statusIsLiveService =
+		game.status.trim().toLowerCase() === LIVE_SERVICE_VALUE.toLowerCase();
+	const showStandaloneLivePill =
+		showLiveBadge && isLiveService && !(settings.showStatusBadge && statusIsLiveService);
 	const allowHighlight = settings.highlightFavoritePlatinum !== false;
 	const highlightClass = allowHighlight
 		? [game.favorito ? "is-favorite" : "", game.platinado ? "is-platinum" : ""]
@@ -84,6 +97,11 @@ export const GameCard: React.FC<GameCardProps> = ({
 				<div className="gvh-list-main">
 					<div className="gvh-list-title">
 						<span>{game.title}</span>
+						{showLiveBadge && isLiveService && (
+							<span title="Live Service">
+								<InfinityIcon size={12} className="gvh-icon-live" />
+							</span>
+						)}
 						{showFavBadge && game.favorito && <HeartIcon size={12} className="gvh-icon-fav" />}
 						{showPlatBadge && game.platinado && <TrophyIcon size={12} className="gvh-icon-plat" />}
 					</div>
@@ -225,6 +243,11 @@ export const GameCard: React.FC<GameCardProps> = ({
 								<HeartIcon size={11} /> Favorito
 							</span>
 						)}
+						{showStandaloneLivePill && (
+							<span className="gvh-highlight-pill is-live" title="Live Service / Contínuo">
+								<InfinityIcon size={11} /> Live Service
+							</span>
+						)}
 					</div>
 
 					{game.observacoes ? (
@@ -281,11 +304,17 @@ export const GameCard: React.FC<GameCardProps> = ({
 								className="gvh-card-status"
 								style={{ "--gvh-status-color": statusDef.color } as React.CSSProperties}
 							>
-								<span className="gvh-dot" style={{ backgroundColor: statusDef.color }} />
+								{statusIsLiveService ? (
+									<InfinityIcon size={11} className="gvh-icon-live" />
+								) : (
+									<span className="gvh-dot" style={{ backgroundColor: statusDef.color }} />
+								)}
 								{statusDef.label}
 							</span>
 						)}
-						{((showPlatBadge && game.platinado) || (showFavBadge && game.favorito)) && (
+						{((showPlatBadge && game.platinado) ||
+							(showFavBadge && game.favorito) ||
+							showStandaloneLivePill) && (
 							<div className="gvh-card-flags-row">
 								{showPlatBadge && game.platinado && (
 									<span className="gvh-card-flag-pill is-plat" title="Platinado">
@@ -297,6 +326,13 @@ export const GameCard: React.FC<GameCardProps> = ({
 									<span className="gvh-card-flag-pill is-fav" title="Favorito">
 										<HeartIcon size={11} />
 										{!(showPlatBadge && game.platinado) && <span>Favorito</span>}
+									</span>
+								)}
+								{showStandaloneLivePill && (
+									<span className="gvh-card-flag-pill is-live" title="Live Service / Contínuo">
+										<InfinityIcon size={11} />
+										{!(showPlatBadge && game.platinado) &&
+											!(showFavBadge && game.favorito) && <span>Live</span>}
 									</span>
 								)}
 							</div>

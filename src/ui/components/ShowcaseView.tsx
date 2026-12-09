@@ -3,10 +3,12 @@ import type { FilterState, GameRecord, GameVaultSettings } from "../../types/gam
 import type { CollectionStats } from "../../data/filterAndSort";
 import { buildShowcaseData } from "../../data/showcase";
 import {
+	LIVE_SERVICE_VALUE,
 	getFamilyDef,
 	getPlaytimeTier,
 	getRatingColor,
 	getStatusDef,
+	isLiveServiceGame,
 } from "../../data/consoles";
 import {
 	ChevronLeftIcon,
@@ -14,6 +16,7 @@ import {
 	ClockIcon,
 	ConsoleFamilyIcon,
 	HeartIcon,
+	InfinityIcon,
 	StarIcon,
 	TrophyIcon,
 } from "../icons/ConsoleIcons";
@@ -54,6 +57,14 @@ const ShelfCard: React.FC<ShelfCardProps> = ({ game, settings, contextPill, rank
 	const ratingColor = getRatingColor(game.nota);
 	const showFavBadge = settings.showFavoriteBadge !== false;
 	const showPlatBadge = settings.showPlatinumBadge !== false;
+	const showLiveBadge = settings.showLiveServiceBadge !== false;
+	const isLiveService = isLiveServiceGame(game);
+	const statusIsLiveService =
+		game.status.trim().toLowerCase() === LIVE_SERVICE_VALUE.toLowerCase();
+	const showStandaloneLivePill =
+		showLiveBadge &&
+		isLiveService &&
+		(rank !== undefined || !(settings.showStatusBadge && statusIsLiveService));
 	const allowHighlight = settings.highlightFavoritePlatinum !== false;
 	const highlightClass = allowHighlight
 		? [game.favorito ? "is-favorite" : "", game.platinado ? "is-platinum" : ""]
@@ -94,12 +105,18 @@ const ShelfCard: React.FC<ShelfCardProps> = ({ game, settings, contextPill, rank
 								className="gvh-card-status"
 								style={{ "--gvh-status-color": statusDef.color } as React.CSSProperties}
 							>
-								<span className="gvh-dot" style={{ backgroundColor: statusDef.color }} />
+								{statusIsLiveService ? (
+									<InfinityIcon size={11} className="gvh-icon-live" />
+								) : (
+									<span className="gvh-dot" style={{ backgroundColor: statusDef.color }} />
+								)}
 								{statusDef.label}
 							</span>
 						) : null}
 
-						{((showPlatBadge && game.platinado) || (showFavBadge && game.favorito)) && (
+						{((showPlatBadge && game.platinado) ||
+							(showFavBadge && game.favorito) ||
+							showStandaloneLivePill) && (
 							<div className="gvh-card-flags-row">
 								{showPlatBadge && game.platinado && (
 									<span className="gvh-card-flag-pill is-plat" title="Platinado">
@@ -109,6 +126,11 @@ const ShelfCard: React.FC<ShelfCardProps> = ({ game, settings, contextPill, rank
 								{showFavBadge && game.favorito && (
 									<span className="gvh-card-flag-pill is-fav" title="Favorito">
 										<HeartIcon size={10} />
+									</span>
+								)}
+								{showStandaloneLivePill && (
+									<span className="gvh-card-flag-pill is-live" title="Live Service / Contínuo">
+										<InfinityIcon size={10} />
 									</span>
 								)}
 							</div>

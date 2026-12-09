@@ -376,6 +376,12 @@
 	box-shadow: none !important;
 }
 
+.gvh-active-tag-chip.is-live {
+	border-color: rgba(45, 212, 191, 0.55) !important;
+	background: rgba(45, 212, 191, 0.14) !important;
+	color: #5eead4 !important;
+}
+
 /* Level 2: Sub-console pills */
 .gvh-subconsole-bar {
 	display: flex;
@@ -1042,6 +1048,12 @@
 	color: #fda4af;
 }
 
+.gvh-card-flag-pill.is-live {
+	background: linear-gradient(135deg, rgba(20, 184, 166, 0.34), rgba(15, 15, 18, 0.86));
+	border: 1px solid rgba(45, 212, 191, 0.72);
+	color: #5eead4;
+}
+
 .gvh-highlight-pill {
 	display: inline-flex;
 	align-items: center;
@@ -1062,6 +1074,12 @@
 	background: rgba(251, 113, 133, 0.16);
 	border: 1px solid rgba(251, 113, 133, 0.55);
 	color: #fb7185;
+}
+
+.gvh-highlight-pill.is-live {
+	background: rgba(45, 212, 191, 0.14);
+	border: 1px solid rgba(45, 212, 191, 0.5);
+	color: #2dd4bf;
 }
 
 .gvh-card-rating {
@@ -1502,6 +1520,11 @@
 .gvh-icon-chip.is-fav,
 .gvh-icon-fav {
 	color: #fb7185;
+}
+
+.gvh-icon-live {
+	color: #2dd4bf;
+	flex-shrink: 0;
 }
 
 .gvh-muted-dash,
@@ -2418,6 +2441,12 @@
 	color: #f4f4f6;
 }
 
+.gvh-banner-chip.is-live {
+	border-color: rgba(45, 212, 191, 0.55);
+	background: rgba(15, 34, 34, 0.78);
+	color: #5eead4;
+}
+
 .gvh-studio-grid {
 	flex: 1;
 	min-height: 0;
@@ -3141,6 +3170,30 @@
 	color: #fda4af;
 }
 
+.gvh-display-seal.is-live {
+	border-color: rgba(45, 212, 191, 0.52);
+	background: linear-gradient(135deg, rgba(45, 212, 191, 0.15), var(--gvh-surface));
+	color: #5eead4;
+}
+
+.gvh-plat-badge.is-live {
+	border-color: rgba(45, 212, 191, 0.45);
+	background: rgba(45, 212, 191, 0.12);
+	color: #2dd4bf;
+}
+
+.gvh-display-sub-val.is-live {
+	color: #2dd4bf;
+	font-weight: 600;
+}
+
+.gvh-field-hint {
+	font-weight: 500;
+	font-size: 11px;
+	color: #2dd4bf;
+	opacity: 0.9;
+}
+
 .gvh-display-seal.is-inactive {
 	opacity: 0.48;
 	border-style: dashed;
@@ -3352,6 +3405,15 @@
 
 .gvh-timeline-dot.is-finish {
 	background: #4ade80;
+}
+
+.gvh-timeline-dot.is-live {
+	background: #2dd4bf;
+}
+
+.gvh-timeline-node strong.is-live {
+	color: #2dd4bf;
+	font-weight: 700;
 }
 
 .gvh-timeline-label {
