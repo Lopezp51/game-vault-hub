@@ -95,6 +95,7 @@ export interface FilterState {
 	tag: string | null;
 	onlyFavorites: boolean;
 	onlyPlatinum: boolean;
+	onlyLiveService: boolean;
 	onlyMissingCover: boolean;
 	onlyMissingRating: boolean;
 	onlyShortGames: boolean;
@@ -118,6 +119,7 @@ export const DEFAULT_FILTER_STATE: FilterState = {
 	tag: null,
 	onlyFavorites: false,
 	onlyPlatinum: false,
+	onlyLiveService: false,
 	onlyMissingCover: false,
 	onlyMissingRating: false,
 	onlyShortGames: false,
@@ -150,6 +152,7 @@ export interface GameVaultSettings {
 	showHoursBadge: boolean;
 	showFavoriteBadge: boolean;
 	showPlatinumBadge: boolean;
+	showLiveServiceBadge: boolean;
 	highlightFavoritePlatinum: boolean;
 	settingsLayoutMode: SettingsLayoutMode;
 }
@@ -179,6 +182,7 @@ export const DEFAULT_SETTINGS: GameVaultSettings = {
 	showHoursBadge: true,
 	showFavoriteBadge: true,
 	showPlatinumBadge: true,
+	showLiveServiceBadge: true,
 	highlightFavoritePlatinum: true,
 	settingsLayoutMode: "tabs",
 };

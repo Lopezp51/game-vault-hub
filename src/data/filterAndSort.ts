@@ -1,5 +1,5 @@
 import type { ConsoleFamilyId, FilterState, GameRecord } from "../types/game";
-import { CONSOLE_FAMILIES, getFamilyDef } from "./consoles";
+import { CONSOLE_FAMILIES, getFamilyDef, isLiveServiceGame } from "./consoles";
 import { UNKNOWN_DECADE } from "./frontmatterNormalizer";
 
 function normalizeSearchText(text: string): string {
@@ -17,6 +17,7 @@ export function countActiveAdvancedFilters(filter: FilterState): number {
 	if (filter.midia) count++;
 	if (filter.onlyFavorites) count++;
 	if (filter.onlyPlatinum) count++;
+	if (filter.onlyLiveService) count++;
 	if (filter.onlyMissingCover) count++;
 	if (filter.onlyMissingRating) count++;
 	if (filter.onlyShortGames) count++;
@@ -77,6 +78,7 @@ export function matchesNonConsoleFilters(game: GameRecord, filter: FilterState):
 
 	if (filter.onlyFavorites && !game.favorito) return false;
 	if (filter.onlyPlatinum && !game.platinado) return false;
+	if (filter.onlyLiveService && !isLiveServiceGame(game)) return false;
 	if (filter.onlyMissingCover && Boolean(game.coverUrl || game.cover)) return false;
 	if (filter.onlyMissingRating && game.nota !== null) return false;
 	if (filter.onlyShortGames) {
@@ -100,6 +102,7 @@ export function matchesNonConsoleFilters(game: GameRecord, filter: FilterState):
 				game.dev.join(" "),
 				game.pub.join(" "),
 				game.status,
+				game.modo,
 				game.observacoes,
 				game.tags.join(" "),
 			].join(" ")
@@ -298,6 +301,7 @@ export interface CollectionStats {
 	finishedCount: number;
 	playingCount: number;
 	backlogCount: number;
+	liveServiceCount: number;
 	platinumCount: number;
 	favoritesCount: number;
 	missingCoverCount: number;
@@ -316,6 +320,7 @@ export function computeCollectionStats(games: GameRecord[]): CollectionStats {
 	let finishedCount = 0;
 	let playingCount = 0;
 	let backlogCount = 0;
+	let liveServiceCount = 0;
 	let platinumCount = 0;
 	let favoritesCount = 0;
 	let missingCoverCount = 0;
@@ -336,6 +341,7 @@ export function computeCollectionStats(games: GameRecord[]): CollectionStats {
 		else if (statusLow === "backlog") backlogCount++;
 
 		if (g.platinado) platinumCount++;
+		if (isLiveServiceGame(g)) liveServiceCount++;
 		if (g.favorito) favoritesCount++;
 		if (!g.coverUrl && !g.cover) missingCoverCount++;
 		if (g.nota === null) missingRatingCount++;
@@ -374,6 +380,7 @@ export function computeCollectionStats(games: GameRecord[]): CollectionStats {
 		finishedCount,
 		playingCount,
 		backlogCount,
+		liveServiceCount,
 		platinumCount,
 		favoritesCount,
 		missingCoverCount,

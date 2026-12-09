@@ -67,3 +67,15 @@ test("calcula tiers de cor progressivos para tempo jogado", () => {
 	assert.equal(consoles.getPlaytimeTier(300).label, "Mítico");
 });
 
+test("reconhece Live Service tanto em status quanto em modo", () => {
+	assert.ok(consoles.GAME_STATUSES.some((s) => s.value === "Live Service"));
+	assert.ok(consoles.GAME_MODES.includes("Live Service"));
+	assert.equal(consoles.getStatusDef("Live Service").color, "#2dd4bf");
+
+	assert.equal(consoles.isLiveServiceGame({ status: "Live Service", modo: "Multiplayer" }), true);
+	assert.equal(consoles.isLiveServiceGame({ status: "Finalizado", modo: "Live Service" }), true);
+	assert.equal(consoles.isLiveServiceGame({ status: "live service", modo: "" }), true);
+	assert.equal(consoles.isLiveServiceGame({ status: "Jogando", modo: "Singleplayer" }), false);
+	assert.equal(consoles.isLiveServiceGame({}), false);
+});
+

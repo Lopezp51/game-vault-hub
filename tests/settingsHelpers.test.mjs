@@ -58,6 +58,8 @@ test("normalizeSettings migra cardSize legado e limita faixas numéricas com seg
 	assert.equal(clamped.gamesFolder, "Jogos");
 	assert.equal(clamped.coversFolder, "assets/covers");
 	assert.equal(clamped.gridSizingMode, "width");
+	assert.equal(clamped.showLiveServiceBadge, true);
+	assert.equal(helpers.normalizeSettings({ showLiveServiceBadge: false }).showLiveServiceBadge, false);
 });
 
 test("computeGridPreviewMetrics calcula colunas e dimensões 2:3 nos modos width e columns", () => {

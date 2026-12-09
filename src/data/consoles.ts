@@ -81,10 +81,13 @@ export const CONSOLE_FAMILIES: ConsoleFamilyDef[] = [
 
 export const ALL_KNOWN_CONSOLES: string[] = CONSOLE_FAMILIES.flatMap((f) => f.consoles);
 
+export const LIVE_SERVICE_VALUE = "Live Service";
+
 export const GAME_STATUSES: StatusDef[] = [
 	{ value: "Jogando", label: "Jogando", color: "#4ade80" },
 	{ value: "Finalizado", label: "Finalizado", color: "#60a5fa" },
 	{ value: "Backlog", label: "Backlog", color: "#e4a47e" },
+	{ value: LIVE_SERVICE_VALUE, label: "Live Service", color: "#2dd4bf" },
 	{ value: "Rejogando", label: "Rejogando", color: "#38bdf8" },
 	{ value: "Rejogar", label: "Rejogar", color: "#a78bfa" },
 	{ value: "Infância| Incompleto", label: "Infância | Incompleto", color: "#f59e0b" },
@@ -92,8 +95,15 @@ export const GAME_STATUSES: StatusDef[] = [
 	{ value: "Wishlist", label: "Wishlist", color: "#f472b6" },
 ];
 
-export const GAME_MODES = ["Singleplayer", "Multiplayer"] as const;
+export const GAME_MODES = ["Singleplayer", "Multiplayer", LIVE_SERVICE_VALUE] as const;
 export const MEDIA_FORMATS = ["Digital", "Física"] as const;
+
+export function isLiveServiceGame(game: { status?: string; modo?: string }): boolean {
+	const target = LIVE_SERVICE_VALUE.toLowerCase();
+	const st = (game.status ?? "").trim().toLowerCase();
+	const md = (game.modo ?? "").trim().toLowerCase();
+	return st === target || md === target;
+}
 
 export const RAWG_STANDARD_GENRES: string[] = [
 	"Action",

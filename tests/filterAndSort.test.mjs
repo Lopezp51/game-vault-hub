@@ -200,3 +200,32 @@ test("suporta filtro por ano zerado (data_fim), sem nota, dev/pub e jogos curtos
 	);
 });
 
+test("filtra e contabiliza jogos Live Service por status ou modo", () => {
+	const mixed = [
+		makeGame({ title: "Destiny", status: "Finalizado", modo: "Live Service" }),
+		makeGame({ title: "Street Fighter V", status: "Live Service", modo: "Multiplayer" }),
+		makeGame({ title: "God of War", status: "Finalizado", modo: "Singleplayer" }),
+	];
+
+	const onlyLive = filterMod.applyFiltersAndSort(mixed, {
+		...types.DEFAULT_FILTER_STATE,
+		onlyLiveService: true,
+	});
+	assert.deepEqual(
+		onlyLive.map((g) => g.title),
+		["Destiny", "Street Fighter V"]
+	);
+
+	assert.equal(
+		filterMod.countActiveAdvancedFilters({
+			...types.DEFAULT_FILTER_STATE,
+			onlyLiveService: true,
+		}),
+		1
+	);
+
+	const stats = filterMod.computeCollectionStats(mixed);
+	assert.equal(stats.liveServiceCount, 2);
+	assert.equal(stats.finishedCount, 2);
+});
+

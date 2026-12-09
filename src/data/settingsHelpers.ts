@@ -165,6 +165,7 @@ export function normalizeSettings(raw: unknown): GameVaultSettings {
 		showHoursBadge: asBoolean(src.showHoursBadge, DEFAULT_SETTINGS.showHoursBadge),
 		showFavoriteBadge: asBoolean(src.showFavoriteBadge, DEFAULT_SETTINGS.showFavoriteBadge),
 		showPlatinumBadge: asBoolean(src.showPlatinumBadge, DEFAULT_SETTINGS.showPlatinumBadge),
+		showLiveServiceBadge: asBoolean(src.showLiveServiceBadge, DEFAULT_SETTINGS.showLiveServiceBadge),
 		highlightFavoritePlatinum: asBoolean(src.highlightFavoritePlatinum, DEFAULT_SETTINGS.highlightFavoritePlatinum),
 		settingsLayoutMode: asSettingsLayoutMode(src.settingsLayoutMode),
 	};
