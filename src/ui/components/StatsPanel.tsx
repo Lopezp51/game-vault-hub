@@ -2,6 +2,7 @@ import React from "react";
 import type { ConsoleFamilyId } from "../../types/game";
 import type { CollectionStats } from "../../data/filterAndSort";
 import { getStatusDef } from "../../data/consoles";
+import { StatusIcon } from "../icons/ConsoleIcons";
 
 interface StatsPanelProps {
 	stats: CollectionStats;
@@ -133,7 +134,14 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
 										onFilterStatus(item.status === "Sem status" ? "__empty__" : item.status)
 									}
 								>
-									<span className="gvh-bar-name">{stDef.label}</span>
+									<span className="gvh-bar-name gvh-bar-name-status">
+										<StatusIcon
+											status={item.status === "Sem status" ? "" : item.status}
+											size={12}
+											color={stDef.color}
+										/>
+										<span>{stDef.label}</span>
+									</span>
 									<div className="gvh-bar-track">
 										<div
 											className="gvh-bar-fill"

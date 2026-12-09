@@ -21,6 +21,7 @@ import {
 	SearchIcon,
 	SettingsIcon,
 	SlidersIcon,
+	StatusIcon,
 	SteamIcon,
 	TagIcon,
 	XIcon,
@@ -246,7 +247,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 														}))
 													}
 												>
-													<span className="gvh-dot" style={{ backgroundColor: st.color }} />
+													<StatusIcon status={st.value} size={11} color={st.color} />
 													{st.label}
 												</button>
 											);
@@ -261,7 +262,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 												}))
 											}
 										>
-											<span className="gvh-dot" style={{ backgroundColor: "#6b7280" }} />
+											<StatusIcon status="" size={11} color="#6b7280" />
 											Sem status
 										</button>
 									</div>

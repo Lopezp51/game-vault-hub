@@ -23,7 +23,7 @@ import {
 	getSteamGridDbVerticalGrids,
 	searchSteamGridDbGames,
 } from "../../providers/steamGridDbProvider";
-import { ConsoleFamilyIcon, SearchIcon, StarIcon, XIcon } from "../icons/ConsoleIcons";
+import { ConsoleFamilyIcon, SearchIcon, StarIcon, StatusIcon, XIcon } from "../icons/ConsoleIcons";
 
 interface AddGameModalProps {
 	settings: GameVaultSettings;
@@ -468,7 +468,7 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 															style={form.status === st.value ? { borderColor: st.color } : undefined}
 															onClick={() => setForm((p) => ({ ...p, status: st.value }))}
 														>
-															<span className="gvh-dot" style={{ backgroundColor: st.color }} />
+															<StatusIcon status={st.value} size={11} color={st.color} />
 															{st.label}
 														</button>
 													))}
@@ -645,7 +645,7 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 											style={form.status === st.value ? { borderColor: st.color } : undefined}
 											onClick={() => setForm((p) => ({ ...p, status: st.value }))}
 										>
-											<span className="gvh-dot" style={{ backgroundColor: st.color }} />
+											<StatusIcon status={st.value} size={11} color={st.color} />
 											{st.label}
 										</button>
 									))}
