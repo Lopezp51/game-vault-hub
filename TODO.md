@@ -25,8 +25,12 @@ Pendências e próximas etapas planejadas para o projeto:
 - [ ] Adicionar o provedor **IGDB** na aba **Integrações** das Configurações (com bolinha de status, credenciais Client ID / Client Secret e teste de conexão) e exibir os 3 tempos estimados no bloco *Crítica & Duração* do modal.
 
 ## 5. Categoria / Suporte a Jogos Live Service (Contínuos / Sem Fim)
-- [ ] Definir modelagem no frontmatter para jogos **Live Service / Contínuos** (ex.: nova opção no campo `status` como `Live Service` ou `Contínuo`, ou flag/categoria dedicada como `live_service: true` / opção em `modo`), cobrindo MMOs, jogos de serviço, luta competitiva, esporte e endless (ex.: *Destiny*, *Fallout Shelter*, *Street Fighter*, *Rocket League*).
-- [ ] Adicionar filtro rápido, badge discreto nos cards/modal e tratamento específico nas métricas e prateleiras da Vitrine para que jogos Live Service não fiquem pendentes de `data_fim` nem distorçam estatísticas de backlog/zerados.
+- [x] Definir modelagem no frontmatter para jogos **Live Service / Contínuos** (novo `status: Live Service` + nova opção `modo: Live Service` ao lado de `Singleplayer`/`Multiplayer`, sem criar campos extras no YAML e com detecção unificada via `isLiveServiceGame`).
+- [x] Adicionar filtro rápido (`♾️ Live Service`), badge discreto nos cards/vitrine/modal (sem duplicar quando o status já for `Live Service`), toggle `Badge de Live Service` nas Configurações e rótulo `Contínuo` na linha do tempo do modal quando não houver `data_fim`.
+
+## 6. Ícones e Badges Visuais para os Demais Status (estilo `♾️ Live Service`)
+- [ ] Substituir a bolinha genérica por ícones SVG minimalistas dedicados para cada status (*Jogando*, *Finalizado*, *Backlog*, *Rejogando*, *Rejogar*, *Infância | Incompleto*, *Dropado* e *Wishlist*) nas pílulas dos cards, vitrine, modal e filtros, seguindo o padrão visual do `♾️` de *Live Service*.
+- [ ] Avaliar selos/badges opcionais similares para outros modos/categorias relevantes (ex.: *Singleplayer*, *Multiplayer* / *Co-op*) com controle nas Configurações.
 
 
 
