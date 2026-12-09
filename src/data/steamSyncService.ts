@@ -29,6 +29,7 @@ import {
 	type SteamSyncCandidate,
 	type SteamSyncPlan,
 } from "./steamSync";
+import type { PurchaseImportCandidate } from "./purchaseImporter";
 
 const sleep = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
 
@@ -83,6 +84,21 @@ export class SteamSyncService {
 	isConfigured(): boolean {
 		const s = this.plugin.settings;
 		return Boolean(s.steamApiKey.trim() && (s.steamResolvedId64.trim() || s.steamId.trim()));
+	}
+
+	getVaultGames(): GameRecord[] {
+		return this.plugin.indexService.getAllGames();
+	}
+
+	async applyPurchaseCandidates(candidates: PurchaseImportCandidate[]): Promise<number> {
+		let updated = 0;
+		for (const item of candidates) {
+			if (Object.keys(item.patch).length === 0) continue;
+			await this.plugin.writerService.updateGame(item.game.filePath, item.patch);
+			updated++;
+		}
+		this.plugin.refreshAllViews();
+		return updated;
 	}
 
 	private collectAllUsedMediaPaths(excludeFilePath?: string): string[] {

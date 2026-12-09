@@ -448,6 +448,36 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 		setHallExpanded(false);
 	}, [activeScopeLabel, games.length]);
 
+	// Hall da Fama Steam-style collector grid datasets (kept above early return per React Rules of Hooks)
+	const hallMetrics = useMemo(() => {
+		let bothCount = 0;
+		let perfectTenCount = 0;
+		for (const g of games) {
+			if (g.platinado && g.favorito) bothCount++;
+			if (g.nota !== null && g.nota >= 10) perfectTenCount++;
+		}
+		return { bothCount, perfectTenCount };
+	}, [games]);
+
+	const hallGamesPool = useMemo(() => {
+		const filtered = games.filter((g) => {
+			if (hallFilter === "favorites") return g.favorito;
+			if (hallFilter === "platinums") return g.platinado;
+			return g.platinado || g.favorito;
+		});
+		return filtered.sort((a, b) => {
+			if (hallFilter === "all") {
+				const scoreA = (a.platinado ? 2 : 0) + (a.favorito ? 2 : 0);
+				const scoreB = (b.platinado ? 2 : 0) + (b.favorito ? 2 : 0);
+				if (scoreB !== scoreA) return scoreB - scoreA;
+			}
+			const ra = a.nota ?? -1;
+			const rb = b.nota ?? -1;
+			if (rb !== ra) return rb - ra;
+			return b.tempoJogadoHoras - a.tempoJogadoHoras;
+		});
+	}, [games, hallFilter]);
+
 	if (games.length === 0) {
 		return (
 			<div className="gvh-empty-state">
@@ -500,36 +530,6 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 		}
 		setBacklogIndex(next);
 	};
-
-	// Hall da Fama Steam-style collector grid datasets (Favorites, Platinums, Both, 10/10)
-	const hallMetrics = useMemo(() => {
-		let bothCount = 0;
-		let perfectTenCount = 0;
-		for (const g of games) {
-			if (g.platinado && g.favorito) bothCount++;
-			if (g.nota !== null && g.nota >= 10) perfectTenCount++;
-		}
-		return { bothCount, perfectTenCount };
-	}, [games]);
-
-	const hallGamesPool = useMemo(() => {
-		const filtered = games.filter((g) => {
-			if (hallFilter === "favorites") return g.favorito;
-			if (hallFilter === "platinums") return g.platinado;
-			return g.platinado || g.favorito;
-		});
-		return filtered.sort((a, b) => {
-			if (hallFilter === "all") {
-				const scoreA = (a.platinado ? 2 : 0) + (a.favorito ? 2 : 0);
-				const scoreB = (b.platinado ? 2 : 0) + (b.favorito ? 2 : 0);
-				if (scoreB !== scoreA) return scoreB - scoreA;
-			}
-			const ra = a.nota ?? -1;
-			const rb = b.nota ?? -1;
-			if (rb !== ra) return rb - ra;
-			return b.tempoJogadoHoras - a.tempoJogadoHoras;
-		});
-	}, [games, hallFilter]);
 
 	const hallVisibleLimit = hallExpanded ? 24 : 12;
 	const hallVisibleGames = hallGamesPool.slice(0, hallVisibleLimit);

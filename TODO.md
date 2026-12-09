@@ -36,7 +36,7 @@ Pendências e próximas etapas planejadas para o projeto:
 - [x] **Nota da Comunidade Steam (`appreviews`):** exibir o percentual e classificação clássica da Steam em PT-BR (ex.: *Extremamente Positivas · 96%*) no bloco *Crítica & Duração* do modal, ao lado do Metacritic.
 - [x] **Progresso de conquistas (`X/Y · %`) + fallback de `data_inicio`:** exibir barra de progresso de conquistas no modal, filtro *"Quase platinados (≥ 80%)"* e preencher `data_inicio` vazia usando a data da 1ª conquista desbloqueada (`min(unlocktime)`).
 - [x] **Extras de atividade:** sincronizar `playtime_2weeks` (horas dos últimos 14 dias exibidas no modal, sync e Vitrine) e detectar automaticamente `Steam Deck` via `playtime_deck_forever`.
-- [ ] **Importador assistido de `valor_pago` e `data_compra`:** suporte a importar JSON exportado do histórico de compras da Steam (`store.steampowered.com/account/history/`) ou recibos de lojas (Steam, PSN, Nuuvem, Epic) para preencher gastos reais sem expor senha.
+- [x] **Importador assistido de `valor_pago` e `data_compra`:** nova sub-aba *Compras & Recibos* em **Configurações → Integrações** aceitando `steam_purchase_history.json`, `steam_receipts.json` e listas JSON genéricas (PSN, Nuuvem, Epic, GOG), com filtro automático de reembolsos/presentes/mercado, proteção de notas de console, snippets copiáveis em 1 clique e preview interativo antes de gravar.
 - *(Descartados pelo usuário: preços oficiais automáticos em `valor_jogo` — recibo manual de cada compra já basta — e sincronização da Wishlist da Steam por ter 1.000+ itens.)*
 
 ## 8. Redesign da Home / Vitrine (Estilo Steam / Storefront de Jogos)
@@ -47,6 +47,20 @@ Pendências e próximas etapas planejadas para o projeto:
   - *Jogados Recentemente* + *Últimos Zerados* em **painel duplo editorial** (lista de sessões + timeline vertical de conclusões).
   - Bloco de descoberta com **Próximo do Backlog** (com botão *Sortear*) + **Explorar por Gênero** (tiles clicáveis estilo Steam) e **Hall da Fama** em grade `4×3` estilo *Colecionador de jogos* da Steam (sem scroll lateral, com abas Destaques / Favoritos / Platinas e barra de métricas).
 - [x] **Curadoria visual e limpeza de ruído:** deduplicação inteligente entre Hero, *Jogando Agora* e *Jogados Recentemente*, card editorial colorido por console + botão discreto *"Adicionar capa"* no hover para jogos sem capa.
+
+## 9. Reorganização da Barra de Menus & Filtros de Plataforma (UX)
+- [x] **Corrigir crash de tela vazia em famílias/filtros com 0 jogos (ex.: Mobile na Home):** movidos os hooks `useMemo` do `ShowcaseView` para antes do early return `games.length === 0`.
+- [ ] **Redesenhar os menus da barra superior (toolbar):** hoje há 8 ícones quadrados idênticos colados lado a lado, facilitando cliques acidentais (ex.: clicar sem querer no ícone da Steam e disparar o sync imediato sem confirmação). Separar grupos visualmente (Navegação / Filtros / Ações), adicionar confirmação ou popover no botão de sincronização Steam (ou mover para um menu de ações dedicado) e melhorar labels/hierarquia.
+- [ ] **Famílias de console vazias (ex.: `Mobile` com 0 jogos):** avaliar opção de ocultar automaticamente famílias sem jogos na barra de plataformas (como já existe para sub-consoles) para manter o dock mais limpo.
+
+## 10. Manuais Clássicos, Galeria de Screenshots & Vídeos por Jogo
+- [ ] **Manuais dos jogos (estilo encarte / livreto clássico):**
+  - Modelagem opcional no frontmatter (`manual: assets/manuals/...pdf` ou link externo) e upload/vínculo direto no modal do jogo.
+  - Desenhar a **View de Leitura de Manual**: selo/botão **"📖 Manual"** na ficha do jogo abrindo em modo leitor dedicado (visualizador PDF embutido no modal em tela ampla ou abertura limpa no leitor PDF nativo do Obsidian em aba lateral, estilo folheto de jogos antigos).
+- [ ] **Galeria pessoal de Screenshots & Vídeos (Memórias do Jogo):**
+  - Suporte a anexar **screenshots** (PNG/JPG/WebP, inclusive via *drag & drop* ou colar `Ctrl+V`) e **vídeos/clipes** (arquivos locais MP4/WebM ou links de YouTube/clips) salvos em `assets/gallery/<jogo>/` e referenciados no frontmatter (`screenshots`, `videos`) ou na própria nota.
+  - **View de Galeria na ficha do jogo:** nova seção/aba *Galeria & Extras* com grade de miniaturas, **Lightbox em tela cheia** (setas `← →`, legenda opcional) e player de vídeo embutido (tudo dentro de `assets/`, já protegido do Git pelo `.gitignore` e sincronizado no OneDrive).
+
 
 
 

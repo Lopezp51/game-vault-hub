@@ -10,10 +10,20 @@ import type {
 	SteamSyncService,
 } from "../../data/steamSyncService";
 import {
+	STEAM_HISTORY_SNIPPET_STEP1,
+	STEAM_RECEIPTS_SNIPPET_STEP2,
+	parsePurchaseJsonFiles,
+	planPurchaseImport,
+	type PurchaseImportCandidate,
+	type PurchaseImportPlan,
+	type PurchaseParseSummary,
+} from "../../data/purchaseImporter";
+import {
 	CheckIcon,
 	ExternalLinkIcon,
 	EyeIcon,
 	EyeOffIcon,
+	FileTextIcon,
 	GamepadIcon,
 	PlugIcon,
 	RefreshIcon,
@@ -21,6 +31,7 @@ import {
 	ShieldIcon,
 	SteamIcon,
 	TrophyIcon,
+	UploadIcon,
 } from "../../ui/icons/ConsoleIcons";
 import { SegmentedControl, SettingsCard } from "../components/SettingsPrimitives";
 
@@ -31,7 +42,7 @@ interface IntegrationsTabProps {
 	onAfterVaultChange: () => void;
 }
 
-type IntegrationSubTab = "providers" | "sync";
+type IntegrationSubTab = "providers" | "sync" | "purchases";
 type ProviderId = "rawg" | "steamgriddb" | "steam";
 
 interface TestResultState {
@@ -99,6 +110,120 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 		title: "",
 	});
 	const cancelImportRef = useRef(false);
+
+	// Assisted Purchase Importer state (valor_pago + data_compra)
+	const [primaryFileName, setPrimaryFileName] = useState("");
+	const [primaryJsonText, setPrimaryJsonText] = useState("");
+	const [receiptsFileName, setReceiptsFileName] = useState("");
+	const [receiptsJsonText, setReceiptsJsonText] = useState("");
+	const [overwritePurchases, setOverwritePurchases] = useState(false);
+	const [purchaseError, setPurchaseError] = useState<string | null>(null);
+	const [purchaseSummary, setPurchaseSummary] = useState<PurchaseParseSummary | null>(null);
+	const [purchasePlan, setPurchasePlan] = useState<PurchaseImportPlan | null>(null);
+	const [selectedPurchaseKeys, setSelectedPurchaseKeys] = useState<Set<string>>(new Set());
+	const [applyingPurchases, setApplyingPurchases] = useState(false);
+	const primaryFileInputRef = useRef<HTMLInputElement>(null);
+	const receiptsFileInputRef = useRef<HTMLInputElement>(null);
+
+	const purchaseCandidateKey = (c: PurchaseImportCandidate) => `${c.game.filePath}::${c.entry.id}`;
+
+	const allPurchaseCandidates = useMemo(() => {
+		if (!purchasePlan) return [];
+		return [...purchasePlan.exactMatches, ...purchasePlan.reviewMatches];
+	}, [purchasePlan]);
+
+	const runPurchaseAnalysis = (
+		mainText: string,
+		secText: string,
+		overwrite: boolean
+	) => {
+		if (!mainText.trim()) {
+			setPurchaseSummary(null);
+			setPurchasePlan(null);
+			setSelectedPurchaseKeys(new Set());
+			setPurchaseError(null);
+			return;
+		}
+		try {
+			const summary = parsePurchaseJsonFiles(mainText, secText);
+			const vaultGames = steamSyncService.getVaultGames();
+			const nextPlan = planPurchaseImport(vaultGames, summary.entries, {
+				overwriteExisting: overwrite,
+			});
+			setPurchaseError(null);
+			setPurchaseSummary(summary);
+			setPurchasePlan(nextPlan);
+			// Pre-select exact matches only; leave fuzzy review matches unchecked by default
+			setSelectedPurchaseKeys(new Set(nextPlan.exactMatches.map(purchaseCandidateKey)));
+		} catch (err) {
+			const msg = err instanceof Error ? err.message : "Erro ao interpretar arquivo JSON.";
+			setPurchaseError(msg);
+			setPurchaseSummary(null);
+			setPurchasePlan(null);
+			setSelectedPurchaseKeys(new Set());
+		}
+	};
+
+	const handleSelectPurchaseFile = async (
+		kind: "primary" | "receipts",
+		file: File | null
+	) => {
+		if (!file) return;
+		const text = await file.text();
+		if (kind === "primary") {
+			setPrimaryFileName(file.name);
+			setPrimaryJsonText(text);
+			runPurchaseAnalysis(text, receiptsJsonText, overwritePurchases);
+		} else {
+			setReceiptsFileName(file.name);
+			setReceiptsJsonText(text);
+			runPurchaseAnalysis(primaryJsonText, text, overwritePurchases);
+		}
+	};
+
+	const handleToggleOverwritePurchases = (next: boolean) => {
+		setOverwritePurchases(next);
+		if (primaryJsonText.trim()) {
+			runPurchaseAnalysis(primaryJsonText, receiptsJsonText, next);
+		}
+	};
+
+	const togglePurchaseKey = (key: string) => {
+		setSelectedPurchaseKeys((prev) => {
+			const next = new Set(prev);
+			if (next.has(key)) next.delete(key);
+			else next.add(key);
+			return next;
+		});
+	};
+
+	const handleApplyPurchases = async () => {
+		if (!purchasePlan || applyingPurchases) return;
+		const chosen = allPurchaseCandidates.filter((c) =>
+			selectedPurchaseKeys.has(purchaseCandidateKey(c))
+		);
+		if (chosen.length === 0) return;
+		setApplyingPurchases(true);
+		try {
+			const count = await steamSyncService.applyPurchaseCandidates(chosen);
+			onAfterVaultChange();
+			new Notice(`Compras aplicadas em ${count} nota(s) com sucesso!`, 4500);
+			runPurchaseAnalysis(primaryJsonText, receiptsJsonText, overwritePurchases);
+		} catch (err) {
+			new Notice(err instanceof Error ? err.message : "Erro ao gravar compras nas notas.", 5000);
+		} finally {
+			setApplyingPurchases(false);
+		}
+	};
+
+	const handleCopySnippet = async (label: string, code: string) => {
+		try {
+			await navigator.clipboard.writeText(code);
+			new Notice(`Snippet "${label}" copiado para a área de transferência!`, 3500);
+		} catch {
+			new Notice("Não foi possível copiar automaticamente. Consulte docs/steam-purchase-history.md.", 4500);
+		}
+	};
 
 	const rawgConfigured = settings.rawgApiKey.trim().length > 0;
 	const sgdbConfigured = settings.steamGridDbApiKey.trim().length > 0;
@@ -348,7 +473,7 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 				</div>
 			</div>
 
-			{/* Sub-tabs: Providers | Sync */}
+			{/* Sub-tabs: Providers | Sync | Purchases */}
 			<div className="gvh-st-subtabs-row">
 				<SegmentedControl<IntegrationSubTab>
 					compact
@@ -357,6 +482,7 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 					options={[
 						{ value: "providers", label: "Provedores", icon: <PlugIcon size={14} /> },
 						{ value: "sync", label: "Sincronização", icon: <RefreshIcon size={14} /> },
+						{ value: "purchases", label: "Compras & Recibos", icon: <UploadIcon size={14} /> },
 					]}
 				/>
 			</div>
@@ -647,7 +773,7 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 						</SettingsCard>
 					)}
 				</>
-			) : (
+			) : subTab === "sync" ? (
 				/* ==================== SYNC SUB-TAB ==================== */
 				<div className="gvh-st-stack">
 					<SettingsCard
@@ -1157,6 +1283,373 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 								</details>
 							)}
 						</SettingsCard>
+					)}
+				</div>
+			) : (
+				/* ==================== SUB-TAB 3: ASSISTED PURCHASE IMPORTER ==================== */
+				<div className="gvh-st-stack">
+					<SettingsCard
+						icon={<UploadIcon size={16} />}
+						title="Importador assistido de compras (valor_pago e data_compra)"
+						description="Carregue JSON do histórico/recibos da Steam (sem expor senha) ou uma lista JSON genérica (PSN, Nuuvem, Epic, GOG) para preencher gastos reais com preview antes de salvar."
+						right={
+							primaryJsonText ? (
+								<button
+									type="button"
+									className="gvh-st-ghost-btn"
+									onClick={() => {
+										setPrimaryFileName("");
+										setPrimaryJsonText("");
+										setReceiptsFileName("");
+										setReceiptsJsonText("");
+										setPurchaseSummary(null);
+										setPurchasePlan(null);
+										setSelectedPurchaseKeys(new Set());
+										setPurchaseError(null);
+									}}
+								>
+									Limpar arquivos
+								</button>
+							) : undefined
+						}
+					>
+						<div className="gvh-st-purchase-uploads">
+							<input
+								ref={primaryFileInputRef}
+								type="file"
+								accept=".json,application/json"
+								style={{ display: "none" }}
+								onChange={(e) => {
+									const f = e.target.files?.[0] ?? null;
+									void handleSelectPurchaseFile("primary", f);
+									e.target.value = "";
+								}}
+							/>
+							<input
+								ref={receiptsFileInputRef}
+								type="file"
+								accept=".json,application/json"
+								style={{ display: "none" }}
+								onChange={(e) => {
+									const f = e.target.files?.[0] ?? null;
+									void handleSelectPurchaseFile("receipts", f);
+									e.target.value = "";
+								}}
+							/>
+
+							<button
+								type="button"
+								className={`gvh-st-upload-box ${primaryFileName ? "is-loaded" : ""}`}
+								onClick={() => primaryFileInputRef.current?.click()}
+							>
+								<UploadIcon size={18} />
+								<div className="gvh-st-upload-copy">
+									<strong>
+										{primaryFileName || "1. Selecionar histórico ou lista JSON"}
+									</strong>
+									<span>
+										Aceita <code>steam_purchase_history.json</code>,{" "}
+										<code>steam_receipts.json</code> ou lista genérica{" "}
+										<code>[{`{ title, valor_pago, data_compra }`}]</code>
+									</span>
+								</div>
+							</button>
+
+							<button
+								type="button"
+								className={`gvh-st-upload-box ${receiptsFileName ? "is-loaded" : ""}`}
+								onClick={() => receiptsFileInputRef.current?.click()}
+							>
+								<FileTextIcon size={18} />
+								<div className="gvh-st-upload-copy">
+									<strong>
+										{receiptsFileName || "2. Recibos individuais (opcional)"}
+									</strong>
+									<span>
+										Carregue <code>steam_receipts.json</code> para desmembrar carrinhos com
+										vários jogos
+									</span>
+								</div>
+							</button>
+						</div>
+
+						<label className="gvh-st-inline-check">
+							<input
+								type="checkbox"
+								checked={overwritePurchases}
+								onChange={(e) => handleToggleOverwritePurchases(e.target.checked)}
+							/>
+							<span>
+								Sobrescrever <code>valor_pago</code> / <code>data_compra</code> que já estejam
+								preenchidos (desligado = preenche apenas campos vazios)
+							</span>
+						</label>
+
+						{purchaseError && (
+							<div className="gvh-st-inline-status is-error">{purchaseError}</div>
+						)}
+
+						<details className="gvh-st-ignored-details">
+							<summary>
+								Como exportar seu histórico da Steam sem expor senha (Guia 2 passos + Snippets)
+							</summary>
+							<div className="gvh-st-purchase-guide">
+								<p>
+									<strong>Passo 1:</strong> acesse{" "}
+									<a
+										href="https://store.steampowered.com/account/history/"
+										target="_blank"
+										rel="noopener noreferrer"
+									>
+										store.steampowered.com/account/history/
+									</a>{" "}
+									logado na sua conta, abra o Console (<code>F12</code>), cole o snippet e baixe{" "}
+									<code>steam_purchase_history.json</code>.
+								</p>
+								<div className="gvh-st-snippet-actions">
+									<button
+										type="button"
+										className="gvh-st-ghost-btn"
+										onClick={() =>
+											void handleCopySnippet(
+												"Passo 1 — Histórico Steam",
+												STEAM_HISTORY_SNIPPET_STEP1
+											)
+										}
+									>
+										Copiar snippet Passo 1 (Histórico)
+									</button>
+									<button
+										type="button"
+										className="gvh-st-ghost-btn"
+										onClick={() =>
+											void handleCopySnippet(
+												"Passo 2 — Recibos Steam",
+												STEAM_RECEIPTS_SNIPPET_STEP2
+											)
+										}
+									>
+										Copiar snippet Passo 2 (Recibos)
+									</button>
+								</div>
+								<p>
+									<strong>Passo 2 (para carrinhos múltiplos):</strong> copie o array{" "}
+									<code>multiCartIds</code> impresso no Console no Passo 1, acesse{" "}
+									<a
+										href="https://help.steampowered.com/pt-br/"
+										target="_blank"
+										rel="noopener noreferrer"
+									>
+										help.steampowered.com/pt-br/
+									</a>
+									, cole no snippet do Passo 2 e baixe <code>steam_receipts.json</code>.
+								</p>
+								<p>
+									<strong>Outras lojas (PSN, Nuuvem, Epic, GOG):</strong> envie um JSON no formato{" "}
+									<code>
+										[{`{"title": "Alan Wake 2", "valor_pago": 129.9, "data_compra": "2025-11-28", "plataforma": "PS5"}`}]
+									</code>
+									.
+								</p>
+							</div>
+						</details>
+					</SettingsCard>
+
+					{purchaseSummary && purchasePlan && (
+						<>
+							<SettingsCard
+								icon={<CheckIcon size={16} />}
+								title="Resumo da Análise de Compras"
+								description={`Formato detectado: ${
+									purchaseSummary.formatDetected === "steam-combined"
+										? "Steam (Histórico + Recibos)"
+										: purchaseSummary.formatDetected === "steam-history"
+											? "Histórico Steam"
+											: purchaseSummary.formatDetected === "steam-receipts"
+												? "Recibos Steam"
+												: "JSON Genérico"
+								} · Proteção ativa: compras Steam nunca alteram notas exclusivas de console.`}
+							>
+								<div className="gvh-st-sync-kpis">
+									<div className="gvh-st-sync-kpi">
+										<span>Itens válidos</span>
+										<strong>{purchaseSummary.entries.length}</strong>
+									</div>
+									<div className="gvh-st-sync-kpi is-green">
+										<span>Prontos (exatos)</span>
+										<strong>{purchasePlan.exactMatches.length}</strong>
+									</div>
+									<div className="gvh-st-sync-kpi is-amber">
+										<span>Revisar</span>
+										<strong>{purchasePlan.reviewMatches.length}</strong>
+									</div>
+									<div className="gvh-st-sync-kpi">
+										<span>Já preenchidos</span>
+										<strong>{purchasePlan.alreadyFilledCount}</strong>
+									</div>
+									<div className="gvh-st-sync-kpi">
+										<span>Sem nota</span>
+										<strong>{purchasePlan.unmatched.length}</strong>
+									</div>
+									<div className="gvh-st-sync-kpi is-accent">
+										<span>Total a aplicar</span>
+										<strong>
+											{purchasePlan.totalMatchedValue.toLocaleString("pt-BR", {
+												style: "currency",
+												currency: "BRL",
+											})}
+										</strong>
+									</div>
+								</div>
+
+								{purchaseSummary.skippedMultiCartCount > 0 && (
+									<div className="gvh-st-inline-status is-warn">
+										<span>
+											{purchaseSummary.skippedMultiCartCount} carrinho(s) com múltiplos jogos
+											foram ignorados porque <code>steam_receipts.json</code> não foi carregado
+											(ou não continha esses IDs). Carregue o arquivo de recibos acima para
+											desmembrar os preços individuais.
+										</span>
+									</div>
+								)}
+
+								{purchaseSummary.ignoredTransactionsCount > 0 && (
+									<div className="gvh-muted-note">
+										{purchaseSummary.ignoredTransactionsCount} transação(ões) ignorada(s)
+										automaticamente (reembolsos, presentes enviados, Mercado da Comunidade ou
+										créditos de carteira).
+									</div>
+								)}
+							</SettingsCard>
+
+							{allPurchaseCandidates.length > 0 && (
+								<SettingsCard
+									icon={<FileTextIcon size={16} />}
+									title={`Notas prontas para atualizar (${allPurchaseCandidates.length})`}
+									description="Matches exatos vêm marcados por padrão. Revise itens aproximados antes de gravar."
+									right={
+										<div className="gvh-st-sync-actions">
+											<button
+												type="button"
+												className="gvh-st-ghost-btn"
+												onClick={() =>
+													setSelectedPurchaseKeys(
+														new Set(purchasePlan.exactMatches.map(purchaseCandidateKey))
+													)
+												}
+											>
+												Só exatos
+											</button>
+											<button
+												type="button"
+												className="gvh-st-ghost-btn"
+												onClick={() =>
+													setSelectedPurchaseKeys(
+														new Set(allPurchaseCandidates.map(purchaseCandidateKey))
+													)
+												}
+											>
+												Todos
+											</button>
+											<button
+												type="button"
+												className="gvh-st-ghost-btn"
+												onClick={() => setSelectedPurchaseKeys(new Set())}
+											>
+												Nenhum
+											</button>
+											<button
+												type="button"
+												className="gvh-st-accent-btn"
+												disabled={selectedPurchaseKeys.size === 0 || applyingPurchases}
+												onClick={() => void handleApplyPurchases()}
+											>
+												{applyingPurchases
+													? "Gravando..."
+													: `Aplicar (${selectedPurchaseKeys.size})`}
+											</button>
+										</div>
+									}
+								>
+									<div className="gvh-st-sync-list">
+										{allPurchaseCandidates.map((item) => {
+											const key = purchaseCandidateKey(item);
+											const checked = selectedPurchaseKeys.has(key);
+											return (
+												<label
+													key={key}
+													className={`gvh-st-sync-row ${checked ? "is-checked" : ""}`}
+												>
+													<input
+														type="checkbox"
+														checked={checked}
+														onChange={() => togglePurchaseKey(key)}
+													/>
+													<div className="gvh-st-sync-row-main">
+														<div className="gvh-st-sync-row-title">
+															<strong>{item.game.title}</strong>
+															{item.game.plataformas.slice(0, 2).map((p) => (
+																<span key={p} className="gvh-st-sync-tag is-update">
+																	{p}
+																</span>
+															))}
+															{item.kind === "exact-match" ? (
+																<span className="gvh-st-sync-tag is-auto">Match exato</span>
+															) : (
+																<span className="gvh-st-sync-tag is-review">
+																	Revisar ({Math.round(item.confidence * 100)}%)
+																</span>
+															)}
+														</div>
+														{item.game.title.toLowerCase() !==
+															item.entry.title.toLowerCase() && (
+															<div className="gvh-st-sync-sub">
+																Recibo: {item.entry.title}
+															</div>
+														)}
+														<div className="gvh-st-sync-changes">
+															{item.changes.join(" · ")}
+														</div>
+													</div>
+												</label>
+											);
+										})}
+									</div>
+								</SettingsCard>
+							)}
+
+							{purchasePlan.unmatched.length > 0 && (
+								<SettingsCard
+									icon={<SearchIcon size={16} />}
+									title={`Compras sem nota correspondente (${purchasePlan.unmatched.length})`}
+									description="Itens presentes no JSON que não encontraram nota elegível no Vault (ex.: DLCs, pacotes ou jogos ainda não cadastrados)."
+								>
+									<details className="gvh-st-ignored-details" style={{ marginTop: 0, paddingTop: 0, borderTop: "none" }}>
+										<summary>
+											Ver lista de {purchasePlan.unmatched.length} item(ns) sem nota
+										</summary>
+										<div className="gvh-st-sync-list is-compact">
+											{purchasePlan.unmatched.map((u) => (
+												<div key={u.id} className="gvh-st-sync-row">
+													<div className="gvh-st-sync-row-main">
+														<strong>{u.title}</strong>
+														<span className="gvh-st-sync-sub">
+															{u.dateIso || "Sem data"}
+															{u.amount !== null
+																? ` · ${u.amount.toLocaleString("pt-BR", {
+																		style: "currency",
+																		currency: "BRL",
+																	})}`
+																: ""}
+														</span>
+													</div>
+												</div>
+											))}
+										</div>
+									</details>
+								</SettingsCard>
+							)}
+						</>
 					)}
 				</div>
 			)}
