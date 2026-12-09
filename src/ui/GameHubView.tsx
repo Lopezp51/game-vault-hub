@@ -136,6 +136,12 @@ export class GameHubView extends ItemView {
 				onOpenSettings: () => {
 					this.plugin.openSettings();
 				},
+				onQuickSteamSync: async () => {
+					await this.plugin.runQuickSteamSyncWithNotice();
+				},
+				onSyncGameSteam: async (game: GameRecord, explicitAppId?: number | null) => {
+					return await this.plugin.steamSyncService.syncSingleGame(game, explicitAppId);
+				},
 			})
 		);
 	}

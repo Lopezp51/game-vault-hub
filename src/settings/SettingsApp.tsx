@@ -167,7 +167,16 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ plugin }) => {
 					/>
 				);
 			case "integrations":
-				return <IntegrationsTab settings={settings} onUpdate={handleUpdate} />;
+				return (
+					<IntegrationsTab
+						settings={settings}
+						steamSyncService={plugin.steamSyncService}
+						onUpdate={handleUpdate}
+						onAfterVaultChange={() => {
+							setGames(plugin.indexService.getAllGames());
+						}}
+					/>
+				);
 			case "data":
 				return (
 					<DataTab

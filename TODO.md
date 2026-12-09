@@ -17,8 +17,8 @@ Pendências e próximas etapas planejadas para o projeto:
 - [x] **Menu de Configurações customizado estilo Lorebase (React 18 em `PluginSettingTab`):** 6 abas (`Geral`, `Cards & Grid`, `Biblioteca`, `Integrações`, `Dados & Backup`, `Sobre`), alternador `[Abas | Lista]`, Preview ao vivo com card real da coleção, grid dinâmico (Largura em px / Colunas fixas + mini-wireframe + gap + arredondamento), autocomplete de pastas, backup JSON, exportação CSV/JSON da biblioteca, botão de engrenagem no Hub e arquitetura modular pronta para futuras mídias.
 
 ## 3. Integração com a Steam API (a definir arquitetura)
-- [ ] Avaliar e desenhar integração usando **Steam Web API Key** (+ `SteamID`) para importar/sincronizar jogos da conta, **horas jogadas** (`tempo_jogado_horas`), **última sessão** (`ultima_sessao`) e status de **100% conquistas / platina**.
-- [ ] Definir estratégia de armazenamento/cache (ex.: campo `steam_appid` no frontmatter + cache/banco local auxiliar vs. sincronização incremental direta nas notas `.md`).
+- [x] Avaliar e desenhar integração usando **Steam Web API Key** (+ `SteamID` / Vanity URL) para importar/sincronizar jogos da conta, **horas jogadas** (`tempo_jogado_horas` com 1 casa decimal), **última sessão** (`ultima_sessao`) e status de **100% conquistas / platina** (`platinado: true`, sem inventar `data_fim`).
+- [x] Implementar estratégia Obsidian-native com campo opcional `steam_appid` no frontmatter, proteção de notas de console, preview interativo de auto-vínculo/atualizações/conquistas, importação híbrida rápida (RAWG + Steam CDN 600×900/hero + fallback SteamGridDB), botão rápido na barra do Hub, comando `Sincronizar Steam` e sync individual no modal.
 
 ## 4. Integração com a IGDB API (Tempo estimado oficial + fallback RAWG)
 - [ ] Integrar a **IGDB API** (Twitch OAuth2) usando o endpoint oficial `game_time_to_beats` para puxar tempos estimados mais precisos (`hastily`, `normally` e `completely` / 100%) com fallback automático para o `playtime` da RAWG quando um jogo não tiver registro na IGDB.
@@ -31,6 +31,14 @@ Pendências e próximas etapas planejadas para o projeto:
 ## 6. Ícones e Badges Visuais para os Demais Status (estilo `♾️ Live Service`)
 - [ ] Substituir a bolinha genérica por ícones SVG minimalistas dedicados para cada status (*Jogando*, *Finalizado*, *Backlog*, *Rejogando*, *Rejogar*, *Infância | Incompleto*, *Dropado* e *Wishlist*) nas pílulas dos cards, vitrine, modal e filtros, seguindo o padrão visual do `♾️` de *Live Service*.
 - [ ] Avaliar selos/badges opcionais similares para outros modos/categorias relevantes (ex.: *Singleplayer*, *Multiplayer* / *Co-op*) com controle nas Configurações.
+
+## 7. Expansão Steam API (Store API, Conquistas, Wishlist & Compras)
+- [ ] **Preços oficiais em R$ (`valor_jogo`) + Promoções na Wishlist (`appdetails?cc=br`):** preencher automaticamente o preço cheio da Steam Brasil em `valor_jogo` (para cálculo de economia nas Estatísticas) e exibir selo de promoção ativa nos jogos marcados como `Wishlist`.
+- [ ] **Nota da Comunidade Steam (`appreviews`):** exibir o percentual e classificação clássica da Steam (ex.: *Extremamente Positivas · 96%*) no bloco *Crítica & Duração* do modal, ao lado do Metacritic.
+- [ ] **Progresso de conquistas (`X/Y · %`) + fallback de `data_inicio`:** exibir barra de progresso de conquistas no modal, filtro *"Quase platinados (≥ 80%)"* e preencher `data_inicio` vazia usando a data da 1ª conquista desbloqueada (`min(unlocktime)`).
+- [ ] **Sincronização da Wishlist da Steam (`IWishlistService/GetWishlist/v1`):** importar/sincronizar jogos da lista de desejos da Steam direto como notas `status: Wishlist`.
+- [ ] **Extras de atividade e metadados:** usar `playtime_2weeks` para sugerir `status: Jogando` / mostrar horas dos últimos 14 dias na Vitrine, detectar `Steam Deck` via `playtime_deck_forever`, e usar `appdetails?l=portuguese` (descrição PT-BR, suporte a controle, categorias) como complemento/fallback à RAWG.
+- [ ] **Importador assistido de `valor_pago` e `data_compra`:** suporte a importar JSON exportado do histórico de compras da Steam (`store.steampowered.com/account/history/`) ou recibos de lojas (Steam, PSN, Nuuvem, Epic) para preencher gastos reais sem expor senha.
 
 
 

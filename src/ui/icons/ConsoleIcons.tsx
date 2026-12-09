@@ -460,4 +460,10 @@ export const InfinityIcon: React.FC<IconProps> = ({ size = 13, className }) => (
 	</svg>
 );
 
+export const SteamIcon: React.FC<IconProps> = ({ size = 15, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className}>
+		<path d="M12 2a10 10 0 0 0-9.95 9.07l5.39 2.23a2.84 2.84 0 0 1 1.6-.49l2.43-3.52v-.05a3.8 3.8 0 1 1 3.8 3.8h-.09l-3.46 2.47a2.85 2.85 0 0 1-5.64.54L2.37 14.5A10 10 0 1 0 12 2Zm-3.68 14.9-1.22-.5a2.14 2.14 0 0 0 3.92-.1 2.14 2.14 0 0 0-1.15-2.8l1.26.52a1.57 1.57 0 1 1-1.2 2.9l-1.61-.02Zm9.48-7.66a2.54 2.54 0 1 0-2.54 2.54 2.54 2.54 0 0 0 2.54-2.54Zm-4.44 0a1.9 1.9 0 1 1 1.9 1.9 1.9 1.9 0 0 1-1.9-1.9Z" />
+	</svg>
+);
+
 

@@ -21,6 +21,7 @@ import {
 	SearchIcon,
 	SettingsIcon,
 	SlidersIcon,
+	SteamIcon,
 	TagIcon,
 	XIcon,
 } from "../icons/ConsoleIcons";
@@ -37,6 +38,9 @@ interface FilterBarProps {
 	onToggleStats: () => void;
 	onOpenAddModal: () => void;
 	onOpenSettings: () => void;
+	steamConfigured: boolean;
+	steamSyncing: boolean;
+	onQuickSteamSync: () => void;
 	familyCounts: Record<ConsoleFamilyId, number>;
 	subConsoleCounts: Record<string, number>;
 	decadeCounts: DecadeCount[];
@@ -64,6 +68,9 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 	onToggleStats,
 	onOpenAddModal,
 	onOpenSettings,
+	steamConfigured,
+	steamSyncing,
+	onQuickSteamSync,
 	familyCounts,
 	subConsoleCounts,
 	decadeCounts,
@@ -674,6 +681,20 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 					>
 						<BarChartIcon />
 					</button>
+
+					{/* Quick Steam Sync Button (only visible when Steam is configured) */}
+					{steamConfigured && (
+						<button
+							type="button"
+							className={`gvh-icon-btn ${steamSyncing ? "is-active is-spinning" : ""}`}
+							disabled={steamSyncing}
+							onClick={onQuickSteamSync}
+							title="Sincronizar horas e última sessão da Steam (jogos vinculados)"
+							aria-label="Sincronizar Steam"
+						>
+							<SteamIcon size={16} />
+						</button>
+					)}
 
 					{/* Direct Plugin Settings Shortcut */}
 					<button

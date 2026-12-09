@@ -44,6 +44,7 @@ export interface GameEditableFields {
 	rawgSlug: string;
 	rawgRating: number | null;
 	rawgRatingsCount: number | null;
+	steamAppId: number | null;
 	dataLancamento: string;
 	dev: string[];
 	pub: string[];
@@ -130,6 +131,12 @@ export const DEFAULT_FILTER_STATE: FilterState = {
 export interface GameVaultSettings {
 	rawgApiKey: string;
 	steamGridDbApiKey: string;
+	steamApiKey: string;
+	steamId: string;
+	steamResolvedId64: string;
+	steamProfileName: string;
+	steamLastSyncAt: string;
+	steamIgnoredAppIds: number[];
 	gamesFolder: string;
 	subfolderRule: SubfolderRule;
 	coversFolder: string;
@@ -160,6 +167,12 @@ export interface GameVaultSettings {
 export const DEFAULT_SETTINGS: GameVaultSettings = {
 	rawgApiKey: "",
 	steamGridDbApiKey: "",
+	steamApiKey: "",
+	steamId: "",
+	steamResolvedId64: "",
+	steamProfileName: "",
+	steamLastSyncAt: "",
+	steamIgnoredAppIds: [],
 	gamesFolder: "Jogos",
 	subfolderRule: "decade",
 	coversFolder: "assets/covers",
@@ -239,4 +252,40 @@ export interface SteamGridDbImage {
 	style: string;
 	score: number;
 	mime: string;
+}
+
+export interface SteamPlayerSummary {
+	steamId64: string;
+	personaName: string;
+	profileUrl: string;
+	avatarMedium: string;
+	communityVisibilityState: number;
+}
+
+export interface SteamOwnedGame {
+	appId: number;
+	name: string;
+	playtimeMinutes: number;
+	playtimeHours: number;
+	lastPlayedUnix: number;
+	lastPlayedIso: string;
+	imgIconUrl: string;
+}
+
+export interface SteamAchievementSummary {
+	appId: number;
+	hasAchievements: boolean;
+	total: number;
+	unlocked: number;
+	isCompleted: boolean;
+	lastUnlockIso: string;
+}
+
+export interface SteamConnectionTestResult {
+	ok: boolean;
+	message: string;
+	steamId64?: string;
+	personaName?: string;
+	ownedGamesCount?: number;
+	gameDetailsPrivate?: boolean;
 }
