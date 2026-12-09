@@ -555,6 +555,9 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 		settings.steamApiKey.trim() &&
 			(settings.steamResolvedId64.trim() || settings.steamId.trim())
 	);
+	const isSteamGame =
+		(form.steamAppId !== null && form.steamAppId > 0) ||
+		form.plataformas.some((p) => /^steam(\s+deck)?$/i.test(p.trim()));
 
 	const handleSyncSteamSingle = async () => {
 		if (!onSyncSteam) return;
@@ -646,9 +649,8 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 		? game.filePath.slice(0, game.filePath.lastIndexOf("/"))
 		: "/";
 
-	const hasCollectionInfo = Boolean(
-		form.midiaJogo || form.valorJogo !== null || form.valorPago !== null || form.dataCompra
-	);
+	const hasFinancialInfo = form.valorJogo !== null || form.valorPago !== null;
+	const hasCollectionInfo = Boolean(form.midiaJogo || form.dataCompra || hasFinancialInfo);
 
 	const posterHighlightClass = [
 		form.favorito ? "is-favorite" : "",
@@ -1115,44 +1117,48 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 
 								{/* 5. Collection & Financial Summary */}
 								{hasCollectionInfo && (
-									<div className="gvh-studio-panel">
-										<div className="gvh-panel-label">COLEÇÃO & COMPRA</div>
-										<div className="gvh-collection-display-grid">
-											{form.midiaJogo && (
-												<div className="gvh-coll-stat">
-													<span>Mídia</span>
-													<strong>{form.midiaJogo}</strong>
-												</div>
-											)}
-											{form.valorPago !== null && (
-												<div className="gvh-coll-stat">
-													<span>Valor pago</span>
-													<strong>{formatBRL(form.valorPago)}</strong>
-												</div>
-											)}
-											{form.valorJogo !== null && (
-												<div className="gvh-coll-stat">
-													<span>Valor original</span>
-													<strong>{formatBRL(form.valorJogo)}</strong>
-												</div>
-											)}
-											{savingsInfo && savingsInfo.diff > 0 && (
-												<div className="gvh-coll-stat is-savings">
-													<span>Economia</span>
-													<strong>
-														{formatBRL(savingsInfo.diff)} ({savingsInfo.pct}%)
-													</strong>
-												</div>
-											)}
-											{form.dataCompra && (
-												<div className="gvh-coll-stat">
-													<span>Comprado em</span>
-													<strong>
-														<CalendarIcon size={12} /> {formatIsoDatePt(form.dataCompra)}
-													</strong>
+									<div className="gvh-studio-panel gvh-collection-card">
+										<div className="gvh-panel-head gvh-coll-header">
+											<span className="gvh-panel-label">COLEÇÃO & COMPRA</span>
+											{(form.midiaJogo || form.dataCompra) && (
+												<div className="gvh-coll-meta-pills">
+													{form.midiaJogo && (
+														<span className="gvh-coll-meta-pill">Mídia {form.midiaJogo}</span>
+													)}
+													{form.dataCompra && (
+														<span className="gvh-coll-meta-pill is-date">
+															<CalendarIcon size={11} />
+															<span>Comprado em {formatIsoDatePt(form.dataCompra)}</span>
+														</span>
+													)}
 												</div>
 											)}
 										</div>
+										{hasFinancialInfo && (
+											<div className="gvh-collection-display-grid">
+												{form.valorPago !== null && (
+													<div className="gvh-coll-stat is-paid">
+														<span>Valor pago</span>
+														<strong>{formatBRL(form.valorPago)}</strong>
+													</div>
+												)}
+												{form.valorJogo !== null && (
+													<div className="gvh-coll-stat">
+														<span>Valor original</span>
+														<strong>{formatBRL(form.valorJogo)}</strong>
+													</div>
+												)}
+												{savingsInfo && savingsInfo.diff > 0 && (
+													<div className="gvh-coll-stat is-savings">
+														<span>Economia</span>
+														<strong>
+															<span>{formatBRL(savingsInfo.diff)}</span>
+															<em className="gvh-coll-pct">-{savingsInfo.pct}%</em>
+														</strong>
+													</div>
+												)}
+											</div>
+										)}
 									</div>
 								)}
 							</div>
@@ -2084,8 +2090,8 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 								</div>
 							)}
 
-							{/* Steam Web API Source Row */}
-							{(form.steamAppId !== null || steamConfigured || isEditing) && (
+							{/* Steam Web API Source Row (shown only for Steam games or notes already linked to Steam) */}
+							{isSteamGame && (
 								<div className="gvh-source-row gvh-source-row-steam">
 									<div className="gvh-source-status">
 										<div className={`gvh-source-state ${form.steamAppId ? "is-connected" : ""}`}>
@@ -2140,7 +2146,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 								</div>
 							)}
 
-							{isEditing && showSteamLinkBox && (
+							{isEditing && isSteamGame && showSteamLinkBox && (
 								<div className="gvh-relink-box">
 									<div className="gvh-inline-add">
 										<input

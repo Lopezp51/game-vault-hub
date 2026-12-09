@@ -3460,20 +3460,60 @@
 }
 
 /* Collection / Financial Display Card */
+.gvh-collection-card {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.gvh-coll-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	flex-wrap: wrap;
+	margin-bottom: 0 !important;
+}
+
+.gvh-coll-meta-pills {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex-wrap: wrap;
+}
+
+.gvh-coll-meta-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 3px 9px;
+	border-radius: 999px;
+	border: 1px solid var(--gvh-border);
+	background: var(--gvh-surface);
+	font-size: 11px;
+	font-weight: 600;
+	color: var(--text-muted);
+	white-space: nowrap;
+}
+
+.gvh-coll-meta-pill.is-date {
+	color: var(--text-normal);
+}
+
 .gvh-collection-display-grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+	grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
 	gap: 10px;
 }
 
 .gvh-coll-stat {
-	padding: 10px 12px;
+	padding: 11px 13px;
 	border-radius: 10px;
 	border: 1px solid var(--gvh-border);
 	background: var(--gvh-surface);
 	display: flex;
 	flex-direction: column;
-	gap: 3px;
+	gap: 4px;
 }
 
 .gvh-coll-stat span {
@@ -3483,11 +3523,17 @@
 }
 
 .gvh-coll-stat strong {
-	font-size: 14.5px;
+	font-size: 15px;
 	font-weight: 800;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
 	display: inline-flex;
 	align-items: center;
-	gap: 5px;
+	gap: 6px;
+}
+
+.gvh-coll-stat.is-paid strong {
+	color: var(--text-normal);
 }
 
 .gvh-coll-stat.is-savings {
@@ -3496,6 +3542,16 @@
 }
 
 .gvh-coll-stat.is-savings strong {
+	color: #4ade80;
+}
+
+.gvh-coll-pct {
+	font-style: normal;
+	font-size: 11px;
+	font-weight: 800;
+	padding: 2px 6px;
+	border-radius: 999px;
+	background: rgba(74, 222, 128, 0.18);
 	color: #4ade80;
 }
 
