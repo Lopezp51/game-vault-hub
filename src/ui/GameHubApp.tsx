@@ -23,6 +23,7 @@ import { StatsPanel } from "./components/StatsPanel";
 import { GameDetailModal } from "./components/GameDetailModal";
 import { AddGameModal } from "./components/AddGameModal";
 import { getFamilyDef } from "../data/consoles";
+import type { SteamSingleSyncResult } from "../data/steamSyncService";
 
 export interface GameHubAppProps {
 	games: GameRecord[];
@@ -43,6 +44,11 @@ export interface GameHubAppProps {
 	onOpenNote: (game: GameRecord) => void;
 	onTrashGame: (filePath: string) => Promise<void>;
 	onOpenSettings: () => void;
+	onQuickSteamSync: () => Promise<void>;
+	onSyncGameSteam: (
+		game: GameRecord,
+		explicitAppId?: number | null
+	) => Promise<SteamSingleSyncResult>;
 }
 
 export const GameHubApp: React.FC<GameHubAppProps> = ({
@@ -55,11 +61,14 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 	onOpenNote,
 	onTrashGame,
 	onOpenSettings,
+	onQuickSteamSync,
+	onSyncGameSteam,
 }) => {
 	const [filter, setFilter] = useState<FilterState>(DEFAULT_FILTER_STATE);
 	const [viewMode, setViewMode] = useState<ViewMode>(settings.defaultViewMode);
 	const [showShowcase, setShowShowcase] = useState<boolean>(settings.openInShowcase);
 	const [showStats, setShowStats] = useState(false);
+	const [steamSyncing, setSteamSyncing] = useState(false);
 	const [activeDetailPath, setActiveDetailPath] = useState<string | null>(null);
 	const [detailInitialTab, setDetailInitialTab] = useState<"geral" | "midia">("geral");
 	const [showAddModal, setShowAddModal] = useState(false);
@@ -149,6 +158,21 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 		setShowShowcase(false);
 	};
 
+	const steamConfigured = Boolean(
+		settings.steamApiKey.trim() &&
+			(settings.steamResolvedId64.trim() || settings.steamId.trim())
+	);
+
+	const handleQuickSteamSyncClick = async () => {
+		if (steamSyncing) return;
+		setSteamSyncing(true);
+		try {
+			await onQuickSteamSync();
+		} finally {
+			setSteamSyncing(false);
+		}
+	};
+
 	const activeScopeLabel = useMemo(() => {
 		if (filter.subConsole) return filter.subConsole;
 		if (filter.family !== "all") return getFamilyDef(filter.family).label;
@@ -180,6 +204,9 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 				onToggleStats={() => setShowStats((s) => !s)}
 				onOpenAddModal={() => setShowAddModal(true)}
 				onOpenSettings={onOpenSettings}
+				steamConfigured={steamConfigured}
+				steamSyncing={steamSyncing}
+				onQuickSteamSync={() => void handleQuickSteamSyncClick()}
 				familyCounts={familyCounts}
 				subConsoleCounts={subConsoleCounts}
 				decadeCounts={decadeCounts}
@@ -247,6 +274,7 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 					onOpenNote={onOpenNote}
 					onTrash={onTrashGame}
 					onQuickFilter={handleFilterFromModal}
+					onSyncSteam={onSyncGameSteam}
 				/>
 			)}
 

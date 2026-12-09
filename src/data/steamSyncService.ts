@@ -1,0 +1,468 @@
+import type GameVaultHubPlugin from "../main";
+import type {
+	GameEditableFields,
+	GameRecord,
+	SteamAchievementSummary,
+	SteamOwnedGame,
+} from "../types/game";
+import { createEmptyEditableFields } from "./frontmatterNormalizer";
+import {
+	getSteamCdnCoverUrls,
+	getSteamCdnHeroUrl,
+	getSteamOwnedGames,
+	getSteamPlayerAchievements,
+	resolveSteamId64,
+} from "../providers/steamProvider";
+import { getRawgGameDetails, searchRawgGames } from "../providers/rawgProvider";
+import {
+	getSteamGridDbVerticalGrids,
+	searchSteamGridDbGames,
+} from "../providers/steamGridDbProvider";
+import {
+	computeAchievementPatch,
+	computeSafeSteamPatch,
+	normalizeTitleForMatch,
+	planSteamSync,
+	type SteamSyncCandidate,
+	type SteamSyncPlan,
+} from "./steamSync";
+
+const sleep = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
+
+export interface SteamAnalyzeResult {
+	steamId64: string;
+	ownedGames: SteamOwnedGame[];
+	plan: SteamSyncPlan;
+}
+
+export interface SteamQuickSyncResult {
+	updatedCount: number;
+	linkedTotal: number;
+	autoMatchCount: number;
+	missingCount: number;
+}
+
+export interface SteamSingleSyncResult {
+	appId: number;
+	updated: boolean;
+	changes: string[];
+	playtimeHours: number;
+	lastPlayedIso: string;
+	achievements: SteamAchievementSummary | null;
+}
+
+export interface SteamAchievementCandidate {
+	game: GameRecord;
+	summary: SteamAchievementSummary;
+	patch: Partial<GameEditableFields>;
+	changes: string[];
+}
+
+export interface SteamImportItemResult {
+	appId: number;
+	name: string;
+	ok: boolean;
+	filePath?: string;
+	error?: string;
+}
+
+export class SteamSyncService {
+	private plugin: GameVaultHubPlugin;
+
+	constructor(plugin: GameVaultHubPlugin) {
+		this.plugin = plugin;
+	}
+
+	isConfigured(): boolean {
+		const s = this.plugin.settings;
+		return Boolean(s.steamApiKey.trim() && (s.steamResolvedId64.trim() || s.steamId.trim()));
+	}
+
+	private collectAllUsedMediaPaths(excludeFilePath?: string): string[] {
+		const used: string[] = [];
+		for (const g of this.plugin.indexService.getAllGames()) {
+			if (excludeFilePath && g.filePath === excludeFilePath) continue;
+			if (g.cover) used.push(g.cover);
+			if (g.hero) used.push(g.hero);
+		}
+		return used;
+	}
+
+	async ensureSteamId64(): Promise<string> {
+		const s = this.plugin.settings;
+		if (!s.steamApiKey.trim()) {
+			throw new Error("Configure sua Steam Web API Key em Configurações → Integrações.");
+		}
+		if (s.steamResolvedId64.trim() && /^\d{17}$/.test(s.steamResolvedId64.trim())) {
+			return s.steamResolvedId64.trim();
+		}
+		const resolved = await resolveSteamId64(s.steamId, s.steamApiKey);
+		this.plugin.settings.steamResolvedId64 = resolved;
+		await this.plugin.saveSettings();
+		return resolved;
+	}
+
+	async analyzeLibrary(): Promise<SteamAnalyzeResult> {
+		const steamId64 = await this.ensureSteamId64();
+		const { games: ownedGames, seemsPrivate } = await getSteamOwnedGames(
+			steamId64,
+			this.plugin.settings.steamApiKey
+		);
+		if (seemsPrivate) {
+			throw new Error(
+				'A biblioteca Steam retornou vazia. Verifique se "Detalhes do jogo" está como Público na sua conta Steam.'
+			);
+		}
+		const vaultGames = this.plugin.indexService.getAllGames();
+		const plan = planSteamSync(
+			vaultGames,
+			ownedGames,
+			this.plugin.settings.steamIgnoredAppIds
+		);
+		return { steamId64, ownedGames, plan };
+	}
+
+	async applySyncCandidates(candidates: SteamSyncCandidate[]): Promise<number> {
+		let updated = 0;
+		for (const item of candidates) {
+			if (Object.keys(item.patch).length === 0) continue;
+			await this.plugin.writerService.updateGame(item.game.filePath, item.patch);
+			updated++;
+		}
+		this.plugin.settings.steamLastSyncAt = new Date().toISOString();
+		await this.plugin.saveSettings();
+		this.plugin.refreshAllViews();
+		return updated;
+	}
+
+	async quickSyncLinkedGames(): Promise<SteamQuickSyncResult> {
+		const { plan } = await this.analyzeLibrary();
+		const updatedCount = await this.applySyncCandidates(plan.linkedUpdates);
+		return {
+			updatedCount,
+			linkedTotal: plan.alreadyLinkedCount,
+			autoMatchCount: plan.autoMatches.length,
+			missingCount: plan.missingFromVault.length,
+		};
+	}
+
+	async syncSingleGame(
+		game: GameRecord,
+		explicitAppId?: number | null
+	): Promise<SteamSingleSyncResult> {
+		const steamId64 = await this.ensureSteamId64();
+		const apiKey = this.plugin.settings.steamApiKey;
+		const { games: ownedGames, seemsPrivate } = await getSteamOwnedGames(steamId64, apiKey);
+		if (seemsPrivate) {
+			throw new Error(
+				'Não foi possível ler sua biblioteca Steam ("Detalhes do jogo" pode estar privado).'
+			);
+		}
+
+		let targetAppId = explicitAppId ?? game.steamAppId;
+		let owned = targetAppId
+			? ownedGames.find((g) => g.appId === targetAppId)
+			: undefined;
+
+		if (!owned && !targetAppId) {
+			const norm = normalizeTitleForMatch(game.title);
+			owned = ownedGames.find((g) => normalizeTitleForMatch(g.name) === norm);
+			if (owned) targetAppId = owned.appId;
+		}
+
+		if (!targetAppId) {
+			throw new Error(
+				`Não encontrei "${game.title}" na sua biblioteca Steam. Vincule o Steam AppID manualmente no modo Edição.`
+			);
+		}
+
+		const combinedPatch: Partial<GameEditableFields> = {};
+		const changes: string[] = [];
+
+		if (owned) {
+			const baseRes = computeSafeSteamPatch(game, owned, {
+				linkAppId: game.steamAppId !== owned.appId,
+				ensureSteamPlatform: true,
+			});
+			Object.assign(combinedPatch, baseRes.patch);
+			changes.push(...baseRes.changes);
+		} else if (game.steamAppId !== targetAppId) {
+			combinedPatch.steamAppId = targetAppId;
+			changes.push(`steam_appid: ${targetAppId}`);
+		}
+
+		let achievements: SteamAchievementSummary | null = null;
+		try {
+			achievements = await getSteamPlayerAchievements(steamId64, targetAppId, apiKey);
+			const achRes = computeAchievementPatch(game, achievements);
+			Object.assign(combinedPatch, achRes.patch);
+			changes.push(...achRes.changes);
+		} catch {
+			// Keep hours/session sync resilient even if achievements endpoint fails for an app
+		}
+
+		let updated = false;
+		if (Object.keys(combinedPatch).length > 0) {
+			await this.plugin.writerService.updateGame(game.filePath, combinedPatch);
+			updated = true;
+			this.plugin.scheduleRefreshAllViews();
+		}
+
+		return {
+			appId: targetAppId,
+			updated,
+			changes,
+			playtimeHours: owned?.playtimeHours ?? game.tempoJogadoHoras,
+			lastPlayedIso: owned?.lastPlayedIso ?? game.ultimaSessao,
+			achievements,
+		};
+	}
+
+	async checkAchievementsBatch(
+		onProgress?: (current: number, total: number, currentTitle: string) => void,
+		shouldCancel?: () => boolean
+	): Promise<{
+		checked: number;
+		candidates: SteamAchievementCandidate[];
+		cancelled: boolean;
+	}> {
+		const steamId64 = await this.ensureSteamId64();
+		const apiKey = this.plugin.settings.steamApiKey;
+		const eligible = this.plugin.indexService
+			.getAllGames()
+			.filter(
+				(g) =>
+					g.steamAppId !== null &&
+					g.steamAppId > 0 &&
+					g.tempoJogadoHoras > 0 &&
+					!g.platinado
+			)
+			.sort((a, b) => b.tempoJogadoHoras - a.tempoJogadoHoras);
+
+		const candidates: SteamAchievementCandidate[] = [];
+		let checked = 0;
+		let cancelled = false;
+
+		for (let i = 0; i < eligible.length; i++) {
+			if (shouldCancel?.()) {
+				cancelled = true;
+				break;
+			}
+			const game = eligible[i];
+			onProgress?.(i + 1, eligible.length, game.title);
+			try {
+				const summary = await getSteamPlayerAchievements(
+					steamId64,
+					game.steamAppId as number,
+					apiKey
+				);
+				checked++;
+				if (summary.isCompleted) {
+					const res = computeAchievementPatch(game, summary);
+					if (res.hasChanges) {
+						candidates.push({
+							game,
+							summary,
+							patch: res.patch,
+							changes: res.changes,
+						});
+					}
+				}
+			} catch {
+				checked++;
+			}
+			if (i < eligible.length - 1 && !shouldCancel?.()) {
+				await sleep(350);
+			}
+		}
+
+		return { checked, candidates, cancelled };
+	}
+
+	async applyAchievementCandidates(
+		candidates: SteamAchievementCandidate[]
+	): Promise<number> {
+		let updated = 0;
+		for (const item of candidates) {
+			if (Object.keys(item.patch).length === 0) continue;
+			await this.plugin.writerService.updateGame(item.game.filePath, item.patch);
+			updated++;
+		}
+		this.plugin.settings.steamLastSyncAt = new Date().toISOString();
+		await this.plugin.saveSettings();
+		this.plugin.refreshAllViews();
+		return updated;
+	}
+
+	private async downloadFirstAvailableImage(
+		urls: string[],
+		title: string,
+		kind: "cover" | "hero",
+		targetNotePath: string
+	): Promise<string> {
+		const used = this.collectAllUsedMediaPaths();
+		for (const url of urls) {
+			if (!url) continue;
+			try {
+				return await this.plugin.writerService.downloadImageToVault(url, title, kind, {
+					noteFilePath: targetNotePath,
+					usedByOtherNotes: used,
+					avoidOverwriteExisting: true,
+				});
+			} catch {
+				// Try next fallback URL
+			}
+		}
+		return "";
+	}
+
+	/**
+	 * Hybrid fast import:
+	 * 1. Enrich metadata via RAWG (when API key is configured, safe fallback if missing/fails).
+	 * 2. Download vertical 600x900 cover & hero from official Steam CDN, with SteamGridDB / RAWG fallback.
+	 */
+	async importSteamGames(
+		ownedGames: SteamOwnedGame[],
+		onProgress?: (current: number, total: number, currentTitle: string) => void,
+		shouldCancel?: () => boolean
+	): Promise<SteamImportItemResult[]> {
+		const settings = this.plugin.settings;
+		const results: SteamImportItemResult[] = [];
+
+		for (let i = 0; i < ownedGames.length; i++) {
+			if (shouldCancel?.()) break;
+			const owned = ownedGames[i];
+			onProgress?.(i + 1, ownedGames.length, owned.name);
+
+			try {
+				const fields: GameEditableFields = {
+					...createEmptyEditableFields(),
+					title: owned.name,
+					status: "Backlog",
+					plataformas: ["PC", "Steam"],
+					midiaJogo: "Digital",
+					steamAppId: owned.appId,
+					tempoJogadoHoras: owned.playtimeHours,
+					ultimaSessao: owned.lastPlayedIso,
+				};
+
+				let description: string | undefined;
+				let rawgBackground: string | null = null;
+
+				// 1. Optional RAWG metadata enrichment
+				if (settings.rawgApiKey.trim()) {
+					try {
+						const matches = await searchRawgGames(owned.name, settings.rawgApiKey, 5);
+						const targetNorm = normalizeTitleForMatch(owned.name);
+						const best =
+							matches.find((m) => normalizeTitleForMatch(m.name) === targetNorm) ??
+							matches[0];
+						if (best) {
+							const details = await getRawgGameDetails(best.id, settings.rawgApiKey);
+							fields.dataLancamento = details.released;
+							fields.generos = details.genres;
+							fields.modo = details.inferredMode;
+							fields.metacritic = details.metacritic;
+							fields.tempoEstimadoHoras = details.playtime;
+							fields.rawgId = details.id;
+							fields.rawgSlug = details.slug;
+							fields.rawgRating = details.rating > 0 ? details.rating : null;
+							fields.rawgRatingsCount =
+								details.ratingsCount > 0 ? details.ratingsCount : null;
+							fields.dev = details.developers;
+							fields.pub = details.publishers;
+							description = details.descriptionRaw;
+							rawgBackground = details.backgroundImage;
+						}
+					} catch {
+						// Safe fallback: continue creating the Steam note even if RAWG fails
+					}
+				}
+
+				const targetNotePath =
+					await this.plugin.writerService.resolveNewNotePath(fields);
+
+				// 2. Vertical 600x900 cover: Steam CDN first -> SteamGridDB fallback -> RAWG background
+				let coverPath = await this.downloadFirstAvailableImage(
+					getSteamCdnCoverUrls(owned.appId),
+					fields.title,
+					"cover",
+					targetNotePath
+				);
+
+				if (!coverPath && settings.steamGridDbApiKey.trim()) {
+					try {
+						const sgdbGames = await searchSteamGridDbGames(
+							owned.name,
+							settings.steamGridDbApiKey
+						);
+						if (sgdbGames.length > 0) {
+							const grids = await getSteamGridDbVerticalGrids(
+								sgdbGames[0].id,
+								settings.steamGridDbApiKey
+							);
+							if (grids.length > 0) {
+								coverPath = await this.downloadFirstAvailableImage(
+									[grids[0].url],
+									fields.title,
+									"cover",
+									targetNotePath
+								);
+							}
+						}
+					} catch {
+						// Ignore SteamGridDB fallback failure
+					}
+				}
+
+				if (!coverPath && rawgBackground) {
+					coverPath = await this.downloadFirstAvailableImage(
+						[rawgBackground],
+						fields.title,
+						"cover",
+						targetNotePath
+					);
+				}
+
+				if (coverPath) fields.cover = coverPath;
+
+				// 3. Optional Steam CDN hero banner
+				const heroPath = await this.downloadFirstAvailableImage(
+					[getSteamCdnHeroUrl(owned.appId)],
+					fields.title,
+					"hero",
+					targetNotePath
+				);
+				if (heroPath) fields.hero = heroPath;
+
+				const createdFile = await this.plugin.writerService.createGameNote(
+					fields,
+					description,
+					targetNotePath
+				);
+				results.push({
+					appId: owned.appId,
+					name: owned.name,
+					ok: true,
+					filePath: createdFile.path,
+				});
+			} catch (err) {
+				results.push({
+					appId: owned.appId,
+					name: owned.name,
+					ok: false,
+					error: err instanceof Error ? err.message : "Erro ao importar jogo.",
+				});
+			}
+
+			if (i < ownedGames.length - 1 && !shouldCancel?.()) {
+				await sleep(250);
+			}
+		}
+
+		this.plugin.settings.steamLastSyncAt = new Date().toISOString();
+		await this.plugin.saveSettings();
+		this.plugin.refreshAllViews();
+		return results;
+	}
+}

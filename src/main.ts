@@ -1,9 +1,10 @@
-import { Plugin, TFolder, debounce } from "obsidian";
+import { Notice, Plugin, TFolder, debounce } from "obsidian";
 import type { GameVaultSettings } from "./types/game";
 import { DEFAULT_SETTINGS } from "./types/game";
 import { normalizeSettings } from "./data/settingsHelpers";
 import { GameIndexService } from "./data/vaultIndex";
 import { GameWriterService } from "./data/gameWriter";
+import { SteamSyncService } from "./data/steamSyncService";
 import { GameHubView, VIEW_TYPE_GAME_HUB } from "./ui/GameHubView";
 import { GameVaultSettingTab } from "./settings/SettingsTab";
 
@@ -11,6 +12,7 @@ export default class GameVaultHubPlugin extends Plugin {
 	settings: GameVaultSettings = { ...DEFAULT_SETTINGS };
 	indexService!: GameIndexService;
 	writerService!: GameWriterService;
+	steamSyncService!: SteamSyncService;
 	scheduleRefreshAllViews!: () => void;
 
 	async onload(): Promise<void> {
@@ -18,6 +20,7 @@ export default class GameVaultHubPlugin extends Plugin {
 
 		this.indexService = new GameIndexService(this.app, () => this.settings);
 		this.writerService = new GameWriterService(this.app, () => this.settings);
+		this.steamSyncService = new SteamSyncService(this);
 
 		this.scheduleRefreshAllViews = debounce(
 			() => {
@@ -48,6 +51,14 @@ export default class GameVaultHubPlugin extends Plugin {
 			callback: async () => {
 				const view = await this.activateHubView();
 				view?.triggerAddModal();
+			},
+		});
+
+		this.addCommand({
+			id: "sync-steam",
+			name: "Sincronizar Steam (horas e última sessão)",
+			callback: () => {
+				void this.runQuickSteamSyncWithNotice();
 			},
 		});
 
@@ -98,6 +109,37 @@ export default class GameVaultHubPlugin extends Plugin {
 		this.settings = normalizeSettings(this.settings);
 		await this.saveData(this.settings);
 		this.refreshAllViews();
+	}
+
+	async runQuickSteamSyncWithNotice(): Promise<void> {
+		if (!this.steamSyncService.isConfigured()) {
+			new Notice(
+				"Configure sua Steam Web API Key e SteamID em Configurações → Game Vault Hub → Integrações.",
+				5000
+			);
+			return;
+		}
+		new Notice("Sincronizando horas e sessões da Steam...", 2500);
+		try {
+			const res = await this.steamSyncService.quickSyncLinkedGames();
+			const parts: string[] = [];
+			if (res.updatedCount > 0) {
+				parts.push(`${res.updatedCount} nota(s) atualizada(s)`);
+			} else if (res.linkedTotal > 0) {
+				parts.push(`${res.linkedTotal} jogo(s) vinculados já em dia`);
+			} else {
+				parts.push("Nenhum jogo vinculado ainda");
+			}
+			if (res.autoMatchCount > 0) {
+				parts.push(`${res.autoMatchCount} prontos para vincular em Configurações → Integrações`);
+			}
+			new Notice(`Steam: ${parts.join(" · ")}.`, 5500);
+		} catch (err) {
+			new Notice(
+				err instanceof Error ? err.message : "Erro ao sincronizar com a Steam.",
+				5500
+			);
+		}
 	}
 
 	openSettings(): void {
