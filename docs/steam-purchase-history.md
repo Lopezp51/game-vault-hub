@@ -139,6 +139,17 @@ Este guia mostra como exportar **100% do seu histórico de compras da Steam** di
 
 ---
 
+## Como importar direto no Game Vault Hub (sem script manual)
+
+A partir da versão `0.7.0`, o plugin já possui o **Importador Assistido de Compras** nativo:
+
+1. No Obsidian, abra **Configurações → Game Vault Hub → Integrações → Compras & Recibos**.
+2. Carregue `steam_purchase_history.json` (campo 1) e, opcionalmente, `steam_receipts.json` (campo 2).
+3. Revise o preview interativo (matches exatos já vêm marcados, reembolsos/presentes/mercado são filtrados automaticamente e notas exclusivas de console ficam protegidas) e clique em **Aplicar**.
+4. Também aceita listas JSON genéricas de outras lojas (PSN, Nuuvem, Epic, GOG) no formato `[{"title": "Alan Wake 2", "valor_pago": 129.9, "data_compra": "2025-11-28", "plataforma": "PS5"}]`.
+
+---
+
 ## Como ler os dados extraídos e atualizar suas notas `.md`
 
 Dentro de `steam_receipts.json`, cada recibo traz as linhas no formato exato entre `"Comprado em:"` e `"Subtotal"`:
