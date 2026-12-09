@@ -153,6 +153,11 @@ const PlayingCapsuleCard: React.FC<CapsuleCardProps> = ({ game, onOpenDetail }) 
 								<ClockIcon size={11} /> {formatHoursCompact(game.tempoJogadoHoras)}
 							</span>
 						)}
+						{game.steamPlaytime2WeeksHours !== null && game.steamPlaytime2WeeksHours > 0 && (
+							<span className="gvh-14d-pill" title="Tempo jogado na Steam nos últimos 14 dias">
+								14d: {formatHoursCompact(game.steamPlaytime2WeeksHours)}
+							</span>
+						)}
 						{game.ultimaSessao && (
 							<span className="gvh-capsule-date">• {formatShortIsoPt(game.ultimaSessao)}</span>
 						)}
@@ -185,6 +190,11 @@ const PlayingCapsuleCard: React.FC<CapsuleCardProps> = ({ game, onOpenDetail }) 
 								</span>
 							) : (
 								<span className="gvh-capsule-date">Recém iniciado</span>
+							)}
+							{game.steamPlaytime2WeeksHours !== null && game.steamPlaytime2WeeksHours > 0 && (
+								<span className="gvh-14d-pill" title="Tempo jogado na Steam nos últimos 14 dias">
+									14d: {formatHoursCompact(game.steamPlaytime2WeeksHours)}
+								</span>
 							)}
 							{game.ultimaSessao && (
 								<span className="gvh-capsule-date">Sessão {formatShortIsoPt(game.ultimaSessao)}</span>
@@ -577,6 +587,11 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 									{spot.tempoJogadoHoras > 0 && (
 										<span style={{ color: spotPlaytime.color, fontWeight: 700 }}>
 											• <ClockIcon size={12} /> {formatHoursCompact(spot.tempoJogadoHoras)}
+										</span>
+									)}
+									{spot.steamPlaytime2WeeksHours !== null && spot.steamPlaytime2WeeksHours > 0 && (
+										<span className="gvh-14d-pill" title="Horas nos últimos 14 dias na Steam">
+											🔥 14d: {formatHoursCompact(spot.steamPlaytime2WeeksHours)}
 										</span>
 									)}
 									{spot.nota !== null && (

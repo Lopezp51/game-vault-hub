@@ -1,6 +1,7 @@
 import type { ConsoleFamilyId, FilterState, GameRecord } from "../types/game";
 import { CONSOLE_FAMILIES, getFamilyDef, isLiveServiceGame } from "./consoles";
 import { UNKNOWN_DECADE } from "./frontmatterNormalizer";
+import { isAlmostPlatinumGame } from "./steamSync";
 
 function normalizeSearchText(text: string): string {
 	return text
@@ -17,6 +18,7 @@ export function countActiveAdvancedFilters(filter: FilterState): number {
 	if (filter.midia) count++;
 	if (filter.onlyFavorites) count++;
 	if (filter.onlyPlatinum) count++;
+	if (filter.onlyAlmostPlatinum) count++;
 	if (filter.onlyLiveService) count++;
 	if (filter.onlyMissingCover) count++;
 	if (filter.onlyMissingRating) count++;
@@ -78,6 +80,7 @@ export function matchesNonConsoleFilters(game: GameRecord, filter: FilterState):
 
 	if (filter.onlyFavorites && !game.favorito) return false;
 	if (filter.onlyPlatinum && !game.platinado) return false;
+	if (filter.onlyAlmostPlatinum && !isAlmostPlatinumGame(game)) return false;
 	if (filter.onlyLiveService && !isLiveServiceGame(game)) return false;
 	if (filter.onlyMissingCover && Boolean(game.coverUrl || game.cover)) return false;
 	if (filter.onlyMissingRating && game.nota !== null) return false;

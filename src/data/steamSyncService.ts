@@ -4,9 +4,11 @@ import type {
 	GameRecord,
 	SteamAchievementSummary,
 	SteamOwnedGame,
+	SteamReviewSummary,
 } from "../types/game";
 import { createEmptyEditableFields } from "./frontmatterNormalizer";
 import {
+	getSteamAppReviews,
 	getSteamCdnCoverUrls,
 	getSteamCdnHeroUrl,
 	getSteamOwnedGames,
@@ -21,6 +23,7 @@ import {
 import {
 	computeAchievementPatch,
 	computeSafeSteamPatch,
+	computeSteamReviewPatch,
 	normalizeTitleForMatch,
 	planSteamSync,
 	type SteamSyncCandidate,
@@ -47,13 +50,17 @@ export interface SteamSingleSyncResult {
 	updated: boolean;
 	changes: string[];
 	playtimeHours: number;
+	playtime2WeeksHours: number | null;
 	lastPlayedIso: string;
+	detectedSteamDeck: boolean;
 	achievements: SteamAchievementSummary | null;
+	review: SteamReviewSummary | null;
 }
 
 export interface SteamAchievementCandidate {
 	game: GameRecord;
-	summary: SteamAchievementSummary;
+	summary: SteamAchievementSummary | null;
+	review: SteamReviewSummary | null;
 	patch: Partial<GameEditableFields>;
 	changes: string[];
 }
@@ -192,6 +199,7 @@ export class SteamSyncService {
 		}
 
 		let achievements: SteamAchievementSummary | null = null;
+		let review: SteamReviewSummary | null = null;
 		try {
 			achievements = await getSteamPlayerAchievements(steamId64, targetAppId, apiKey);
 			const achRes = computeAchievementPatch(game, achievements);
@@ -199,6 +207,15 @@ export class SteamSyncService {
 			changes.push(...achRes.changes);
 		} catch {
 			// Keep hours/session sync resilient even if achievements endpoint fails for an app
+		}
+
+		try {
+			review = await getSteamAppReviews(targetAppId);
+			const revRes = computeSteamReviewPatch(game, review);
+			Object.assign(combinedPatch, revRes.patch);
+			changes.push(...revRes.changes);
+		} catch {
+			// Keep sync resilient even if Steam store reviews endpoint is unavailable
 		}
 
 		let updated = false;
@@ -213,14 +230,22 @@ export class SteamSyncService {
 			updated,
 			changes,
 			playtimeHours: owned?.playtimeHours ?? game.tempoJogadoHoras,
+			playtime2WeeksHours: owned
+				? owned.playtime2WeeksHours > 0
+					? owned.playtime2WeeksHours
+					: null
+				: game.steamPlaytime2WeeksHours,
 			lastPlayedIso: owned?.lastPlayedIso ?? game.ultimaSessao,
+			detectedSteamDeck: Boolean(owned && owned.playtimeDeckMinutes > 0),
 			achievements,
+			review,
 		};
 	}
 
 	async checkAchievementsBatch(
 		onProgress?: (current: number, total: number, currentTitle: string) => void,
-		shouldCancel?: () => boolean
+		shouldCancel?: () => boolean,
+		options?: { includeReviews?: boolean; includeAllLinked?: boolean }
 	): Promise<{
 		checked: number;
 		candidates: SteamAchievementCandidate[];
@@ -228,14 +253,16 @@ export class SteamSyncService {
 	}> {
 		const steamId64 = await this.ensureSteamId64();
 		const apiKey = this.plugin.settings.steamApiKey;
+		const includeReviews = options?.includeReviews !== false;
+		const includeAllLinked = options?.includeAllLinked === true;
+
 		const eligible = this.plugin.indexService
 			.getAllGames()
 			.filter(
 				(g) =>
 					g.steamAppId !== null &&
 					g.steamAppId > 0 &&
-					g.tempoJogadoHoras > 0 &&
-					!g.platinado
+					(includeAllLinked || g.tempoJogadoHoras > 0 || (includeReviews && g.steamReviewPercent === null))
 			)
 			.sort((a, b) => b.tempoJogadoHoras - a.tempoJogadoHoras);
 
@@ -249,30 +276,53 @@ export class SteamSyncService {
 				break;
 			}
 			const game = eligible[i];
+			const appId = game.steamAppId as number;
 			onProgress?.(i + 1, eligible.length, game.title);
-			try {
-				const summary = await getSteamPlayerAchievements(
-					steamId64,
-					game.steamAppId as number,
-					apiKey
-				);
-				checked++;
-				if (summary.isCompleted) {
-					const res = computeAchievementPatch(game, summary);
-					if (res.hasChanges) {
-						candidates.push({
-							game,
-							summary,
-							patch: res.patch,
-							changes: res.changes,
-						});
+
+			const combinedPatch: Partial<GameEditableFields> = {};
+			const combinedChanges: string[] = [];
+			let summary: SteamAchievementSummary | null = null;
+			let review: SteamReviewSummary | null = null;
+
+			if (game.tempoJogadoHoras > 0 || includeAllLinked) {
+				try {
+					summary = await getSteamPlayerAchievements(steamId64, appId, apiKey);
+					const achRes = computeAchievementPatch(game, summary);
+					if (achRes.hasChanges) {
+						Object.assign(combinedPatch, achRes.patch);
+						combinedChanges.push(...achRes.changes);
 					}
+				} catch {
+					// Continue even if an app has private/unavailable achievements
 				}
-			} catch {
-				checked++;
 			}
+
+			if (includeReviews) {
+				try {
+					review = await getSteamAppReviews(appId);
+					const revRes = computeSteamReviewPatch(game, review);
+					if (revRes.hasChanges) {
+						Object.assign(combinedPatch, revRes.patch);
+						combinedChanges.push(...revRes.changes);
+					}
+				} catch {
+					// Continue even if Steam Store reviews endpoint fails
+				}
+			}
+
+			checked++;
+			if (combinedChanges.length > 0) {
+				candidates.push({
+					game,
+					summary,
+					review,
+					patch: combinedPatch,
+					changes: combinedChanges,
+				});
+			}
+
 			if (i < eligible.length - 1 && !shouldCancel?.()) {
-				await sleep(350);
+				await sleep(320);
 			}
 		}
 
@@ -335,16 +385,34 @@ export class SteamSyncService {
 			onProgress?.(i + 1, ownedGames.length, owned.name);
 
 			try {
+				const platforms = ["PC", "Steam"];
+				if ((owned.playtimeDeckMinutes ?? 0) > 0) {
+					platforms.push("Steam Deck");
+				}
 				const fields: GameEditableFields = {
 					...createEmptyEditableFields(),
 					title: owned.name,
-					status: "Backlog",
-					plataformas: ["PC", "Steam"],
+					status: (owned.playtime2WeeksMinutes ?? 0) > 0 ? "Jogando" : "Backlog",
+					plataformas: platforms,
 					midiaJogo: "Digital",
 					steamAppId: owned.appId,
 					tempoJogadoHoras: owned.playtimeHours,
+					steamPlaytime2WeeksHours:
+						owned.playtime2WeeksHours > 0 ? owned.playtime2WeeksHours : null,
 					ultimaSessao: owned.lastPlayedIso,
 				};
+
+				// Optional Steam Community reviews during import
+				try {
+					const review = await getSteamAppReviews(owned.appId);
+					if (review && review.totalReviews > 0) {
+						fields.steamReviewPercent = review.percent;
+						fields.steamReviewDesc = review.descriptionPt;
+						fields.steamReviewCount = review.totalReviews;
+					}
+				} catch {
+					// Safe fallback
+				}
 
 				let description: string | undefined;
 				let rawgBackground: string | null = null;

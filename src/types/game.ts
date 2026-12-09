@@ -45,6 +45,12 @@ export interface GameEditableFields {
 	rawgRating: number | null;
 	rawgRatingsCount: number | null;
 	steamAppId: number | null;
+	steamReviewPercent: number | null;
+	steamReviewDesc: string;
+	steamReviewCount: number | null;
+	steamAchievementsUnlocked: number | null;
+	steamAchievementsTotal: number | null;
+	steamPlaytime2WeeksHours: number | null;
 	dataLancamento: string;
 	dev: string[];
 	pub: string[];
@@ -96,6 +102,7 @@ export interface FilterState {
 	tag: string | null;
 	onlyFavorites: boolean;
 	onlyPlatinum: boolean;
+	onlyAlmostPlatinum: boolean;
 	onlyLiveService: boolean;
 	onlyMissingCover: boolean;
 	onlyMissingRating: boolean;
@@ -120,6 +127,7 @@ export const DEFAULT_FILTER_STATE: FilterState = {
 	tag: null,
 	onlyFavorites: false,
 	onlyPlatinum: false,
+	onlyAlmostPlatinum: false,
 	onlyLiveService: false,
 	onlyMissingCover: false,
 	onlyMissingRating: false,
@@ -267,6 +275,10 @@ export interface SteamOwnedGame {
 	name: string;
 	playtimeMinutes: number;
 	playtimeHours: number;
+	playtime2WeeksMinutes: number;
+	playtime2WeeksHours: number;
+	playtimeDeckMinutes: number;
+	playtimeDeckHours: number;
 	lastPlayedUnix: number;
 	lastPlayedIso: string;
 	imgIconUrl: string;
@@ -277,8 +289,20 @@ export interface SteamAchievementSummary {
 	hasAchievements: boolean;
 	total: number;
 	unlocked: number;
+	percent: number;
 	isCompleted: boolean;
+	firstUnlockIso: string;
 	lastUnlockIso: string;
+}
+
+export interface SteamReviewSummary {
+	appId: number;
+	totalReviews: number;
+	totalPositive: number;
+	totalNegative: number;
+	percent: number;
+	reviewScore: number;
+	descriptionPt: string;
 }
 
 export interface SteamConnectionTestResult {

@@ -26,7 +26,12 @@ import {
 } from "../../data/consoles";
 import { getTodayIsoDate } from "../../data/frontmatterNormalizer";
 import { getRawgGameDetails, searchRawgGames } from "../../providers/rawgProvider";
-import { getSteamStoreUrl, parseSteamAppIdInput } from "../../providers/steamProvider";
+import {
+	getSteamAppReviews,
+	getSteamReviewColor,
+	getSteamStoreUrl,
+	parseSteamAppIdInput,
+} from "../../providers/steamProvider";
 import type { SteamSingleSyncResult } from "../../data/steamSyncService";
 import {
 	getSteamGridDbHeroes,
@@ -93,6 +98,12 @@ function toEditable(game: GameRecord): GameEditableFields {
 		rawgRating: game.rawgRating,
 		rawgRatingsCount: game.rawgRatingsCount,
 		steamAppId: game.steamAppId,
+		steamReviewPercent: game.steamReviewPercent,
+		steamReviewDesc: game.steamReviewDesc,
+		steamReviewCount: game.steamReviewCount,
+		steamAchievementsUnlocked: game.steamAchievementsUnlocked,
+		steamAchievementsTotal: game.steamAchievementsTotal,
+		steamPlaytime2WeeksHours: game.steamPlaytime2WeeksHours,
 		dataLancamento: game.dataLancamento,
 		dev: [...game.dev],
 		pub: [...game.pub],
@@ -502,6 +513,22 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 			}
 			const details = await getRawgGameDetails(targetId, apiKey);
 			await applyRawgDetails(details, mode);
+			if (form.steamAppId && form.steamAppId > 0) {
+				try {
+					const rev = await getSteamAppReviews(form.steamAppId);
+					if (rev && rev.totalReviews > 0) {
+						const revPatch: Partial<GameEditableFields> = {
+							steamReviewPercent: rev.percent,
+							steamReviewDesc: rev.descriptionPt,
+							steamReviewCount: rev.totalReviews,
+						};
+						setForm((prev) => ({ ...prev, ...revPatch }));
+						await onSave(game.filePath, revPatch);
+					}
+				} catch {
+					// Keep RAWG refresh resilient if Steam reviews endpoint fails
+				}
+			}
 		} catch (err) {
 			new Notice(err instanceof Error ? err.message : "Erro ao atualizar dados no RAWG.");
 		} finally {
@@ -569,20 +596,44 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 		setSteamSyncing(true);
 		try {
 			const res = await onSyncSteam(game, form.steamAppId);
-			setForm((prev) => ({
-				...prev,
-				steamAppId: res.appId,
-				tempoJogadoHoras: Math.max(prev.tempoJogadoHoras, res.playtimeHours),
-				ultimaSessao:
-					res.lastPlayedIso && (!prev.ultimaSessao || res.lastPlayedIso > prev.ultimaSessao)
-						? res.lastPlayedIso
-						: prev.ultimaSessao,
-				platinado: prev.platinado || Boolean(res.achievements?.isCompleted),
-				status:
-					!prev.status.trim() && res.achievements?.isCompleted
-						? "Finalizado"
-						: prev.status,
-			}));
+			setForm((prev) => {
+				const nextPlatforms =
+					res.detectedSteamDeck &&
+					!prev.plataformas.some((p) => p.trim().toLowerCase() === "steam deck")
+						? [...prev.plataformas, "Steam Deck"]
+						: prev.plataformas;
+				return {
+					...prev,
+					steamAppId: res.appId,
+					plataformas: nextPlatforms,
+					tempoJogadoHoras: Math.max(prev.tempoJogadoHoras, res.playtimeHours),
+					steamPlaytime2WeeksHours: res.playtime2WeeksHours,
+					ultimaSessao:
+						res.lastPlayedIso && (!prev.ultimaSessao || res.lastPlayedIso > prev.ultimaSessao)
+							? res.lastPlayedIso
+							: prev.ultimaSessao,
+					dataInicio:
+						!prev.dataInicio.trim() && res.achievements?.firstUnlockIso
+							? res.achievements.firstUnlockIso
+							: prev.dataInicio,
+					steamAchievementsUnlocked:
+						res.achievements && res.achievements.hasAchievements
+							? res.achievements.unlocked
+							: prev.steamAchievementsUnlocked,
+					steamAchievementsTotal:
+						res.achievements && res.achievements.hasAchievements
+							? res.achievements.total
+							: prev.steamAchievementsTotal,
+					steamReviewPercent: res.review ? res.review.percent : prev.steamReviewPercent,
+					steamReviewDesc: res.review ? res.review.descriptionPt : prev.steamReviewDesc,
+					steamReviewCount: res.review ? res.review.totalReviews : prev.steamReviewCount,
+					platinado: prev.platinado || Boolean(res.achievements?.isCompleted),
+					status:
+						!prev.status.trim() && res.achievements?.isCompleted
+							? "Finalizado"
+							: prev.status,
+				};
+			});
 			setSteamAppIdInput(String(res.appId));
 
 			const achSummary =
@@ -984,11 +1035,15 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 										>
 											{form.tempoJogadoHoras > 0 ? `${form.tempoJogadoHoras}h` : "0h"}
 										</strong>
-										{form.tempoEstimadoHoras !== null && form.tempoEstimadoHoras > 0 && (
+										{form.steamPlaytime2WeeksHours !== null && form.steamPlaytime2WeeksHours > 0 ? (
+											<span className="gvh-display-sub-val is-recent-14d">
+												🔥 {form.steamPlaytime2WeeksHours}h nos últimos 14d
+											</span>
+										) : form.tempoEstimadoHoras !== null && form.tempoEstimadoHoras > 0 ? (
 											<span className="gvh-display-sub-val">
 												Média RAWG: ~{form.tempoEstimadoHoras}h
 											</span>
-										)}
+										) : null}
 									</div>
 
 									<div className="gvh-display-kpi">
@@ -1013,6 +1068,40 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 										) : null}
 									</div>
 								</div>
+
+								{/* 1b. Steam Achievements Progress Bar (when synced) */}
+								{form.steamAchievementsTotal !== null && form.steamAchievementsTotal > 0 && (() => {
+									const unlocked = Math.max(0, form.steamAchievementsUnlocked ?? 0);
+									const total = form.steamAchievementsTotal;
+									const pct = Math.min(100, Math.round((unlocked / total) * 100));
+									const toneClass =
+										pct >= 100 ? "is-complete" : pct >= 80 ? "is-almost" : "is-normal";
+									return (
+										<div className={`gvh-studio-panel gvh-ach-progress-panel ${toneClass}`}>
+											<div className="gvh-ach-progress-head">
+												<span className="gvh-ach-progress-title">
+													<TrophyIcon size={13} />
+													<span>CONQUISTAS STEAM</span>
+													{pct >= 80 && pct < 100 && (
+														<span className="gvh-ach-almost-pill">Quase platinado</span>
+													)}
+												</span>
+												<div className="gvh-ach-progress-nums">
+													<span>
+														{unlocked} / {total}
+													</span>
+													<strong>{pct}%</strong>
+												</div>
+											</div>
+											<div className="gvh-ach-progress-track">
+												<div
+													className="gvh-ach-progress-fill"
+													style={{ width: `${pct}%` }}
+												/>
+											</div>
+										</div>
+									);
+								})()}
 
 								{/* 2. Platforms & Genres side-by-side (compact 2-col card, pure read-only!) */}
 								{(form.plataformas.length > 0 || form.generos.length > 0) && (
@@ -1918,6 +2007,32 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 									</div>
 								</div>
 							</div>
+
+							{form.steamReviewPercent !== null && (
+								<div
+									className="gvh-steam-review-row"
+									style={
+										{
+											"--gvh-steam-rev-color": getSteamReviewColor(form.steamReviewPercent),
+										} as React.CSSProperties
+									}
+								>
+									<div className="gvh-steam-review-left">
+										<span className="gvh-steam-rev-badge">
+											<SteamIcon size={11} />
+											<strong>{form.steamReviewPercent}%</strong>
+										</span>
+										<div className="gvh-steam-rev-text">
+											<strong>{form.steamReviewDesc || "Análises Steam"}</strong>
+											{form.steamReviewCount !== null && form.steamReviewCount > 0 && (
+												<span>
+													{form.steamReviewCount.toLocaleString("pt-BR")} avaliações
+												</span>
+											)}
+										</div>
+									</div>
+								</div>
+							)}
 						</div>
 
 						{/* Clickable Franchise / Dev / Pub Quick Filters (hidden if all empty in Display mode!) */}
