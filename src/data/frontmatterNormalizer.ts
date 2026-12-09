@@ -141,6 +141,12 @@ export function normalizeFrontmatterToGame(
 		rawgRating: parseNullableNumber(fm.rawg_rating),
 		rawgRatingsCount: parseNullableNumber(fm.rawg_ratings_count),
 		steamAppId: parseNullableNumber(fm.steam_appid),
+		steamReviewPercent: parseNullableNumber(fm.steam_review_percent),
+		steamReviewDesc: parseCleanString(fm.steam_review_desc),
+		steamReviewCount: parseNullableNumber(fm.steam_review_count),
+		steamAchievementsUnlocked: parseNullableNumber(fm.steam_conquistas_desbloqueadas),
+		steamAchievementsTotal: parseNullableNumber(fm.steam_conquistas_total),
+		steamPlaytime2WeeksHours: parseNullableNumber(fm.steam_horas_14d),
 		dataLancamento,
 		releaseYear,
 		decade,
@@ -209,6 +215,40 @@ export function applyEditableFieldsToFrontmatter(
 	if (fields.steamAppId !== undefined) {
 		if (fields.steamAppId === null || fields.steamAppId <= 0) delete fm.steam_appid;
 		else fm.steam_appid = Math.round(fields.steamAppId);
+	}
+	if (fields.steamReviewPercent !== undefined) {
+		if (fields.steamReviewPercent === null) delete fm.steam_review_percent;
+		else fm.steam_review_percent = Math.max(0, Math.min(100, Math.round(fields.steamReviewPercent)));
+	}
+	if (fields.steamReviewDesc !== undefined) {
+		const desc = fields.steamReviewDesc.trim();
+		if (desc) fm.steam_review_desc = desc;
+		else delete fm.steam_review_desc;
+	}
+	if (fields.steamReviewCount !== undefined) {
+		if (fields.steamReviewCount === null || fields.steamReviewCount <= 0) delete fm.steam_review_count;
+		else fm.steam_review_count = Math.round(fields.steamReviewCount);
+	}
+	if (fields.steamAchievementsUnlocked !== undefined) {
+		if (fields.steamAchievementsUnlocked === null || fields.steamAchievementsUnlocked < 0) {
+			delete fm.steam_conquistas_desbloqueadas;
+		} else {
+			fm.steam_conquistas_desbloqueadas = Math.round(fields.steamAchievementsUnlocked);
+		}
+	}
+	if (fields.steamAchievementsTotal !== undefined) {
+		if (fields.steamAchievementsTotal === null || fields.steamAchievementsTotal <= 0) {
+			delete fm.steam_conquistas_total;
+		} else {
+			fm.steam_conquistas_total = Math.round(fields.steamAchievementsTotal);
+		}
+	}
+	if (fields.steamPlaytime2WeeksHours !== undefined) {
+		if (fields.steamPlaytime2WeeksHours === null || fields.steamPlaytime2WeeksHours <= 0) {
+			delete fm.steam_horas_14d;
+		} else {
+			fm.steam_horas_14d = Math.round(fields.steamPlaytime2WeeksHours * 10) / 10;
+		}
 	}
 	if (fields.dataLancamento !== undefined) {
 		fm["data_lançamento"] = fields.dataLancamento.trim();
@@ -299,6 +339,24 @@ export function buildNewGameMarkdown(fields: GameEditableFields, description?: s
 	}
 	if (fields.steamAppId !== null && fields.steamAppId > 0) {
 		lines.push(`steam_appid: ${Math.round(fields.steamAppId)}`);
+	}
+	if (fields.steamReviewPercent !== null) {
+		lines.push(`steam_review_percent: ${Math.max(0, Math.min(100, Math.round(fields.steamReviewPercent)))}`);
+	}
+	if (fields.steamReviewDesc.trim()) {
+		lines.push(`steam_review_desc: ${yamlScalar(fields.steamReviewDesc.trim())}`);
+	}
+	if (fields.steamReviewCount !== null && fields.steamReviewCount > 0) {
+		lines.push(`steam_review_count: ${Math.round(fields.steamReviewCount)}`);
+	}
+	if (fields.steamAchievementsUnlocked !== null && fields.steamAchievementsUnlocked >= 0) {
+		lines.push(`steam_conquistas_desbloqueadas: ${Math.round(fields.steamAchievementsUnlocked)}`);
+	}
+	if (fields.steamAchievementsTotal !== null && fields.steamAchievementsTotal > 0) {
+		lines.push(`steam_conquistas_total: ${Math.round(fields.steamAchievementsTotal)}`);
+	}
+	if (fields.steamPlaytime2WeeksHours !== null && fields.steamPlaytime2WeeksHours > 0) {
+		lines.push(`steam_horas_14d: ${Math.round(fields.steamPlaytime2WeeksHours * 10) / 10}`);
 	}
 	lines.push(`data_lançamento: ${fields.dataLancamento.trim()}`);
 	if (fields.dev.length <= 1) {
@@ -484,6 +542,12 @@ export function createEmptyEditableFields(): GameEditableFields {
 		rawgRating: null,
 		rawgRatingsCount: null,
 		steamAppId: null,
+		steamReviewPercent: null,
+		steamReviewDesc: "",
+		steamReviewCount: null,
+		steamAchievementsUnlocked: null,
+		steamAchievementsTotal: null,
+		steamPlaytime2WeeksHours: null,
 		dataLancamento: "",
 		dev: [],
 		pub: [],
