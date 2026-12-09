@@ -1,23 +1,26 @@
-import React, { useMemo, useRef } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import type { FilterState, GameRecord, GameVaultSettings } from "../../types/game";
 import type { CollectionStats } from "../../data/filterAndSort";
 import { buildShowcaseData } from "../../data/showcase";
 import {
-	LIVE_SERVICE_VALUE,
 	getFamilyDef,
+	getMetacriticColor,
 	getPlaytimeTier,
 	getRatingColor,
 	getStatusDef,
-	isLiveServiceGame,
 } from "../../data/consoles";
 import {
 	ChevronLeftIcon,
 	ChevronRightIcon,
 	ClockIcon,
 	ConsoleFamilyIcon,
+	CrownIcon,
 	HeartIcon,
-	InfinityIcon,
+	ImageIcon,
+	ShuffleIcon,
+	SparklesIcon,
 	StarIcon,
+	StatusIcon,
 	TrophyIcon,
 } from "../icons/ConsoleIcons";
 
@@ -43,28 +46,281 @@ function formatShortIsoPt(iso: string): string {
 	});
 }
 
-interface ShelfCardProps {
-	game: GameRecord;
-	settings: GameVaultSettings;
-	contextPill?: { text: string; color?: string };
-	rank?: number;
-	onOpen: (game: GameRecord) => void;
+function formatHoursCompact(hours: number): string {
+	if (!hours || hours <= 0) return "0h";
+	if (hours >= 100) return `${Math.round(hours).toLocaleString("pt-BR")}h`;
+	return `${Number(hours.toFixed(1)).toLocaleString("pt-BR")}h`;
 }
 
-const ShelfCard: React.FC<ShelfCardProps> = ({ game, settings, contextPill, rank, onOpen }) => {
+function formatRankTone(rank: number): string {
+	if (rank === 1) return "is-gold";
+	if (rank === 2) return "is-silver";
+	if (rank === 3) return "is-bronze";
+	return "";
+}
+
+interface MissingCoverCtaProps {
+	onClick: (e: React.MouseEvent) => void;
+	compact?: boolean;
+}
+
+const MissingCoverCta: React.FC<MissingCoverCtaProps> = ({ onClick, compact = false }) => (
+	<button
+		type="button"
+		className={`gvh-missing-cover-cta ${compact ? "is-compact" : ""}`}
+		title="Buscar e adicionar capa pelo SteamGridDB"
+		onClick={(e) => {
+			e.stopPropagation();
+			onClick(e);
+		}}
+	>
+		<ImageIcon size={compact ? 11 : 12} />
+		<span>{compact ? "Capa" : "Adicionar capa"}</span>
+	</button>
+);
+
+interface CapsuleCardProps {
+	game: GameRecord;
+	onOpenDetail: (game: GameRecord, tab?: "geral" | "midia") => void;
+}
+
+/** Steam / PS5 style 16:9 widescreen capsule for Jogando Agora */
+const PlayingCapsuleCard: React.FC<CapsuleCardProps> = ({ game, onOpenDetail }) => {
 	const primaryFamily = getFamilyDef(game.consoleFamilies[0] ?? "unassigned");
 	const statusDef = getStatusDef(game.status);
+	const playtime = getPlaytimeTier(game.tempoJogadoHoras);
 	const ratingColor = getRatingColor(game.nota);
-	const showFavBadge = settings.showFavoriteBadge !== false;
-	const showPlatBadge = settings.showPlatinumBadge !== false;
-	const showLiveBadge = settings.showLiveServiceBadge !== false;
-	const isLiveService = isLiveServiceGame(game);
-	const statusIsLiveService =
-		game.status.trim().toLowerCase() === LIVE_SERVICE_VALUE.toLowerCase();
-	const showStandaloneLivePill =
-		showLiveBadge &&
-		isLiveService &&
-		(rank !== undefined || !(settings.showStatusBadge && statusIsLiveService));
+	const hasHero = Boolean(game.heroUrl);
+	const hasCover = Boolean(game.coverUrl);
+	const isNoArt = !hasHero && !hasCover;
+
+	return (
+		<article
+			className={`gvh-capsule-card ${hasHero ? "has-hero" : hasCover ? "has-cover-only" : "is-editorial-fallback"}`}
+			style={{ "--gvh-card-family-color": primaryFamily.color } as React.CSSProperties}
+			onClick={() => onOpenDetail(game, "geral")}
+			role="button"
+			tabIndex={0}
+			onKeyDown={(e) => {
+				if (e.key === "Enter" || e.key === " ") {
+					e.preventDefault();
+					onOpenDetail(game, "geral");
+				}
+			}}
+		>
+			{/* Backdrop Layer */}
+			{hasHero ? (
+				<img src={game.heroUrl!} alt="" className="gvh-capsule-bg is-hero" loading="lazy" />
+			) : hasCover ? (
+				<img src={game.coverUrl!} alt="" className="gvh-capsule-bg is-blur" loading="lazy" />
+			) : (
+				<div className="gvh-capsule-editorial-bg">
+					<ConsoleFamilyIcon family={primaryFamily.id} size={76} className="gvh-editorial-watermark" />
+				</div>
+			)}
+			<div className="gvh-capsule-scrim" />
+
+			{/* Top Row: Status + Rating / Quick Cover CTA */}
+			<div className="gvh-capsule-top">
+				<span
+					className="gvh-card-status"
+					style={{ "--gvh-status-color": statusDef.color } as React.CSSProperties}
+				>
+					<StatusIcon status={game.status} size={11} color={statusDef.color} />
+					{statusDef.label}
+				</span>
+
+				<div className="gvh-capsule-top-right">
+					{isNoArt && <MissingCoverCta onClick={() => onOpenDetail(game, "midia")} />}
+					{game.nota !== null && (
+						<span className="gvh-card-rating" style={{ color: ratingColor }}>
+							<StarIcon size={11} />
+							<span>{game.nota}</span>
+						</span>
+					)}
+				</div>
+			</div>
+
+			{/* Main Content: Poster-assisted when no hero, sleek bottom overlay when hero exists */}
+			{hasHero ? (
+				<div className="gvh-capsule-bottom">
+					<div className="gvh-capsule-meta-row">
+						{game.plataformas.length > 0 && (
+							<span className="gvh-card-plat-pill">{game.plataformas[0]}</span>
+						)}
+						{game.tempoJogadoHoras > 0 && (
+							<span className="gvh-capsule-hours" style={{ color: playtime.color }}>
+								<ClockIcon size={11} /> {formatHoursCompact(game.tempoJogadoHoras)}
+							</span>
+						)}
+						{game.ultimaSessao && (
+							<span className="gvh-capsule-date">• {formatShortIsoPt(game.ultimaSessao)}</span>
+						)}
+					</div>
+					<h4 className="gvh-capsule-title" title={game.title}>
+						{game.title}
+					</h4>
+				</div>
+			) : (
+				<div className="gvh-capsule-split">
+					{hasCover && (
+						<div className="gvh-capsule-mini-poster">
+							<img src={game.coverUrl!} alt={game.title} loading="lazy" />
+						</div>
+					)}
+					<div className="gvh-capsule-split-info">
+						<h4 className="gvh-capsule-title" title={game.title}>
+							{game.title}
+						</h4>
+						<div className="gvh-capsule-meta-row">
+							{game.plataformas.length > 0 && (
+								<span className="gvh-card-plat-pill">{game.plataformas[0]}</span>
+							)}
+							{game.releaseYear && <span className="gvh-capsule-date">{game.releaseYear}</span>}
+						</div>
+						<div className="gvh-capsule-stats-line">
+							{game.tempoJogadoHoras > 0 ? (
+								<span className="gvh-capsule-hours" style={{ color: playtime.color }}>
+									<ClockIcon size={11} /> {formatHoursCompact(game.tempoJogadoHoras)} jogadas
+								</span>
+							) : (
+								<span className="gvh-capsule-date">Recém iniciado</span>
+							)}
+							{game.ultimaSessao && (
+								<span className="gvh-capsule-date">Sessão {formatShortIsoPt(game.ultimaSessao)}</span>
+							)}
+						</div>
+					</div>
+				</div>
+			)}
+		</article>
+	);
+};
+
+interface BentoRankCardProps {
+	game: GameRecord;
+	rank: number;
+	isLead?: boolean;
+	onOpenDetail: (game: GameRecord, tab?: "geral" | "midia") => void;
+}
+
+/** Asymmetric Bento Podium card for Top 5 Most Played */
+const BentoRankCard: React.FC<BentoRankCardProps> = ({
+	game,
+	rank,
+	isLead = false,
+	onOpenDetail,
+}) => {
+	const primaryFamily = getFamilyDef(game.consoleFamilies[0] ?? "unassigned");
+	const playtime = getPlaytimeTier(game.tempoJogadoHoras);
+	const ratingColor = getRatingColor(game.nota);
+	const hasHero = Boolean(game.heroUrl);
+	const hasCover = Boolean(game.coverUrl);
+	const isNoArt = !hasHero && !hasCover;
+	const rankTone = formatRankTone(rank);
+
+	return (
+		<article
+			className={`gvh-bento-card ${isLead ? "is-lead" : "is-sub"} ${isNoArt ? "is-editorial-fallback" : ""}`}
+			style={{ "--gvh-card-family-color": primaryFamily.color } as React.CSSProperties}
+			onClick={() => onOpenDetail(game, "geral")}
+			role="button"
+			tabIndex={0}
+			onKeyDown={(e) => {
+				if (e.key === "Enter" || e.key === " ") {
+					e.preventDefault();
+					onOpenDetail(game, "geral");
+				}
+			}}
+		>
+			{hasHero ? (
+				<img src={game.heroUrl!} alt="" className="gvh-bento-bg is-hero" loading="lazy" />
+			) : hasCover ? (
+				<img src={game.coverUrl!} alt="" className="gvh-bento-bg is-blur" loading="lazy" />
+			) : (
+				<div className="gvh-capsule-editorial-bg">
+					<ConsoleFamilyIcon
+						family={primaryFamily.id}
+						size={isLead ? 108 : 68}
+						className="gvh-editorial-watermark"
+					/>
+				</div>
+			)}
+			<div className="gvh-bento-scrim" />
+
+			<div className="gvh-bento-top-row">
+				<span className={`gvh-podium-rank ${rankTone}`}>
+					{rank === 1 && <CrownIcon size={12} />}
+					#{rank}
+				</span>
+
+				<div className="gvh-capsule-top-right">
+					{isNoArt && <MissingCoverCta onClick={() => onOpenDetail(game, "midia")} compact={!isLead} />}
+					{game.platinado && (
+						<span className="gvh-card-flag-pill is-plat" title="Platinado">
+							<TrophyIcon size={10} />
+						</span>
+					)}
+					{game.favorito && (
+						<span className="gvh-card-flag-pill is-fav" title="Favorito">
+							<HeartIcon size={10} />
+						</span>
+					)}
+					{game.nota !== null && (
+						<span className="gvh-card-rating" style={{ color: ratingColor }}>
+							<StarIcon size={11} />
+							<span>{game.nota}</span>
+						</span>
+					)}
+				</div>
+			</div>
+
+			<div className="gvh-bento-body">
+				{!hasHero && hasCover && (
+					<div className={`gvh-bento-poster ${isLead ? "is-lead" : ""}`}>
+						<img src={game.coverUrl!} alt={game.title} loading="lazy" />
+					</div>
+				)}
+				<div className="gvh-bento-info">
+					<div className="gvh-bento-hours-wrap">
+						<strong className="gvh-bento-hours" style={{ color: playtime.color }}>
+							{formatHoursCompact(game.tempoJogadoHoras)}
+						</strong>
+					</div>
+					<h4 className="gvh-bento-title" title={game.title}>
+						{game.title}
+					</h4>
+					<div className="gvh-bento-meta">
+						{game.plataformas.length > 0 && (
+							<span className="gvh-card-plat-pill">{game.plataformas[0]}</span>
+						)}
+						{isLead && game.status && (
+							<span className="gvh-bento-status-inline">
+								<StatusIcon status={game.status} size={11} color={getStatusDef(game.status).color} />
+								{getStatusDef(game.status).label}
+							</span>
+						)}
+						{game.releaseYear && <span>{game.releaseYear}</span>}
+					</div>
+				</div>
+			</div>
+		</article>
+	);
+};
+
+interface HallCardProps {
+	game: GameRecord;
+	settings: GameVaultSettings;
+	onOpenDetail: (game: GameRecord, tab?: "geral" | "midia") => void;
+}
+
+/** Steam "Colecionador de jogos" wide header tile for Hall da Fama (no horizontal scroll) */
+const HallOfFameCard: React.FC<HallCardProps> = ({ game, settings, onOpenDetail }) => {
+	const primaryFamily = getFamilyDef(game.consoleFamilies[0] ?? "unassigned");
+	const ratingColor = getRatingColor(game.nota);
+	const hasHero = Boolean(game.heroUrl);
+	const hasCover = Boolean(game.coverUrl);
+	const isNoArt = !hasHero && !hasCover;
 	const allowHighlight = settings.highlightFavoritePlatinum !== false;
 	const highlightClass = allowHighlight
 		? [game.favorito ? "is-favorite" : "", game.platinado ? "is-platinum" : ""]
@@ -73,162 +329,92 @@ const ShelfCard: React.FC<ShelfCardProps> = ({ game, settings, contextPill, rank
 		: "";
 
 	return (
-		<div
-			className={`gvh-card gvh-shelf-card ${highlightClass}`}
-			onClick={() => onOpen(game)}
+		<article
+			className={`gvh-hall-tile ${hasHero ? "has-hero" : hasCover ? "has-cover-only" : "is-editorial-fallback"} ${highlightClass}`}
+			onClick={() => onOpenDetail(game, "geral")}
 			role="button"
 			tabIndex={0}
+			onKeyDown={(e) => {
+				if (e.key === "Enter" || e.key === " ") {
+					e.preventDefault();
+					onOpenDetail(game, "geral");
+				}
+			}}
 			style={{ "--gvh-card-family-color": primaryFamily.color } as React.CSSProperties}
 		>
-			<div className="gvh-card-poster">
-				{game.coverUrl ? (
-					<img src={game.coverUrl} alt={game.title} loading="lazy" />
-				) : (
-					<div
-						className="gvh-cover-fallback"
-						style={{ "--gvh-fallback-color": primaryFamily.color } as React.CSSProperties}
-					>
-						<ConsoleFamilyIcon family={primaryFamily.id} size={34} className="gvh-fallback-icon" />
-						<div className="gvh-fallback-title">
-							<span>{game.title}</span>
-							{game.releaseYear && <small>{game.releaseYear}</small>}
-						</div>
-					</div>
-				)}
+			{hasHero ? (
+				<img src={game.heroUrl!} alt="" className="gvh-hall-bg is-hero" loading="lazy" />
+			) : hasCover ? (
+				<img src={game.coverUrl!} alt="" className="gvh-hall-bg is-blur" loading="lazy" />
+			) : (
+				<div className="gvh-capsule-editorial-bg">
+					<ConsoleFamilyIcon family={primaryFamily.id} size={58} className="gvh-editorial-watermark" />
+				</div>
+			)}
+			<div className="gvh-hall-scrim" />
 
-				<div className="gvh-card-top-badges">
-					<div className="gvh-card-top-left">
-						{rank !== undefined ? (
-							<span className="gvh-rank-badge">#{rank}</span>
-						) : settings.showStatusBadge && game.status ? (
-							<span
-								className="gvh-card-status"
-								style={{ "--gvh-status-color": statusDef.color } as React.CSSProperties}
-							>
-								{statusIsLiveService ? (
-									<InfinityIcon size={11} className="gvh-icon-live" />
-								) : (
-									<span className="gvh-dot" style={{ backgroundColor: statusDef.color }} />
-								)}
-								{statusDef.label}
-							</span>
-						) : null}
-
-						{((showPlatBadge && game.platinado) ||
-							(showFavBadge && game.favorito) ||
-							showStandaloneLivePill) && (
-							<div className="gvh-card-flags-row">
-								{showPlatBadge && game.platinado && (
-									<span className="gvh-card-flag-pill is-plat" title="Platinado">
-										<TrophyIcon size={10} />
-									</span>
-								)}
-								{showFavBadge && game.favorito && (
-									<span className="gvh-card-flag-pill is-fav" title="Favorito">
-										<HeartIcon size={10} />
-									</span>
-								)}
-								{showStandaloneLivePill && (
-									<span className="gvh-card-flag-pill is-live" title="Live Service / Contínuo">
-										<InfinityIcon size={10} />
-									</span>
-								)}
-							</div>
-						)}
-					</div>
-
-					{settings.showRatingBadge && game.nota !== null && (
-						<span className="gvh-card-rating" style={{ color: ratingColor }}>
-							<StarIcon size={11} />
-							<span>{game.nota}</span>
+			<div className="gvh-hall-tile-top">
+				<div className="gvh-hall-seals">
+					{game.platinado && (
+						<span className="gvh-hall-seal is-plat" title="Platinado">
+							<TrophyIcon size={10} />
+						</span>
+					)}
+					{game.favorito && (
+						<span className="gvh-hall-seal is-fav" title="Favorito">
+							<HeartIcon size={10} />
 						</span>
 					)}
 				</div>
 
-				<div className="gvh-card-bottom">
-					{settings.showPlatformBadge && game.plataformas.length > 0 && (
-						<div className="gvh-card-platforms">
-							<span className="gvh-card-plat-pill">{game.plataformas[0]}</span>
-							{game.plataformas.length > 1 && (
-								<span className="gvh-card-plat-pill">+{game.plataformas.length - 1}</span>
-							)}
-						</div>
+				<div className="gvh-capsule-top-right">
+					{isNoArt && <MissingCoverCta onClick={() => onOpenDetail(game, "midia")} compact />}
+					{settings.showRatingBadge && game.nota !== null && (
+						<span className="gvh-card-rating" style={{ color: ratingColor }}>
+							<StarIcon size={10} />
+							<span>{game.nota}</span>
+						</span>
 					)}
-					<div className="gvh-card-title" title={game.title}>
+				</div>
+			</div>
+
+			{hasHero ? (
+				<div className="gvh-hall-tile-bottom">
+					<div className="gvh-hall-tile-title" title={game.title}>
 						{game.title}
 					</div>
-					<div className="gvh-shelf-card-meta">
-						{contextPill ? (
-							<span
-								className="gvh-shelf-context"
-								style={contextPill.color ? { color: contextPill.color } : undefined}
-							>
-								{contextPill.text}
+					<div className="gvh-hall-meta">
+						<span>{game.plataformas[0] ?? primaryFamily.shortLabel}</span>
+						{game.tempoJogadoHoras > 0 && (
+							<span style={{ color: getPlaytimeTier(game.tempoJogadoHoras).color }}>
+								{formatHoursCompact(game.tempoJogadoHoras)}
 							</span>
-						) : (
-							<span>{game.releaseYear ?? "Sem ano"}</span>
 						)}
 					</div>
 				</div>
-			</div>
-		</div>
-	);
-};
-
-interface ShelfRowProps {
-	title: string;
-	subtitle?: string;
-	games: GameRecord[];
-	onSeeAll: () => void;
-	renderCard: (game: GameRecord, index: number) => React.ReactNode;
-}
-
-const ShelfRow: React.FC<ShelfRowProps> = ({ title, subtitle, games, onSeeAll, renderCard }) => {
-	const trackRef = useRef<HTMLDivElement>(null);
-
-	if (games.length === 0) return null;
-
-	const scrollTrack = (direction: -1 | 1) => {
-		const el = trackRef.current;
-		if (!el) return;
-		const delta = Math.max(360, Math.round(el.clientWidth * 0.78));
-		el.scrollBy({ left: direction * delta, behavior: "smooth" });
-	};
-
-	return (
-		<section className="gvh-shelf">
-			<div className="gvh-shelf-header">
-				<div className="gvh-shelf-title-wrap">
-					<h3>{title}</h3>
-					{subtitle && <span className="gvh-shelf-sub">{subtitle}</span>}
+			) : (
+				<div className="gvh-hall-tile-split">
+					{hasCover && (
+						<div className="gvh-hall-mini-poster">
+							<img src={game.coverUrl!} alt={game.title} loading="lazy" />
+						</div>
+					)}
+					<div className="gvh-hall-split-info">
+						<div className="gvh-hall-tile-title" title={game.title}>
+							{game.title}
+						</div>
+						<div className="gvh-hall-meta">
+							<span>{game.plataformas[0] ?? primaryFamily.shortLabel}</span>
+							{game.tempoJogadoHoras > 0 && (
+								<span style={{ color: getPlaytimeTier(game.tempoJogadoHoras).color }}>
+									{formatHoursCompact(game.tempoJogadoHoras)}
+								</span>
+							)}
+						</div>
+					</div>
 				</div>
-				<div className="gvh-shelf-controls">
-					<button
-						type="button"
-						className="gvh-shelf-nav-btn"
-						onClick={() => scrollTrack(-1)}
-						aria-label={`Rolar ${title} para esquerda`}
-					>
-						<ChevronLeftIcon size={15} />
-					</button>
-					<button
-						type="button"
-						className="gvh-shelf-nav-btn"
-						onClick={() => scrollTrack(1)}
-						aria-label={`Rolar ${title} para direita`}
-					>
-						<ChevronRightIcon size={15} />
-					</button>
-					<button type="button" className="gvh-link-btn" onClick={onSeeAll}>
-						Ver todos →
-					</button>
-				</div>
-			</div>
-
-			<div className="gvh-shelf-track" ref={trackRef}>
-				{games.map((g, i) => renderCard(g, i))}
-			</div>
-		</section>
+			)}
+		</article>
 	);
 };
 
@@ -241,6 +427,16 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 	onJumpToLibrary,
 }) => {
 	const showcase = useMemo(() => buildShowcaseData(games, 18), [games]);
+	const [spotlightIndex, setSpotlightIndex] = useState(0);
+	const [backlogIndex, setBacklogIndex] = useState(0);
+	const [hallFilter, setHallFilter] = useState<"all" | "favorites" | "platinums">("all");
+	const [hallExpanded, setHallExpanded] = useState(false);
+
+	useEffect(() => {
+		setSpotlightIndex(0);
+		setBacklogIndex(0);
+		setHallExpanded(false);
+	}, [activeScopeLabel, games.length]);
 
 	if (games.length === 0) {
 		return (
@@ -254,17 +450,83 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 		);
 	}
 
-	const spot = showcase.spotlight;
+	const queue = showcase.spotlightQueue;
+	const safeSpotIndex = queue.length > 0 ? spotlightIndex % queue.length : 0;
+	const spot = queue[safeSpotIndex] ?? showcase.spotlight;
 	const spotFamily = spot ? getFamilyDef(spot.consoleFamilies[0] ?? "unassigned") : null;
 	const spotStatus = spot ? getStatusDef(spot.status) : null;
 	const spotPlaytime = spot ? getPlaytimeTier(spot.tempoJogadoHoras) : null;
 	const spotRatingColor = spot ? getRatingColor(spot.nota) : "#6b7280";
 	const spotIsPlaying =
-		spot && ["jogando", "rejogando"].includes(spot.status.toLowerCase());
+		spot && ["jogando", "rejogando"].includes(spot.status.trim().toLowerCase());
+
+	const stepSpotlight = (delta: -1 | 1) => {
+		if (queue.length <= 1) return;
+		setSpotlightIndex((prev) => (prev + delta + queue.length) % queue.length);
+	};
+
+	// Deduplicate active Hero game from the Jogando Agora capsule grid right below
+	const playingCapsules = spot
+		? showcase.playingNow.filter((g) => g.filePath !== spot.filePath)
+		: showcase.playingNow;
+
+	// Most Played split: Top 5 Bento Podium + #6–#10 compact strip
+	const topFive = showcase.mostPlayed.slice(0, 5);
+	const topSixToTen = showcase.mostPlayed.slice(5, 10);
+
+	// Dual editorial lists: compact, high-signal top 6
+	const recentList = showcase.recentlyPlayed.slice(0, 6);
+	const finishedList = showcase.recentlyFinished.slice(0, 6);
+
+	// Backlog suggestion + shuffle
+	const backlogPicks = showcase.backlogPicks;
+	const safeBacklogIndex = backlogPicks.length > 0 ? backlogIndex % backlogPicks.length : 0;
+	const backlogPick = backlogPicks[safeBacklogIndex] ?? null;
+	const handleShuffleBacklog = () => {
+		if (backlogPicks.length <= 1) return;
+		let next = Math.floor(Math.random() * backlogPicks.length);
+		if (next === safeBacklogIndex) {
+			next = (safeBacklogIndex + 1) % backlogPicks.length;
+		}
+		setBacklogIndex(next);
+	};
+
+	// Hall da Fama Steam-style collector grid datasets (Favorites, Platinums, Both, 10/10)
+	const hallMetrics = useMemo(() => {
+		let bothCount = 0;
+		let perfectTenCount = 0;
+		for (const g of games) {
+			if (g.platinado && g.favorito) bothCount++;
+			if (g.nota !== null && g.nota >= 10) perfectTenCount++;
+		}
+		return { bothCount, perfectTenCount };
+	}, [games]);
+
+	const hallGamesPool = useMemo(() => {
+		const filtered = games.filter((g) => {
+			if (hallFilter === "favorites") return g.favorito;
+			if (hallFilter === "platinums") return g.platinado;
+			return g.platinado || g.favorito;
+		});
+		return filtered.sort((a, b) => {
+			if (hallFilter === "all") {
+				const scoreA = (a.platinado ? 2 : 0) + (a.favorito ? 2 : 0);
+				const scoreB = (b.platinado ? 2 : 0) + (b.favorito ? 2 : 0);
+				if (scoreB !== scoreA) return scoreB - scoreA;
+			}
+			const ra = a.nota ?? -1;
+			const rb = b.nota ?? -1;
+			if (rb !== ra) return rb - ra;
+			return b.tempoJogadoHoras - a.tempoJogadoHoras;
+		});
+	}, [games, hallFilter]);
+
+	const hallVisibleLimit = hallExpanded ? 24 : 12;
+	const hallVisibleGames = hallGamesPool.slice(0, hallVisibleLimit);
 
 	return (
 		<div className="gvh-showcase">
-			{/* Top Hero Spotlight + Quick Collection Tiles */}
+			{/* 1. Interactive Hero Spotlight + Quick Collection Tiles */}
 			{spot && spotFamily && spotStatus && spotPlaytime && (
 				<section
 					className="gvh-spotlight"
@@ -293,9 +555,10 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 
 							<div className="gvh-spotlight-info">
 								<div className="gvh-spotlight-eyebrow">
-									<span
-										className="gvh-dot"
-										style={{ backgroundColor: spotIsPlaying ? "#4ade80" : "var(--gvh-accent)" }}
+									<StatusIcon
+										status={spot.status}
+										size={12}
+										color={spotIsPlaying ? "#4ade80" : spotStatus.color}
 									/>
 									<span>
 										{spotIsPlaying ? "Jogando Agora" : "Destaque da Coleção"}
@@ -313,7 +576,7 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 									{spot.dev.length > 0 && <span>• {spot.dev[0]}</span>}
 									{spot.tempoJogadoHoras > 0 && (
 										<span style={{ color: spotPlaytime.color, fontWeight: 700 }}>
-											• <ClockIcon size={12} /> {spot.tempoJogadoHoras}h
+											• <ClockIcon size={12} /> {formatHoursCompact(spot.tempoJogadoHoras)}
 										</span>
 									)}
 									{spot.nota !== null && (
@@ -392,111 +655,672 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 							</button>
 						</div>
 					</div>
+
+					{/* Interactive Hero Switcher Strip (Steam / PS Store style) */}
+					{queue.length > 1 && (
+						<div className="gvh-spotlight-switcher">
+							<div className="gvh-spot-tabs" role="tablist" aria-label="Alternar destaque">
+								{queue.map((item, idx) => {
+									const isActive = idx === safeSpotIndex;
+									const fam = getFamilyDef(item.consoleFamilies[0] ?? "unassigned");
+									return (
+										<button
+											key={item.filePath}
+											type="button"
+											role="tab"
+											aria-selected={isActive}
+											className={`gvh-spot-tab ${isActive ? "is-active" : ""}`}
+											onClick={() => setSpotlightIndex(idx)}
+											title={item.title}
+										>
+											<span className="gvh-spot-tab-thumb">
+												{item.coverUrl ? (
+													<img src={item.coverUrl} alt="" />
+												) : (
+													<ConsoleFamilyIcon family={fam.id} size={12} />
+												)}
+											</span>
+											<span className="gvh-spot-tab-label">{item.title}</span>
+										</button>
+									);
+								})}
+							</div>
+							<div className="gvh-spot-nav">
+								<button
+									type="button"
+									className="gvh-spot-arrow"
+									onClick={() => stepSpotlight(-1)}
+									aria-label="Destaque anterior"
+								>
+									<ChevronLeftIcon size={14} />
+								</button>
+								<button
+									type="button"
+									className="gvh-spot-arrow"
+									onClick={() => stepSpotlight(1)}
+									aria-label="Próximo destaque"
+								>
+									<ChevronRightIcon size={14} />
+								</button>
+							</div>
+						</div>
+					)}
 				</section>
 			)}
 
-			{/* Shelf 1: Playing Now */}
-			<ShelfRow
-				title="Jogando Agora"
-				subtitle={`${showcase.playingNow.length} em andamento`}
-				games={showcase.playingNow}
-				onSeeAll={() => onJumpToLibrary({ statuses: ["Jogando", "Rejogando"] })}
-				renderCard={(g) => (
-					<ShelfCard
-						key={g.filePath}
-						game={g}
-						settings={settings}
-						contextPill={
-							g.tempoJogadoHoras > 0
-								? {
-										text: `${g.tempoJogadoHoras}h jogadas`,
-										color: getPlaytimeTier(g.tempoJogadoHoras).color,
+			{/* 2. Jogando Agora — Steam/PS5 16:9 Widescreen Capsules (deduplicated from active Hero) */}
+			{playingCapsules.length > 0 && (
+				<section className="gvh-home-section">
+					<div className="gvh-shelf-header">
+						<div className="gvh-shelf-title-wrap">
+							<span className="gvh-section-icon is-playing">
+								<StatusIcon status="Jogando" size={14} color="#4ade80" />
+							</span>
+							<h3>Jogando Agora</h3>
+							<span className="gvh-shelf-sub">
+								{showcase.playingNow.length} em andamento
+							</span>
+						</div>
+						<button
+							type="button"
+							className="gvh-link-btn"
+							onClick={() => onJumpToLibrary({ statuses: ["Jogando", "Rejogando"] })}
+						>
+							Ver todos →
+						</button>
+					</div>
+
+					<div className="gvh-capsule-grid">
+						{playingCapsules.slice(0, 6).map((game) => (
+							<PlayingCapsuleCard
+								key={game.filePath}
+								game={game}
+								onOpenDetail={onOpenDetail}
+							/>
+						))}
+					</div>
+				</section>
+			)}
+
+			{/* 3. Mais Jogados — Asymmetric Bento Grid / Top 5 Podium + #6-#10 Compact Strip */}
+			{topFive.length > 0 && (
+				<section className="gvh-home-section">
+					<div className="gvh-shelf-header">
+						<div className="gvh-shelf-title-wrap">
+							<span className="gvh-section-icon is-gold">
+								<CrownIcon size={15} />
+							</span>
+							<h3>Mais Jogados</h3>
+							<span className="gvh-shelf-sub">Pódio de horas acumuladas</span>
+						</div>
+						<button
+							type="button"
+							className="gvh-link-btn"
+							onClick={() => onJumpToLibrary({ sort: "hours-desc" })}
+						>
+							Ver ranking completo →
+						</button>
+					</div>
+
+					<div className={`gvh-bento-top ${topFive.length === 1 ? "is-single" : ""}`}>
+						<BentoRankCard
+							game={topFive[0]}
+							rank={1}
+							isLead
+							onOpenDetail={onOpenDetail}
+						/>
+						{topFive.length > 1 && (
+							<div className="gvh-bento-subgrid">
+								{topFive.slice(1).map((game, idx) => (
+									<BentoRankCard
+										key={game.filePath}
+										game={game}
+										rank={idx + 2}
+										onOpenDetail={onOpenDetail}
+									/>
+								))}
+							</div>
+						)}
+					</div>
+
+					{topSixToTen.length > 0 && (
+						<div className="gvh-bento-strip">
+							{topSixToTen.map((game, idx) => {
+								const rank = idx + 6;
+								const fam = getFamilyDef(game.consoleFamilies[0] ?? "unassigned");
+								const pt = getPlaytimeTier(game.tempoJogadoHoras);
+								return (
+									<div
+										key={game.filePath}
+										className="gvh-strip-item"
+										style={{ "--gvh-card-family-color": fam.color } as React.CSSProperties}
+										onClick={() => onOpenDetail(game, "geral")}
+										role="button"
+										tabIndex={0}
+									>
+										<span className="gvh-strip-rank">#{rank}</span>
+										<div className="gvh-strip-thumb">
+											{game.coverUrl ? (
+												<img src={game.coverUrl} alt={game.title} loading="lazy" />
+											) : (
+												<ConsoleFamilyIcon family={fam.id} size={16} />
+											)}
+										</div>
+										<div className="gvh-strip-info">
+											<span className="gvh-strip-title" title={game.title}>
+												{game.title}
+											</span>
+											<span className="gvh-strip-hours" style={{ color: pt.color }}>
+												{formatHoursCompact(game.tempoJogadoHoras)}
+											</span>
+										</div>
+										{!game.coverUrl && (
+											<MissingCoverCta
+												onClick={() => onOpenDetail(game, "midia")}
+												compact
+											/>
+										)}
+									</div>
+								);
+							})}
+						</div>
+					)}
+				</section>
+			)}
+
+			{/* 4. Dual Editorial Panels: Jogados Recentemente (deduped) + Últimos Zerados (Timeline) */}
+			{(recentList.length > 0 || finishedList.length > 0) && (
+				<section className="gvh-dual-panels">
+					{/* Left Panel: Recent Activity */}
+					{recentList.length > 0 && (
+						<div className="gvh-editorial-panel">
+							<div className="gvh-shelf-header">
+								<div className="gvh-shelf-title-wrap">
+									<span className="gvh-section-icon">
+										<ClockIcon size={14} />
+									</span>
+									<h3>Jogados Recentemente</h3>
+									<span className="gvh-shelf-sub">Sessões anteriores</span>
+								</div>
+								<button
+									type="button"
+									className="gvh-link-btn"
+									onClick={() => onJumpToLibrary({ sort: "last-session-desc" })}
+								>
+									Ver todos →
+								</button>
+							</div>
+
+							<div className="gvh-activity-list">
+								{recentList.map((game) => {
+									const fam = getFamilyDef(game.consoleFamilies[0] ?? "unassigned");
+									const st = getStatusDef(game.status);
+									const pt = getPlaytimeTier(game.tempoJogadoHoras);
+									return (
+										<div
+											key={game.filePath}
+											className="gvh-activity-row"
+											style={{ "--gvh-card-family-color": fam.color } as React.CSSProperties}
+											onClick={() => onOpenDetail(game, "geral")}
+											role="button"
+											tabIndex={0}
+										>
+											<div className="gvh-activity-thumb">
+												{game.coverUrl ? (
+													<img src={game.coverUrl} alt={game.title} loading="lazy" />
+												) : (
+													<ConsoleFamilyIcon family={fam.id} size={18} />
+												)}
+											</div>
+											<div className="gvh-activity-main">
+												<div className="gvh-activity-title" title={game.title}>
+													{game.title}
+												</div>
+												<div className="gvh-activity-sub">
+													{game.plataformas.length > 0 && (
+														<span className="gvh-plat-badge">{game.plataformas[0]}</span>
+													)}
+													{game.status && (
+														<span
+															className="gvh-activity-status"
+															style={{ color: st.color }}
+														>
+															<StatusIcon status={game.status} size={11} color={st.color} />
+															{st.label}
+														</span>
+													)}
+												</div>
+											</div>
+											<div className="gvh-activity-right">
+												{!game.coverUrl && (
+													<MissingCoverCta
+														onClick={() => onOpenDetail(game, "midia")}
+														compact
+													/>
+												)}
+												<span className="gvh-activity-date">
+													{formatShortIsoPt(game.ultimaSessao)}
+												</span>
+												{game.tempoJogadoHoras > 0 && (
+													<span className="gvh-activity-hours" style={{ color: pt.color }}>
+														{formatHoursCompact(game.tempoJogadoHoras)}
+													</span>
+												)}
+											</div>
+										</div>
+									);
+								})}
+							</div>
+						</div>
+					)}
+
+					{/* Right Panel: Recently Finished Timeline */}
+					{finishedList.length > 0 && (
+						<div className="gvh-editorial-panel">
+							<div className="gvh-shelf-header">
+								<div className="gvh-shelf-title-wrap">
+									<span className="gvh-section-icon is-finished">
+										<StatusIcon status="Finalizado" size={14} color="#60a5fa" />
+									</span>
+									<h3>Últimos Zerados</h3>
+									<span className="gvh-shelf-sub">Diário de conclusões</span>
+								</div>
+								<button
+									type="button"
+									className="gvh-link-btn"
+									onClick={() =>
+										onJumpToLibrary({ statuses: ["Finalizado"], sort: "rating-desc" })
 									}
-								: { text: g.status }
-						}
-						onOpen={(game) => onOpenDetail(game, "geral")}
-					/>
-				)}
-			/>
+								>
+									Ver todos →
+								</button>
+							</div>
 
-			{/* Shelf 2: Recently Played (ultima_sessao) */}
-			<ShelfRow
-				title="Jogados Recentemente"
-				subtitle="Por última sessão"
-				games={showcase.recentlyPlayed}
-				onSeeAll={() => onJumpToLibrary({ sort: "last-session-desc" })}
-				renderCard={(g) => (
-					<ShelfCard
-						key={g.filePath}
-						game={g}
-						settings={settings}
-						contextPill={{ text: `Sessão: ${formatShortIsoPt(g.ultimaSessao)}` }}
-						onOpen={(game) => onOpenDetail(game, "geral")}
-					/>
-				)}
-			/>
+							<div className="gvh-home-timeline-list">
+								{finishedList.map((game) => {
+									const fam = getFamilyDef(game.consoleFamilies[0] ?? "unassigned");
+									const ratingColor = getRatingColor(game.nota);
+									return (
+										<div
+											key={game.filePath}
+											className="gvh-home-timeline-row"
+											style={{ "--gvh-card-family-color": fam.color } as React.CSSProperties}
+											onClick={() => onOpenDetail(game, "geral")}
+											role="button"
+											tabIndex={0}
+										>
+											<span className="gvh-home-timeline-node" aria-hidden="true" />
+											<div className="gvh-activity-thumb">
+												{game.coverUrl ? (
+													<img src={game.coverUrl} alt={game.title} loading="lazy" />
+												) : (
+													<ConsoleFamilyIcon family={fam.id} size={18} />
+												)}
+											</div>
+											<div className="gvh-activity-main">
+												<div className="gvh-activity-title" title={game.title}>
+													{game.title}
+												</div>
+												<div className="gvh-activity-sub">
+													<span className="gvh-home-timeline-date">
+														{formatShortIsoPt(game.dataFim)}
+													</span>
+													{game.plataformas.length > 0 && (
+														<span className="gvh-plat-badge">{game.plataformas[0]}</span>
+													)}
+													{game.platinado && (
+														<span className="gvh-home-timeline-flag is-plat" title="Platinado">
+															<TrophyIcon size={11} />
+														</span>
+													)}
+													{game.favorito && (
+														<span className="gvh-home-timeline-flag is-fav" title="Favorito">
+															<HeartIcon size={11} />
+														</span>
+													)}
+												</div>
+											</div>
+											<div className="gvh-activity-right">
+												{!game.coverUrl && (
+													<MissingCoverCta
+														onClick={() => onOpenDetail(game, "midia")}
+														compact
+													/>
+												)}
+												{game.nota !== null ? (
+													<span className="gvh-home-timeline-rating" style={{ color: ratingColor }}>
+														<StarIcon size={12} /> {game.nota}
+													</span>
+												) : (
+													<span className="gvh-activity-date">Sem nota</span>
+												)}
+											</div>
+										</div>
+									);
+								})}
+							</div>
+						</div>
+					)}
+				</section>
+			)}
 
-			{/* Shelf 3: Most Played (tempo_jogado_horas) */}
-			<ShelfRow
-				title="Mais Jogados"
-				subtitle="Top horas acumuladas"
-				games={showcase.mostPlayed}
-				onSeeAll={() => onJumpToLibrary({ sort: "hours-desc" })}
-				renderCard={(g, i) => (
-					<ShelfCard
-						key={g.filePath}
-						game={g}
-						settings={settings}
-						rank={i + 1}
-						contextPill={{
-							text: `${g.tempoJogadoHoras}h jogadas`,
-							color: getPlaytimeTier(g.tempoJogadoHoras).color,
-						}}
-						onOpen={(game) => onOpenDetail(game, "geral")}
-					/>
-				)}
-			/>
+			{/* 5. Discovery Row: Próximo do Backlog (with Shuffle) + Explorar por Gênero (Steam Tiles) */}
+			{(backlogPick || showcase.topGenres.length > 0) && (
+				<section className="gvh-discover-grid">
+					{backlogPick && (
+						<div className="gvh-discover-panel gvh-backlog-panel">
+							<div className="gvh-shelf-header">
+								<div className="gvh-shelf-title-wrap">
+									<span className="gvh-section-icon is-backlog">
+										<SparklesIcon size={14} />
+									</span>
+									<h3>Próximo do Backlog</h3>
+									<span className="gvh-shelf-sub">{backlogPicks.length} na fila</span>
+								</div>
+								<div className="gvh-shelf-controls">
+									{backlogPicks.length > 1 && (
+										<button
+											type="button"
+											className="gvh-quick-btn"
+											onClick={handleShuffleBacklog}
+											title="Sortear outro jogo do Backlog"
+										>
+											<ShuffleIcon size={12} /> Sortear
+										</button>
+									)}
+									<button
+										type="button"
+										className="gvh-link-btn"
+										onClick={() => onJumpToLibrary({ statuses: ["Backlog", "Rejogar"] })}
+									>
+										Ver fila →
+									</button>
+								</div>
+							</div>
 
-			{/* Shelf 4: Recently Finished (data_fim) */}
-			<ShelfRow
-				title="Últimos Zerados"
-				subtitle="Por data de término"
-				games={showcase.recentlyFinished}
-				onSeeAll={() => onJumpToLibrary({ statuses: ["Finalizado"], sort: "rating-desc" })}
-				renderCard={(g) => (
-					<ShelfCard
-						key={g.filePath}
-						game={g}
-						settings={settings}
-						contextPill={{ text: `Zerado: ${formatShortIsoPt(g.dataFim)}`, color: "#4ade80" }}
-						onOpen={(game) => onOpenDetail(game, "geral")}
-					/>
-				)}
-			/>
+							{(() => {
+								const fam = getFamilyDef(backlogPick.consoleFamilies[0] ?? "unassigned");
+								const st = getStatusDef(backlogPick.status);
+								return (
+									<div
+										className="gvh-backlog-card"
+										style={{ "--gvh-card-family-color": fam.color } as React.CSSProperties}
+										onClick={() => onOpenDetail(backlogPick, "geral")}
+										role="button"
+										tabIndex={0}
+									>
+										{backlogPick.heroUrl ? (
+											<img
+												src={backlogPick.heroUrl}
+												alt=""
+												className="gvh-backlog-bg is-hero"
+												loading="lazy"
+											/>
+										) : backlogPick.coverUrl ? (
+											<img
+												src={backlogPick.coverUrl}
+												alt=""
+												className="gvh-backlog-bg is-blur"
+												loading="lazy"
+											/>
+										) : (
+											<div className="gvh-capsule-editorial-bg" />
+										)}
+										<div className="gvh-backlog-scrim" />
 
-			{/* Shelf 5: Hall of Fame (Platinas & Favoritos) */}
-			<ShelfRow
-				title="Platinas & Favoritos"
-				subtitle={`${showcase.hallOfFame.length} destaques`}
-				games={showcase.hallOfFame}
-				onSeeAll={() => onJumpToLibrary({ onlyFavorites: true, sort: "rating-desc" })}
-				renderCard={(g) => (
-					<ShelfCard
-						key={g.filePath}
-						game={g}
-						settings={settings}
-						contextPill={
-							g.platinado && g.favorito
-								? { text: "🏆 Platina · ❤️ Favorito", color: "#fde047" }
-								: g.platinado
-									? { text: "🏆 Platinado", color: "#fde047" }
-									: { text: "❤️ Favorito", color: "#fda4af" }
-						}
-						onOpen={(game) => onOpenDetail(game, "geral")}
-					/>
-				)}
-			/>
+										<div className="gvh-backlog-inner">
+											<div className="gvh-backlog-poster">
+												{backlogPick.coverUrl ? (
+													<img src={backlogPick.coverUrl} alt={backlogPick.title} />
+												) : (
+													<div className="gvh-studio-poster-empty">
+														<ConsoleFamilyIcon family={fam.id} size={28} />
+													</div>
+												)}
+											</div>
+
+											<div className="gvh-backlog-info">
+												<span
+													className="gvh-status-pill"
+													style={{ "--gvh-status-color": st.color } as React.CSSProperties}
+												>
+													<StatusIcon status={backlogPick.status} size={11} color={st.color} />
+													{st.label}
+												</span>
+												<h4 className="gvh-backlog-title">{backlogPick.title}</h4>
+												<div className="gvh-backlog-meta">
+													{backlogPick.plataformas.length > 0 && (
+														<span className="gvh-card-plat-pill">
+															{backlogPick.plataformas[0]}
+														</span>
+													)}
+													{backlogPick.releaseYear && <span>{backlogPick.releaseYear}</span>}
+													{backlogPick.tempoEstimadoHoras && backlogPick.tempoEstimadoHoras > 0 && (
+														<span>• ~{backlogPick.tempoEstimadoHoras}h</span>
+													)}
+													{backlogPick.metacritic !== null && (
+														<span
+															className="gvh-backlog-meta-score"
+															style={{ color: getMetacriticColor(backlogPick.metacritic) }}
+														>
+															• MC {backlogPick.metacritic}
+														</span>
+													)}
+												</div>
+												{backlogPick.generos.length > 0 && (
+													<div className="gvh-backlog-genres">
+														{backlogPick.generos.slice(0, 3).map((g) => (
+															<span key={g} className="gvh-mini-tag">
+																{g}
+															</span>
+														))}
+													</div>
+												)}
+												<div
+													className="gvh-backlog-actions"
+													onClick={(e) => e.stopPropagation()}
+												>
+													<button
+														type="button"
+														className="gvh-add-btn gvh-btn-sm"
+														onClick={() => onOpenDetail(backlogPick, "geral")}
+													>
+														Abrir ficha
+													</button>
+													{backlogPicks.length > 1 && (
+														<button
+															type="button"
+															className="gvh-secondary-btn gvh-top-glass-btn gvh-btn-sm"
+															onClick={handleShuffleBacklog}
+														>
+															<ShuffleIcon size={12} /> Outro jogo
+														</button>
+													)}
+												</div>
+											</div>
+										</div>
+									</div>
+								);
+							})()}
+						</div>
+					)}
+
+					{showcase.topGenres.length > 0 && (
+						<div className="gvh-discover-panel">
+							<div className="gvh-shelf-header">
+								<div className="gvh-shelf-title-wrap">
+									<h3>Explorar por Gênero</h3>
+									<span className="gvh-shelf-sub">Clique para filtrar a biblioteca</span>
+								</div>
+							</div>
+
+							<div className="gvh-genre-grid">
+								{showcase.topGenres.map((item) => {
+									const bgUrl = item.sampleHeroUrl || item.sampleCoverUrl;
+									return (
+										<button
+											key={item.genre}
+											type="button"
+											className="gvh-genre-tile"
+											style={{ "--gvh-genre-accent": item.accentColor } as React.CSSProperties}
+											onClick={() => onJumpToLibrary({ genres: [item.genre] })}
+											title={`Ver ${item.count} jogos de ${item.genre}`}
+										>
+											{bgUrl && (
+												<img
+													src={bgUrl}
+													alt=""
+													className={`gvh-genre-bg ${item.sampleHeroUrl ? "is-hero" : "is-cover"}`}
+													loading="lazy"
+												/>
+											)}
+											<div className="gvh-genre-scrim" />
+											<div className="gvh-genre-content">
+												<span className="gvh-genre-name">{item.genre}</span>
+												<span className="gvh-genre-count">
+													{item.count} {item.count === 1 ? "jogo" : "jogos"}
+												</span>
+											</div>
+										</button>
+									);
+								})}
+							</div>
+						</div>
+					)}
+				</section>
+			)}
+
+			{/* 6. Hall da Fama — Steam "Colecionador de jogos" Grid (sem scroll lateral) */}
+			{(stats.favoritesCount > 0 || stats.platinumCount > 0) && (
+				<section className="gvh-hall-section">
+					<div className="gvh-shelf-header">
+						<div className="gvh-shelf-title-wrap">
+							<span className="gvh-section-icon is-gold">
+								<TrophyIcon size={15} />
+							</span>
+							<h3>Hall da Fama</h3>
+							<span className="gvh-shelf-sub">Colecionador · Platinas & Favoritos</span>
+						</div>
+						<div className="gvh-shelf-controls">
+							<div className="gvh-hall-tabs" role="tablist" aria-label="Filtrar Hall da Fama">
+								<button
+									type="button"
+									role="tab"
+									aria-selected={hallFilter === "all"}
+									className={`gvh-hall-tab ${hallFilter === "all" ? "is-active" : ""}`}
+									onClick={() => {
+										setHallFilter("all");
+										setHallExpanded(false);
+									}}
+								>
+									Destaques
+								</button>
+								<button
+									type="button"
+									role="tab"
+									aria-selected={hallFilter === "favorites"}
+									className={`gvh-hall-tab ${hallFilter === "favorites" ? "is-active" : ""}`}
+									onClick={() => {
+										setHallFilter("favorites");
+										setHallExpanded(false);
+									}}
+								>
+									<HeartIcon size={11} /> Favoritos ({stats.favoritesCount})
+								</button>
+								<button
+									type="button"
+									role="tab"
+									aria-selected={hallFilter === "platinums"}
+									className={`gvh-hall-tab ${hallFilter === "platinums" ? "is-active" : ""}`}
+									onClick={() => {
+										setHallFilter("platinums");
+										setHallExpanded(false);
+									}}
+								>
+									<TrophyIcon size={11} /> Platinas ({stats.platinumCount})
+								</button>
+							</div>
+							<button
+								type="button"
+								className="gvh-link-btn"
+								onClick={() =>
+									onJumpToLibrary(
+										hallFilter === "platinums"
+											? { onlyPlatinum: true, sort: "rating-desc" }
+											: { onlyFavorites: true, sort: "rating-desc" }
+									)
+								}
+							>
+								Ver na biblioteca →
+							</button>
+						</div>
+					</div>
+
+					{/* Steam Collector Summary Bar */}
+					<div className="gvh-hall-stats-bar">
+						<button
+							type="button"
+							className="gvh-hall-stat"
+							onClick={() => onJumpToLibrary({ onlyFavorites: true, sort: "rating-desc" })}
+						>
+							<strong style={{ color: "#fda4af" }}>{stats.favoritesCount}</strong>
+							<span>Favoritos</span>
+						</button>
+						<button
+							type="button"
+							className="gvh-hall-stat"
+							onClick={() => onJumpToLibrary({ onlyPlatinum: true, sort: "rating-desc" })}
+						>
+							<strong style={{ color: "#facc15" }}>{stats.platinumCount}</strong>
+							<span>Platinas</span>
+						</button>
+						<div className="gvh-hall-stat is-static">
+							<strong>{hallMetrics.bothCount}</strong>
+							<span>Platina & Favorito</span>
+						</div>
+						<button
+							type="button"
+							className="gvh-hall-stat"
+							onClick={() => onJumpToLibrary({ minRating: 9, sort: "rating-desc" })}
+						>
+							<strong style={{ color: "#4ade80" }}>{hallMetrics.perfectTenCount}</strong>
+							<span>Nota 10/10</span>
+						</button>
+					</div>
+
+					<div className="gvh-hall-grid-label">
+						<span>
+							{hallFilter === "favorites"
+								? "Seus favoritos em destaque"
+								: hallFilter === "platinums"
+									? "Platinas em destaque"
+									: "Jogos em destaque"}
+						</span>
+						{hallGamesPool.length > 12 && (
+							<button
+								type="button"
+								className="gvh-link-btn"
+								onClick={() => setHallExpanded((v) => !v)}
+							>
+								{hallExpanded
+									? "Mostrar menos"
+									: `Expandir (+${Math.min(12, hallGamesPool.length - 12)})`}
+							</button>
+						)}
+					</div>
+
+					<div className="gvh-hall-grid">
+						{hallVisibleGames.map((game) => (
+							<HallOfFameCard
+								key={game.filePath}
+								game={game}
+								settings={settings}
+								onOpenDetail={onOpenDetail}
+							/>
+						))}
+					</div>
+				</section>
+			)}
 		</div>
 	);
 };
-
