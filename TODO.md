@@ -33,9 +33,9 @@ Pendências e próximas etapas planejadas para o projeto:
 - [x] Avaliar selos/badges opcionais similares para outros modos/categorias relevantes — decisão: manter cards limpos focados nos 9 status + Platina, Favorito e Live Service.
 
 ## 7. Expansão Steam API (Comunidade, Conquistas & Compras)
-- [ ] **Nota da Comunidade Steam (`appreviews`):** exibir o percentual e classificação clássica da Steam (ex.: *Extremamente Positivas · 96%*) no bloco *Crítica & Duração* do modal, ao lado do Metacritic.
-- [ ] **Progresso de conquistas (`X/Y · %`) + fallback de `data_inicio`:** exibir barra de progresso de conquistas no modal, filtro *"Quase platinados (≥ 80%)"* e preencher `data_inicio` vazia usando a data da 1ª conquista desbloqueada (`min(unlocktime)`).
-- [ ] **Extras de atividade e metadados:** usar `playtime_2weeks` para sugerir `status: Jogando` / mostrar horas dos últimos 14 dias na Vitrine, detectar `Steam Deck` via `playtime_deck_forever`, e usar `appdetails?l=portuguese` (descrição PT-BR, suporte a controle, categorias) como complemento/fallback à RAWG.
+- [x] **Nota da Comunidade Steam (`appreviews`):** exibir o percentual e classificação clássica da Steam em PT-BR (ex.: *Extremamente Positivas · 96%*) no bloco *Crítica & Duração* do modal, ao lado do Metacritic.
+- [x] **Progresso de conquistas (`X/Y · %`) + fallback de `data_inicio`:** exibir barra de progresso de conquistas no modal, filtro *"Quase platinados (≥ 80%)"* e preencher `data_inicio` vazia usando a data da 1ª conquista desbloqueada (`min(unlocktime)`).
+- [x] **Extras de atividade:** sincronizar `playtime_2weeks` (horas dos últimos 14 dias exibidas no modal, sync e Vitrine) e detectar automaticamente `Steam Deck` via `playtime_deck_forever`.
 - [ ] **Importador assistido de `valor_pago` e `data_compra`:** suporte a importar JSON exportado do histórico de compras da Steam (`store.steampowered.com/account/history/`) ou recibos de lojas (Steam, PSN, Nuuvem, Epic) para preencher gastos reais sem expor senha.
 - *(Descartados pelo usuário: preços oficiais automáticos em `valor_jogo` — recibo manual de cada compra já basta — e sincronização da Wishlist da Steam por ter 1.000+ itens.)*
 
