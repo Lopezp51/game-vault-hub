@@ -216,6 +216,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 													midia: null,
 													onlyFavorites: false,
 													onlyPlatinum: false,
+													onlyAlmostPlatinum: false,
 													onlyLiveService: false,
 													onlyMissingCover: false,
 													onlyMissingRating: false,
@@ -332,6 +333,20 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 											}
 										>
 											🏆 Platinados
+										</button>
+										<button
+											type="button"
+											className={`gvh-chip ${filter.onlyAlmostPlatinum ? "is-active" : ""}`}
+											style={filter.onlyAlmostPlatinum ? { borderColor: "#2dd4bf" } : undefined}
+											onClick={() =>
+												onChangeFilter((prev) => ({
+													...prev,
+													onlyAlmostPlatinum: !prev.onlyAlmostPlatinum,
+												}))
+											}
+											title="Jogos Steam não platinados com ≥ 80% das conquistas desbloqueadas"
+										>
+											🎯 Quase platinados (≥80%)
 										</button>
 										<button
 											type="button"
@@ -874,6 +889,17 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 							onClick={() => onChangeFilter((prev) => ({ ...prev, pub: null }))}
 						>
 							Pub: {filter.pub} <XIcon size={11} />
+						</button>
+					)}
+					{filter.onlyAlmostPlatinum && (
+						<button
+							type="button"
+							className="gvh-active-tag-chip"
+							onClick={() =>
+								onChangeFilter((prev) => ({ ...prev, onlyAlmostPlatinum: false }))
+							}
+						>
+							🎯 Quase platinados <XIcon size={11} />
 						</button>
 					)}
 					{filter.genres.map((g) => (

@@ -220,8 +220,8 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 			setSelectedAchPaths(new Set(res.candidates.map((c) => c.game.filePath)));
 			new Notice(
 				res.candidates.length > 0
-					? `${res.candidates.length} jogo(s) com 100% de conquistas encontrados (${res.checked} verificados)!`
-					: `Nenhuma nova platina 100% encontrada (${res.checked} jogos verificados).`,
+					? `${res.candidates.length} jogo(s) com novidades de conquistas/comunidade (${res.checked} verificados)!`
+					: `Tudo em dia — nenhuma novidade em conquistas ou notas (${res.checked} verificados).`,
 				4500
 			);
 		} catch (err) {
@@ -241,7 +241,7 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 			onAfterVaultChange();
 			setAchCandidates((prev) => prev.filter((c) => !selectedAchPaths.has(c.game.filePath)));
 			setSelectedAchPaths(new Set());
-			new Notice(`${count} nota(s) marcadas com platinado: true!`, 4500);
+			new Notice(`${count} nota(s) atualizadas com conquistas e notas da Steam!`, 4500);
 		} catch (err) {
 			new Notice(err instanceof Error ? err.message : "Erro ao aplicar platinas.", 5000);
 		} finally {
@@ -810,6 +810,11 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 															Revisar ({Math.round(item.confidence * 100)}%)
 														</span>
 													)}
+													{item.owned.playtime2WeeksHours > 0 && (
+														<span className="gvh-st-sync-tag is-recent">
+															🔥 {item.owned.playtime2WeeksHours}h (14d)
+														</span>
+													)}
 												</div>
 												{item.game.title.toLowerCase() !== item.owned.name.toLowerCase() && (
 													<div className="gvh-st-sync-sub">
@@ -827,12 +832,12 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 						</SettingsCard>
 					)}
 
-					{/* BLOCK 2: 100% Achievements Checker */}
+					{/* BLOCK 2: Achievements Progress + Community Reviews Batch Updater */}
 					{steamConfigured && (
 						<SettingsCard
 							icon={<TrophyIcon size={16} />}
-							title="Conquistas 100% (Platina Steam)"
-							description="Verifica jogos vinculados com horas > 0 e ainda não platinados. Marca platinado: true e status: Finalizado se vazio (sem alterar data_fim)."
+							title="Conquistas & Comunidade Steam"
+							description="Sincroniza progresso de conquistas (X/Y · %), marca 100% como platinado, preenche data_inicio vazia pela 1ª conquista e busca a nota da comunidade Steam em PT-BR."
 							right={
 								checkingAch ? (
 									<button
@@ -852,7 +857,7 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 										onClick={() => void handleCheckAchievements()}
 									>
 										<TrophyIcon size={13} />
-										<span>Verificar conquistas 100%</span>
+										<span>Atualizar conquistas e notas</span>
 									</button>
 								)
 							}
@@ -888,7 +893,7 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 								<div className="gvh-st-inline-status is-ok">
 									<CheckIcon size={14} />
 									<span>
-										{achCheckedTotal} jogo(s) verificados — nenhuma nova platina 100% pendente.
+										{achCheckedTotal} jogo(s) verificados — conquistas e notas da comunidade já estão em dia.
 									</span>
 								</div>
 							)}
@@ -898,6 +903,8 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 									<div className="gvh-st-sync-list">
 										{achCandidates.map((item) => {
 											const checked = selectedAchPaths.has(item.game.filePath);
+											const sum = item.summary;
+											const rev = item.review;
 											return (
 												<label
 													key={item.game.filePath}
@@ -919,15 +926,28 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 													<div className="gvh-st-sync-row-main">
 														<div className="gvh-st-sync-row-title">
 															<strong>{item.game.title}</strong>
-															<span className="gvh-st-sync-tag is-plat">
-																🏆 {item.summary.unlocked}/{item.summary.total} (100%)
-															</span>
+															{sum && sum.hasAchievements && (
+																<span
+																	className={`gvh-st-sync-tag ${
+																		sum.isCompleted
+																			? "is-plat"
+																			: sum.percent >= 80
+																				? "is-almost"
+																				: "is-update"
+																	}`}
+																>
+																	{sum.isCompleted ? "🏆 " : sum.percent >= 80 ? "🎯 " : ""}
+																	{sum.unlocked}/{sum.total} ({sum.percent}%)
+																</span>
+															)}
+															{rev && (
+																<span className="gvh-st-sync-tag is-auto">
+																	Steam {rev.percent}% · {rev.descriptionPt}
+																</span>
+															)}
 														</div>
 														<div className="gvh-st-sync-changes">
 															{item.changes.join(" · ")}
-															{item.summary.lastUnlockIso
-																? ` · Ref. última conquista: ${item.summary.lastUnlockIso}`
-																: ""}
 														</div>
 													</div>
 												</label>
@@ -944,7 +964,7 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 										>
 											{applyingAch
 												? "Salvando..."
-												: `Marcar platinas selecionadas (${selectedAchPaths.size})`}
+												: `Aplicar selecionados (${selectedAchPaths.size})`}
 										</button>
 									</div>
 								</div>
