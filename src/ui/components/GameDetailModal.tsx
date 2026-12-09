@@ -47,6 +47,7 @@ import {
 	RefreshIcon,
 	SearchIcon,
 	StarIcon,
+	StatusIcon,
 	SteamIcon,
 	SwapIcon,
 	TrashIcon,
@@ -772,11 +773,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 										className="gvh-status-pill"
 										style={{ "--gvh-status-color": statusDef.color } as React.CSSProperties}
 									>
-										{statusIsLiveService ? (
-											<InfinityIcon size={12} className="gvh-icon-live" />
-										) : (
-											<span className="gvh-dot" style={{ backgroundColor: statusDef.color }} />
-										)}
+										<StatusIcon status={form.status} size={12} color={statusDef.color} />
 										{statusDef.label}
 									</span>
 								)}
@@ -997,10 +994,13 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 									<div className="gvh-display-kpi">
 										<span className="gvh-panel-label">PROGRESSO</span>
 										<strong
-											className="gvh-display-big-val"
+											className="gvh-display-big-val gvh-display-status-val"
 											style={form.status ? { color: statusDef.color } : undefined}
 										>
-											{form.status ? statusDef.label : "Sem status"}
+											{form.status && (
+												<StatusIcon status={form.status} size={16} color={statusDef.color} />
+											)}
+											<span>{form.status ? statusDef.label : "Sem status"}</span>
 										</strong>
 										{form.vezesQueZerei > 0 ? (
 											<span className="gvh-display-sub-val">
@@ -1293,7 +1293,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 																	}))
 																}
 															>
-																<span className="gvh-dot" style={{ backgroundColor: st.color }} />
+																<StatusIcon status={st.value} size={13} color={st.color} />
 																<span>{st.label}</span>
 															</button>
 														);

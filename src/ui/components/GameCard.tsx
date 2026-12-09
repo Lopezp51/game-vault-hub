@@ -16,6 +16,7 @@ import {
 	ImageIcon,
 	InfinityIcon,
 	StarIcon,
+	StatusIcon,
 	TrophyIcon,
 } from "../icons/ConsoleIcons";
 
@@ -132,7 +133,7 @@ export const GameCard: React.FC<GameCardProps> = ({
 				<div className="gvh-list-status">
 					{game.status ? (
 						<span className="gvh-status-pill" style={{ "--gvh-status-color": statusDef.color } as React.CSSProperties}>
-							<span className="gvh-dot" style={{ backgroundColor: statusDef.color }} />
+							<StatusIcon status={game.status} size={11} color={statusDef.color} />
 							{statusDef.label}
 						</span>
 					) : (
@@ -218,7 +219,7 @@ export const GameCard: React.FC<GameCardProps> = ({
 					<div className="gvh-hcard-badges">
 						{settings.showStatusBadge && game.status && (
 							<span className="gvh-status-pill" style={{ "--gvh-status-color": statusDef.color } as React.CSSProperties}>
-								<span className="gvh-dot" style={{ backgroundColor: statusDef.color }} />
+								<StatusIcon status={game.status} size={11} color={statusDef.color} />
 								{statusDef.label}
 							</span>
 						)}
@@ -304,11 +305,7 @@ export const GameCard: React.FC<GameCardProps> = ({
 								className="gvh-card-status"
 								style={{ "--gvh-status-color": statusDef.color } as React.CSSProperties}
 							>
-								{statusIsLiveService ? (
-									<InfinityIcon size={11} className="gvh-icon-live" />
-								) : (
-									<span className="gvh-dot" style={{ backgroundColor: statusDef.color }} />
-								)}
+								<StatusIcon status={game.status} size={11} color={statusDef.color} />
 								{statusDef.label}
 							</span>
 						)}

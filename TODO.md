@@ -29,16 +29,25 @@ Pendências e próximas etapas planejadas para o projeto:
 - [x] Adicionar filtro rápido (`♾️ Live Service`), badge discreto nos cards/vitrine/modal (sem duplicar quando o status já for `Live Service`), toggle `Badge de Live Service` nas Configurações e rótulo `Contínuo` na linha do tempo do modal quando não houver `data_fim`.
 
 ## 6. Ícones e Badges Visuais para os Demais Status (estilo `♾️ Live Service`)
-- [ ] Substituir a bolinha genérica por ícones SVG minimalistas dedicados para cada status (*Jogando*, *Finalizado*, *Backlog*, *Rejogando*, *Rejogar*, *Infância | Incompleto*, *Dropado* e *Wishlist*) nas pílulas dos cards, vitrine, modal e filtros, seguindo o padrão visual do `♾️` de *Live Service*.
-- [ ] Avaliar selos/badges opcionais similares para outros modos/categorias relevantes (ex.: *Singleplayer*, *Multiplayer* / *Co-op*) com controle nas Configurações.
+- [x] Substituir a bolinha genérica por ícones SVG minimalistas dedicados para cada status (*Jogando*, *Finalizado*, *Backlog*, *Rejogando*, *Rejogar*, *Infância | Incompleto*, *Dropado* e *Wishlist*) nas pílulas dos cards, vitrine, modal, filtros e estatísticas, seguindo o padrão visual do `♾️` de *Live Service*.
+- [x] Avaliar selos/badges opcionais similares para outros modos/categorias relevantes — decisão: manter cards limpos focados nos 9 status + Platina, Favorito e Live Service.
 
-## 7. Expansão Steam API (Store API, Conquistas, Wishlist & Compras)
-- [ ] **Preços oficiais em R$ (`valor_jogo`) + Promoções na Wishlist (`appdetails?cc=br`):** preencher automaticamente o preço cheio da Steam Brasil em `valor_jogo` (para cálculo de economia nas Estatísticas) e exibir selo de promoção ativa nos jogos marcados como `Wishlist`.
+## 7. Expansão Steam API (Comunidade, Conquistas & Compras)
 - [ ] **Nota da Comunidade Steam (`appreviews`):** exibir o percentual e classificação clássica da Steam (ex.: *Extremamente Positivas · 96%*) no bloco *Crítica & Duração* do modal, ao lado do Metacritic.
 - [ ] **Progresso de conquistas (`X/Y · %`) + fallback de `data_inicio`:** exibir barra de progresso de conquistas no modal, filtro *"Quase platinados (≥ 80%)"* e preencher `data_inicio` vazia usando a data da 1ª conquista desbloqueada (`min(unlocktime)`).
-- [ ] **Sincronização da Wishlist da Steam (`IWishlistService/GetWishlist/v1`):** importar/sincronizar jogos da lista de desejos da Steam direto como notas `status: Wishlist`.
 - [ ] **Extras de atividade e metadados:** usar `playtime_2weeks` para sugerir `status: Jogando` / mostrar horas dos últimos 14 dias na Vitrine, detectar `Steam Deck` via `playtime_deck_forever`, e usar `appdetails?l=portuguese` (descrição PT-BR, suporte a controle, categorias) como complemento/fallback à RAWG.
 - [ ] **Importador assistido de `valor_pago` e `data_compra`:** suporte a importar JSON exportado do histórico de compras da Steam (`store.steampowered.com/account/history/`) ou recibos de lojas (Steam, PSN, Nuuvem, Epic) para preencher gastos reais sem expor senha.
+- *(Descartados pelo usuário: preços oficiais automáticos em `valor_jogo` — recibo manual de cada compra já basta — e sincronização da Wishlist da Steam por ter 1.000+ itens.)*
+
+## 8. Redesign da Home / Vitrine (Estilo Steam / Storefront de Jogos)
+- [x] **Manter o Hero do topo** (arte em destaque do jogo atual, banner de fundo e cards de resumo à direita — layout aprovado) evoluído com seletor interativo entre jogos em andamento, e **repensar completamente as seções abaixo**.
+- [x] **Variedade de layouts estilo Steam / PS Store / Backloggd (quebrar a monotonia):**
+  - *Jogando Agora* em **cápsulas horizontais widescreen (`16:9` / estilo Steam & PS5)** com suporte a `hero` full-bleed e modo blur + mini-pôster quando só houver `cover`.
+  - *Mais Jogados* em **Bento Grid / Pódio Top 5** (`#1` em destaque + `#2–#5` grade 2×2 + faixa compacta `#6–#10`).
+  - *Jogados Recentemente* + *Últimos Zerados* em **painel duplo editorial** (lista de sessões + timeline vertical de conclusões).
+  - Bloco de descoberta com **Próximo do Backlog** (com botão *Sortear*) + **Explorar por Gênero** (tiles clicáveis estilo Steam) e **Hall da Fama** em grade `4×3` estilo *Colecionador de jogos* da Steam (sem scroll lateral, com abas Destaques / Favoritos / Platinas e barra de métricas).
+- [x] **Curadoria visual e limpeza de ruído:** deduplicação inteligente entre Hero, *Jogando Agora* e *Jogados Recentemente*, card editorial colorido por console + botão discreto *"Adicionar capa"* no hover para jogos sem capa.
+
 
 
 

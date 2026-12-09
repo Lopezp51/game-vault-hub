@@ -466,4 +466,122 @@ export const SteamIcon: React.FC<IconProps> = ({ size = 15, className }) => (
 	</svg>
 );
 
+export const PlayIcon: React.FC<IconProps> = ({ size = 13, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<polygon points="6.5 4.5 19.5 12 6.5 19.5 6.5 4.5" />
+	</svg>
+);
+
+export const CheckCircleIcon: React.FC<IconProps> = ({ size = 13, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<circle cx="12" cy="12" r="9.5" />
+		<polyline points="8.5 12.2 11 14.7 15.8 9.6" />
+	</svg>
+);
+
+export const BookmarkIcon: React.FC<IconProps> = ({ size = 13, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+	</svg>
+);
+
+export const RepeatIcon: React.FC<IconProps> = ({ size = 13, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<polyline points="17 2 21 6 17 10" />
+		<path d="M3 11V9a4 4 0 0 1 4-4h14" />
+		<polyline points="7 22 3 18 7 14" />
+		<path d="M21 13v2a4 4 0 0 1-4 4H3" />
+	</svg>
+);
+
+export const HourglassIcon: React.FC<IconProps> = ({ size = 13, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<path d="M5 3h14" />
+		<path d="M5 21h14" />
+		<path d="M7 3v3.5a5 5 0 0 0 2.2 4.15L12 12.5l2.8-1.85A5 5 0 0 0 17 6.5V3" />
+		<path d="M17 21v-3.5a5 5 0 0 0-2.2-4.15L12 11.5l-2.8 1.85A5 5 0 0 0 7 17.5V21" />
+	</svg>
+);
+
+export const XCircleIcon: React.FC<IconProps> = ({ size = 13, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<circle cx="12" cy="12" r="9.5" />
+		<line x1="15" y1="9" x2="9" y2="15" />
+		<line x1="9" y1="9" x2="15" y2="15" />
+	</svg>
+);
+
+export const GiftIcon: React.FC<IconProps> = ({ size = 13, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<polyline points="20 12 20 22 4 22 4 12" />
+		<rect x="2" y="7" width="20" height="5" rx="1" />
+		<line x1="12" y1="22" x2="12" y2="7" />
+		<path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z" />
+		<path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z" />
+	</svg>
+);
+
+export const CircleDashedIcon: React.FC<IconProps> = ({ size = 13, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="3.2 3.2" className={className}>
+		<circle cx="12" cy="12" r="9" />
+	</svg>
+);
+
+export const CrownIcon: React.FC<IconProps> = ({ size = 14, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<path d="M3 18h18l-1.5-10-4.5 4-3-6-3 6-4.5-4L3 18z" />
+	</svg>
+);
+
+export const StatusIcon: React.FC<{
+	status: string;
+	size?: number;
+	color?: string;
+	className?: string;
+}> = ({ status, size = 12, color, className }) => {
+	const key = status.trim().toLowerCase();
+	const cls = className ? `gvh-status-icon ${className}` : "gvh-status-icon";
+	let icon: React.ReactNode;
+	switch (key) {
+		case "jogando":
+			icon = <PlayIcon size={size} />;
+			break;
+		case "finalizado":
+			icon = <CheckCircleIcon size={size} />;
+			break;
+		case "backlog":
+			icon = <BookmarkIcon size={size} />;
+			break;
+		case "live service":
+			icon = <InfinityIcon size={size} />;
+			break;
+		case "rejogando":
+			icon = <RepeatIcon size={size} />;
+			break;
+		case "rejogar":
+			icon = <RotateCcwIcon size={size} />;
+			break;
+		case "infância| incompleto":
+		case "infância | incompleto":
+		case "infancia| incompleto":
+		case "infancia | incompleto":
+			icon = <HourglassIcon size={size} />;
+			break;
+		case "dropado":
+			icon = <XCircleIcon size={size} />;
+			break;
+		case "wishlist":
+			icon = <GiftIcon size={size} />;
+			break;
+		default:
+			icon = <CircleDashedIcon size={size} />;
+			break;
+	}
+	return (
+		<span className={cls} style={color ? { color } : undefined} aria-hidden="true">
+			{icon}
+		</span>
+	);
+};
+
 
