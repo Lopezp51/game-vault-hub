@@ -40,10 +40,14 @@ export interface GameEditableFields {
 	nota: number | null;
 	metacritic: number | null;
 	tempoEstimadoHoras: number | null;
+	tempoEstimadoRapido: number | null;
+	tempoEstimado100: number | null;
 	rawgId: number | null;
 	rawgSlug: string;
 	rawgRating: number | null;
 	rawgRatingsCount: number | null;
+	igdbId: number | null;
+	igdbSlug: string;
 	steamAppId: number | null;
 	steamReviewPercent: number | null;
 	steamReviewDesc: string;
@@ -139,6 +143,10 @@ export const DEFAULT_FILTER_STATE: FilterState = {
 export interface GameVaultSettings {
 	rawgApiKey: string;
 	steamGridDbApiKey: string;
+	igdbClientId: string;
+	igdbClientSecret: string;
+	igdbAccessToken: string;
+	igdbTokenExpiresAt: number;
 	steamApiKey: string;
 	steamId: string;
 	steamResolvedId64: string;
@@ -175,6 +183,10 @@ export interface GameVaultSettings {
 export const DEFAULT_SETTINGS: GameVaultSettings = {
 	rawgApiKey: "",
 	steamGridDbApiKey: "",
+	igdbClientId: "",
+	igdbClientSecret: "",
+	igdbAccessToken: "",
+	igdbTokenExpiresAt: 0,
 	steamApiKey: "",
 	steamId: "",
 	steamResolvedId64: "",
@@ -312,4 +324,32 @@ export interface SteamConnectionTestResult {
 	personaName?: string;
 	ownedGamesCount?: number;
 	gameDetailsPrivate?: boolean;
+}
+
+export interface IgdbGameSearchResult {
+	id: number;
+	slug: string;
+	name: string;
+	releaseYear: number | null;
+	url: string;
+}
+
+export interface IgdbTimeToBeat {
+	gameId: number;
+	hastilyHours: number | null;
+	normallyHours: number | null;
+	completelyHours: number | null;
+	count: number;
+}
+
+export interface IgdbLookupResult {
+	game: IgdbGameSearchResult;
+	ttb: IgdbTimeToBeat | null;
+}
+
+export interface IgdbConnectionTestResult {
+	ok: boolean;
+	message: string;
+	accessToken?: string;
+	expiresAt?: number;
 }

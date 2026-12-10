@@ -4,8 +4,10 @@ import type { GameVaultSettings, SteamOwnedGame } from "../../types/game";
 import { testRawgConnection } from "../../providers/rawgProvider";
 import { testSteamGridDbConnection } from "../../providers/steamGridDbProvider";
 import { getSteamStoreUrl, testSteamConnection } from "../../providers/steamProvider";
+import { testIgdbConnection } from "../../providers/igdbProvider";
 import type { SteamSyncCandidate, SteamSyncPlan } from "../../data/steamSync";
 import type {
+	IgdbBatchCandidate,
 	SteamAchievementCandidate,
 	SteamSyncService,
 } from "../../data/steamSyncService";
@@ -20,6 +22,7 @@ import {
 } from "../../data/purchaseImporter";
 import {
 	CheckIcon,
+	ClockIcon,
 	ExternalLinkIcon,
 	EyeIcon,
 	EyeOffIcon,
@@ -43,7 +46,7 @@ interface IntegrationsTabProps {
 }
 
 type IntegrationSubTab = "providers" | "sync" | "purchases";
-type ProviderId = "rawg" | "steamgriddb" | "steam";
+type ProviderId = "rawg" | "steamgriddb" | "igdb" | "steam";
 
 interface TestResultState {
 	status: "idle" | "testing" | "ok" | "error";
@@ -73,10 +76,12 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 	const [selectedProvider, setSelectedProvider] = useState<ProviderId>("rawg");
 	const [revealRawg, setRevealRawg] = useState(false);
 	const [revealSgdb, setRevealSgdb] = useState(false);
+	const [revealIgdbSecret, setRevealIgdbSecret] = useState(false);
 	const [revealSteam, setRevealSteam] = useState(false);
 
 	const [rawgTest, setRawgTest] = useState<TestResultState>({ status: "idle", message: "" });
 	const [sgdbTest, setSgdbTest] = useState<TestResultState>({ status: "idle", message: "" });
+	const [igdbTest, setIgdbTest] = useState<TestResultState>({ status: "idle", message: "" });
 	const [steamTest, setSteamTest] = useState<TestResultState>({ status: "idle", message: "" });
 
 	// Sync state
@@ -225,13 +230,32 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 		}
 	};
 
+	// IGDB batch Time-to-Beat state
+	const [checkingIgdb, setCheckingIgdb] = useState(false);
+	const [igdbProgress, setIgdbProgress] = useState<{ cur: number; total: number; title: string }>({
+		cur: 0,
+		total: 0,
+		title: "",
+	});
+	const [igdbCheckedTotal, setIgdbCheckedTotal] = useState<number | null>(null);
+	const [igdbCandidates, setIgdbCandidates] = useState<IgdbBatchCandidate[]>([]);
+	const [selectedIgdbPaths, setSelectedIgdbPaths] = useState<Set<string>>(new Set());
+	const [applyingIgdb, setApplyingIgdb] = useState(false);
+	const [igdbOnlyMissing, setIgdbOnlyMissing] = useState(true);
+	const cancelIgdbRef = useRef(false);
+
 	const rawgConfigured = settings.rawgApiKey.trim().length > 0;
 	const sgdbConfigured = settings.steamGridDbApiKey.trim().length > 0;
+	const igdbConfigured =
+		settings.igdbClientId.trim().length > 0 && settings.igdbClientSecret.trim().length > 0;
 	const steamConfigured =
 		settings.steamApiKey.trim().length > 0 &&
 		(settings.steamResolvedId64.trim().length > 0 || settings.steamId.trim().length > 0);
 	const configuredCount =
-		(rawgConfigured ? 1 : 0) + (sgdbConfigured ? 1 : 0) + (steamConfigured ? 1 : 0);
+		(rawgConfigured ? 1 : 0) +
+		(sgdbConfigured ? 1 : 0) +
+		(igdbConfigured ? 1 : 0) +
+		(steamConfigured ? 1 : 0);
 
 	const getDotClass = (configured: boolean, test: TestResultState): string => {
 		if (test.status === "ok") return "is-green";
@@ -252,6 +276,69 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 		const res = await testSteamGridDbConnection(settings.steamGridDbApiKey);
 		setSgdbTest({ status: res.ok ? "ok" : "error", message: res.message });
 		new Notice(res.message, 4500);
+	};
+
+	const handleTestIgdb = async () => {
+		setIgdbTest({ status: "testing", message: "Autenticando via Twitch OAuth2 e testando IGDB..." });
+		const res = await testIgdbConnection(settings.igdbClientId, settings.igdbClientSecret);
+		setIgdbTest({ status: res.ok ? "ok" : "error", message: res.message });
+		if (res.ok && res.accessToken && res.expiresAt) {
+			onUpdate(
+				{
+					igdbAccessToken: res.accessToken,
+					igdbTokenExpiresAt: res.expiresAt,
+				},
+				true
+			);
+		}
+		new Notice(res.message, 5000);
+	};
+
+	const handleCheckIgdbBatch = async () => {
+		if (checkingIgdb) return;
+		cancelIgdbRef.current = false;
+		setCheckingIgdb(true);
+		setIgdbCandidates([]);
+		setSelectedIgdbPaths(new Set());
+		setIgdbCheckedTotal(null);
+		try {
+			const res = await steamSyncService.checkIgdbTimeToBeatsBatch(
+				(cur, total, title) => setIgdbProgress({ cur, total, title }),
+				() => cancelIgdbRef.current,
+				{ onlyMissingIgdb: igdbOnlyMissing }
+			);
+			setIgdbCheckedTotal(res.checked);
+			setIgdbCandidates(res.candidates);
+			setSelectedIgdbPaths(new Set(res.candidates.map((c) => c.game.filePath)));
+			new Notice(
+				res.candidates.length > 0
+					? `IGDB: ${res.candidates.length} jogo(s) com tempos oficiais prontos para atualizar (${res.checked} consultados)!`
+					: `IGDB: nenhum novo tempo encontrado (${res.checked} consultados).`,
+				5000
+			);
+		} catch (err) {
+			new Notice(err instanceof Error ? err.message : "Erro ao consultar IGDB.", 5000);
+		} finally {
+			setCheckingIgdb(false);
+		}
+	};
+
+	const handleApplyIgdbBatch = async () => {
+		if (applyingIgdb) return;
+		const chosen = igdbCandidates.filter((c) => selectedIgdbPaths.has(c.game.filePath));
+		if (chosen.length === 0) return;
+		setApplyingIgdb(true);
+		try {
+			const count = await steamSyncService.applyIgdbCandidates(chosen);
+			onAfterVaultChange();
+			setIgdbCandidates((prev) => prev.filter((c) => !selectedIgdbPaths.has(c.game.filePath)));
+			setSelectedIgdbPaths(new Set());
+			new Notice(`IGDB: tempos estimados salvos em ${count} nota(s)!`, 4500);
+		} catch (err) {
+			new Notice(err instanceof Error ? err.message : "Erro ao aplicar tempos da IGDB.", 5000);
+		} finally {
+			setApplyingIgdb(false);
+		}
 	};
 
 	const handleTestSteam = async () => {
@@ -494,7 +581,7 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 						icon={<PlugIcon size={16} />}
 						title="Provedores de metadados, arte e bibliotecas"
 						description="Clique em um provedor abaixo para configurar a chave de API e testar a conexão."
-						right={<span className="gvh-st-pill-badge">{configuredCount}/3 configurados</span>}
+						right={<span className="gvh-st-pill-badge">{configuredCount}/4 configurados</span>}
 					>
 						<div className="gvh-st-provider-matrix">
 							<div className="gvh-st-provider-row">
@@ -523,6 +610,17 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 											className={`gvh-st-status-dot ${getDotClass(sgdbConfigured, sgdbTest)}`}
 										/>
 										<span>SteamGridDB</span>
+									</button>
+
+									<button
+										type="button"
+										className={`gvh-st-provider-pill ${selectedProvider === "igdb" ? "is-selected" : ""}`}
+										onClick={() => setSelectedProvider("igdb")}
+									>
+										<span
+											className={`gvh-st-status-dot ${getDotClass(igdbConfigured, igdbTest)}`}
+										/>
+										<span>IGDB</span>
 									</button>
 
 									<button
@@ -668,6 +766,98 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 									<span>{sgdbTest.message}</span>
 								</div>
 							)}
+						</SettingsCard>
+					)}
+
+					{selectedProvider === "igdb" && (
+						<SettingsCard
+							icon={<ClockIcon size={16} />}
+							title="IGDB API (Tempo estimado oficial via Twitch OAuth2)"
+							description="Consulta game_time_to_beats (Rápido, Normal e 100%) com fallback automático para a RAWG quando um jogo não tiver registro na IGDB."
+							right={
+								<a
+									className="gvh-st-ext-link"
+									href="https://dev.twitch.tv/console/apps"
+									target="_blank"
+									rel="noopener noreferrer"
+								>
+									<span>Portal Twitch Dev</span>
+									<ExternalLinkIcon size={12} />
+								</a>
+							}
+						>
+							<div className="gvh-st-stack">
+								<label className="gvh-st-field-block">
+									<span className="gvh-st-field-label">Twitch Client ID</span>
+									<input
+										type="text"
+										className="gvh-st-text-input"
+										placeholder="Cole seu Client ID do app Confidential na Twitch..."
+										value={settings.igdbClientId}
+										onChange={(e) => {
+											setIgdbTest({ status: "idle", message: "" });
+											onUpdate(
+												{
+													igdbClientId: e.target.value.trim(),
+													igdbAccessToken: "",
+													igdbTokenExpiresAt: 0,
+												},
+												false
+											);
+										}}
+									/>
+								</label>
+
+								<label className="gvh-st-field-block">
+									<span className="gvh-st-field-label">Twitch Client Secret</span>
+									<div className="gvh-st-key-row">
+										<div className="gvh-st-secret-wrap">
+											<input
+												type={revealIgdbSecret ? "text" : "password"}
+												className="gvh-st-secret-input"
+												placeholder="Cole seu Client Secret..."
+												value={settings.igdbClientSecret}
+												onChange={(e) => {
+													setIgdbTest({ status: "idle", message: "" });
+													onUpdate(
+														{
+															igdbClientSecret: e.target.value.trim(),
+															igdbAccessToken: "",
+															igdbTokenExpiresAt: 0,
+														},
+														false
+													);
+												}}
+											/>
+											<button
+												type="button"
+												className="gvh-st-eye-btn"
+												title={revealIgdbSecret ? "Ocultar secret" : "Mostrar secret"}
+												aria-label={revealIgdbSecret ? "Ocultar secret" : "Mostrar secret"}
+												onClick={() => setRevealIgdbSecret((v) => !v)}
+											>
+												{revealIgdbSecret ? <EyeOffIcon size={15} /> : <EyeIcon size={15} />}
+											</button>
+										</div>
+
+										<button
+											type="button"
+											className="gvh-st-accent-btn"
+											disabled={igdbTest.status === "testing"}
+											onClick={() => void handleTestIgdb()}
+										>
+											{igdbTest.status === "testing" ? "Testando..." : "Testar conexão"}
+										</button>
+									</div>
+								</label>
+
+								{igdbTest.message && (
+									<div className={`gvh-st-inline-status is-${igdbTest.status}`}>
+										{igdbTest.status === "ok" && <CheckIcon size={14} />}
+										<span>{igdbTest.message}</span>
+									</div>
+								)}
+							</div>
 						</SettingsCard>
 					)}
 
@@ -1281,6 +1471,137 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 										))}
 									</div>
 								</details>
+							)}
+						</SettingsCard>
+					)}
+
+					{/* BLOCK 4: IGDB Batch Official Time-to-Beat Updater */}
+					{igdbConfigured && (
+						<SettingsCard
+							icon={<ClockIcon size={16} />}
+							title="Tempos Estimados Oficiais (IGDB)"
+							description="Consulta game_time_to_beats (Rápido / Normal / 100%) na IGDB para atualizar durações com muito mais precisão que a RAWG."
+							right={
+								checkingIgdb ? (
+									<button
+										type="button"
+										className="gvh-st-ghost-btn"
+										onClick={() => {
+											cancelIgdbRef.current = true;
+										}}
+									>
+										Cancelar
+									</button>
+								) : (
+									<button
+										type="button"
+										className="gvh-st-accent-btn"
+										disabled={applyingIgdb || analyzing}
+										onClick={() => void handleCheckIgdbBatch()}
+									>
+										<ClockIcon size={13} />
+										<span>Buscar tempos da IGDB</span>
+									</button>
+								)
+							}
+						>
+							<label className="gvh-st-inline-check">
+								<input
+									type="checkbox"
+									checked={igdbOnlyMissing}
+									onChange={(e) => setIgdbOnlyMissing(e.target.checked)}
+								/>
+								<span>Consultar apenas jogos ainda sem tempos da IGDB (mais rápido)</span>
+							</label>
+
+							{checkingIgdb && (
+								<div className="gvh-st-progress-box">
+									<div className="gvh-st-progress-head">
+										<span>
+											Consultando {igdbProgress.cur}/{igdbProgress.total}:{" "}
+											<strong>{igdbProgress.title}</strong>
+										</span>
+										<span>
+											{igdbProgress.total > 0
+												? `${Math.round((igdbProgress.cur / igdbProgress.total) * 100)}%`
+												: "0%"}
+										</span>
+									</div>
+									<div className="gvh-st-progress-track">
+										<div
+											className="gvh-st-progress-fill"
+											style={{
+												width:
+													igdbProgress.total > 0
+														? `${(igdbProgress.cur / igdbProgress.total) * 100}%`
+														: "0%",
+											}}
+										/>
+									</div>
+								</div>
+							)}
+
+							{!checkingIgdb && igdbCheckedTotal !== null && igdbCandidates.length === 0 && (
+								<div className="gvh-st-inline-status is-ok">
+									<CheckIcon size={14} />
+									<span>
+										{igdbCheckedTotal} jogo(s) consultados — nenhum novo tempo estimado disponível.
+									</span>
+								</div>
+							)}
+
+							{igdbCandidates.length > 0 && (
+								<div className="gvh-st-stack">
+									<div className="gvh-st-sync-list">
+										{igdbCandidates.map((item) => {
+											const checked = selectedIgdbPaths.has(item.game.filePath);
+											return (
+												<label
+													key={item.game.filePath}
+													className={`gvh-st-sync-row ${checked ? "is-checked" : ""}`}
+												>
+													<input
+														type="checkbox"
+														checked={checked}
+														onChange={() =>
+															setSelectedIgdbPaths((prev) => {
+																const next = new Set(prev);
+																if (next.has(item.game.filePath))
+																	next.delete(item.game.filePath);
+																else next.add(item.game.filePath);
+																return next;
+															})
+														}
+													/>
+													<div className="gvh-st-sync-row-main">
+														<div className="gvh-st-sync-row-title">
+															<strong>{item.game.title}</strong>
+															<span className="gvh-st-sync-tag is-auto">
+																IGDB #{item.lookup.game.id}
+															</span>
+														</div>
+														<div className="gvh-st-sync-changes">
+															{item.changes.join(" · ")}
+														</div>
+													</div>
+												</label>
+											);
+										})}
+									</div>
+
+									<div className="gvh-st-inline-footer">
+										<button
+											type="button"
+											className="gvh-st-accent-btn"
+											disabled={selectedIgdbPaths.size === 0 || applyingIgdb}
+											onClick={() => void handleApplyIgdbBatch()}
+										>
+											{applyingIgdb
+												? "Salvando..."
+												: `Aplicar tempos selecionados (${selectedIgdbPaths.size})`}
+										</button>
+									</div>
+								</div>
 							)}
 						</SettingsCard>
 					)}

@@ -2,11 +2,17 @@ import type GameVaultHubPlugin from "../main";
 import type {
 	GameEditableFields,
 	GameRecord,
+	IgdbLookupResult,
 	SteamAchievementSummary,
 	SteamOwnedGame,
 	SteamReviewSummary,
 } from "../types/game";
 import { createEmptyEditableFields } from "./frontmatterNormalizer";
+import {
+	computeIgdbTimeToBeatPatch,
+	lookupIgdbGameWithTimeToBeat,
+	type IgdbCredentials,
+} from "../providers/igdbProvider";
 import {
 	getSteamAppReviews,
 	getSteamCdnCoverUrls,
@@ -74,6 +80,13 @@ export interface SteamImportItemResult {
 	error?: string;
 }
 
+export interface IgdbBatchCandidate {
+	game: GameRecord;
+	lookup: IgdbLookupResult;
+	patch: Partial<GameEditableFields>;
+	changes: string[];
+}
+
 export class SteamSyncService {
 	private plugin: GameVaultHubPlugin;
 
@@ -84,6 +97,94 @@ export class SteamSyncService {
 	isConfigured(): boolean {
 		const s = this.plugin.settings;
 		return Boolean(s.steamApiKey.trim() && (s.steamResolvedId64.trim() || s.steamId.trim()));
+	}
+
+	isIgdbConfigured(): boolean {
+		const s = this.plugin.settings;
+		return Boolean(s.igdbClientId.trim() && s.igdbClientSecret.trim());
+	}
+
+	getIgdbCredentials(): IgdbCredentials {
+		return {
+			clientId: this.plugin.settings.igdbClientId,
+			clientSecret: this.plugin.settings.igdbClientSecret,
+			accessToken: this.plugin.settings.igdbAccessToken,
+			tokenExpiresAt: this.plugin.settings.igdbTokenExpiresAt,
+			onTokenRefreshed: async (token, expiresAt) => {
+				this.plugin.settings.igdbAccessToken = token;
+				this.plugin.settings.igdbTokenExpiresAt = expiresAt;
+				await this.plugin.saveSettings();
+			},
+		};
+	}
+
+	async checkIgdbTimeToBeatsBatch(
+		onProgress?: (current: number, total: number, currentTitle: string) => void,
+		shouldCancel?: () => boolean,
+		options?: { onlyMissingIgdb?: boolean }
+	): Promise<{ checked: number; candidates: IgdbBatchCandidate[]; cancelled: boolean }> {
+		if (!this.isIgdbConfigured()) {
+			throw new Error("Configure IGDB Client ID e Client Secret em Configurações → Integrações → Provedores.");
+		}
+		const onlyMissing = options?.onlyMissingIgdb !== false;
+		const creds = this.getIgdbCredentials();
+		const eligible = this.plugin.indexService
+			.getAllGames()
+			.filter((g) => {
+				if (!onlyMissing) return true;
+				return g.tempoEstimadoRapido === null && g.tempoEstimado100 === null;
+			})
+			.sort((a, b) => b.tempoJogadoHoras - a.tempoJogadoHoras);
+
+		const candidates: IgdbBatchCandidate[] = [];
+		let checked = 0;
+		let cancelled = false;
+
+		for (let i = 0; i < eligible.length; i++) {
+			if (shouldCancel?.()) {
+				cancelled = true;
+				break;
+			}
+			const game = eligible[i];
+			onProgress?.(i + 1, eligible.length, game.title);
+			try {
+				const lookup = await lookupIgdbGameWithTimeToBeat(game.title, creds, {
+					existingIgdbId: game.igdbId,
+					releaseYear: game.releaseYear,
+				});
+				if (lookup && lookup.ttb) {
+					const res = computeIgdbTimeToBeatPatch(game, lookup);
+					if (res.hasChanges) {
+						candidates.push({
+							game,
+							lookup,
+							patch: res.patch,
+							changes: res.changes,
+						});
+					}
+				}
+			} catch {
+				// Stay resilient per game
+			}
+			checked++;
+			// IGDB rate limit is 4 req/sec (2 calls per game -> ~550ms spacing keeps comfortably under limit)
+			if (i < eligible.length - 1 && !shouldCancel?.()) {
+				await sleep(550);
+			}
+		}
+
+		return { checked, candidates, cancelled };
+	}
+
+	async applyIgdbCandidates(candidates: IgdbBatchCandidate[]): Promise<number> {
+		let updated = 0;
+		for (const item of candidates) {
+			if (Object.keys(item.patch).length === 0) continue;
+			await this.plugin.writerService.updateGame(item.game.filePath, item.patch);
+			updated++;
+		}
+		this.plugin.refreshAllViews();
+		return updated;
 	}
 
 	getVaultGames(): GameRecord[] {
@@ -430,6 +531,33 @@ export class SteamSyncService {
 					// Safe fallback
 				}
 
+				// Optional IGDB official time-to-beat enrichment (with RAWG fallback preserved)
+				if (this.isIgdbConfigured()) {
+					try {
+						const igdbLookup = await lookupIgdbGameWithTimeToBeat(
+							owned.name,
+							this.getIgdbCredentials()
+						);
+						if (igdbLookup) {
+							fields.igdbId = igdbLookup.game.id;
+							fields.igdbSlug = igdbLookup.game.slug;
+							if (igdbLookup.ttb) {
+								const primary =
+									igdbLookup.ttb.normallyHours ?? igdbLookup.ttb.hastilyHours;
+								if (primary !== null) fields.tempoEstimadoHoras = primary;
+								if (igdbLookup.ttb.hastilyHours !== null) {
+									fields.tempoEstimadoRapido = igdbLookup.ttb.hastilyHours;
+								}
+								if (igdbLookup.ttb.completelyHours !== null) {
+									fields.tempoEstimado100 = igdbLookup.ttb.completelyHours;
+								}
+							}
+						}
+					} catch {
+						// Keep RAWG fallback resilient
+					}
+				}
+
 				let description: string | undefined;
 				let rawgBackground: string | null = null;
 
@@ -447,7 +575,9 @@ export class SteamSyncService {
 							fields.generos = details.genres;
 							fields.modo = details.inferredMode;
 							fields.metacritic = details.metacritic;
-							fields.tempoEstimadoHoras = details.playtime;
+							if (!fields.tempoEstimadoHoras) {
+								fields.tempoEstimadoHoras = details.playtime;
+							}
 							fields.rawgId = details.id;
 							fields.rawgSlug = details.slug;
 							fields.rawgRating = details.rating > 0 ? details.rating : null;

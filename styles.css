@@ -7847,3 +7847,83 @@
 	font-size: 12px;
 	line-height: 1.45;
 }
+
+/* ============================================================================
+   IGDB Official Time-to-Beat 3-Tier Display & Source Row
+   ============================================================================ */
+
+.gvh-igdb-ttb-row {
+	margin-top: 10px;
+	padding-top: 10px;
+	border-top: 1px solid var(--gvh-border);
+	display: flex;
+	flex-direction: column;
+	gap: 7px;
+}
+
+.gvh-igdb-ttb-head {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	font-size: 10px;
+	font-weight: 800;
+	letter-spacing: 0.05em;
+	color: var(--text-muted);
+}
+
+.gvh-igdb-ttb-grid {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 6px;
+}
+
+.gvh-igdb-ttb-cell {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 2px;
+	padding: 6px 5px;
+	border-radius: 8px;
+	border: 1px solid var(--gvh-border);
+	background: color-mix(in srgb, var(--gvh-surface) 76%, transparent);
+	text-align: center;
+}
+
+.gvh-igdb-ttb-cell span {
+	font-size: 9.5px;
+	font-weight: 700;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+	color: var(--text-muted);
+}
+
+.gvh-igdb-ttb-cell strong {
+	font-size: 12.5px;
+	font-weight: 800;
+	color: var(--text-normal);
+	line-height: 1.15;
+}
+
+.gvh-igdb-ttb-cell.is-normal {
+	border-color: color-mix(in srgb, var(--gvh-accent, #e4a47e) 45%, var(--gvh-border));
+	background: color-mix(in srgb, var(--gvh-accent, #e4a47e) 10%, var(--gvh-surface));
+}
+
+.gvh-igdb-ttb-cell.is-normal strong {
+	color: var(--gvh-accent, #e4a47e);
+}
+
+.gvh-igdb-ttb-cell.is-complete {
+	border-color: rgba(250, 204, 21, 0.35);
+	background: rgba(250, 204, 21, 0.07);
+}
+
+.gvh-igdb-ttb-cell.is-complete strong {
+	color: #fde047;
+}
+
+.gvh-source-row-igdb {
+	margin-top: 8px;
+	padding-top: 8px;
+	border-top: 1px solid var(--gvh-border);
+}

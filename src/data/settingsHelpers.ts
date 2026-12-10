@@ -160,6 +160,13 @@ export function normalizeSettings(raw: unknown): GameVaultSettings {
 	return {
 		rawgApiKey: asString(src.rawgApiKey, DEFAULT_SETTINGS.rawgApiKey).trim(),
 		steamGridDbApiKey: asString(src.steamGridDbApiKey, DEFAULT_SETTINGS.steamGridDbApiKey).trim(),
+		igdbClientId: asString(src.igdbClientId, DEFAULT_SETTINGS.igdbClientId).trim(),
+		igdbClientSecret: asString(src.igdbClientSecret, DEFAULT_SETTINGS.igdbClientSecret).trim(),
+		igdbAccessToken: asString(src.igdbAccessToken, DEFAULT_SETTINGS.igdbAccessToken).trim(),
+		igdbTokenExpiresAt:
+			typeof src.igdbTokenExpiresAt === "number" && Number.isFinite(src.igdbTokenExpiresAt) && src.igdbTokenExpiresAt >= 0
+				? Math.round(src.igdbTokenExpiresAt)
+				: DEFAULT_SETTINGS.igdbTokenExpiresAt,
 		steamApiKey: asString(src.steamApiKey, DEFAULT_SETTINGS.steamApiKey).trim(),
 		steamId: asString(src.steamId, DEFAULT_SETTINGS.steamId).trim(),
 		steamResolvedId64: asString(src.steamResolvedId64, DEFAULT_SETTINGS.steamResolvedId64).trim(),
@@ -235,6 +242,10 @@ export function resetSettingsPreservingKeys(
 		...DEFAULT_SETTINGS,
 		rawgApiKey: preserveApiKeys ? current.rawgApiKey : "",
 		steamGridDbApiKey: preserveApiKeys ? current.steamGridDbApiKey : "",
+		igdbClientId: preserveApiKeys ? current.igdbClientId : "",
+		igdbClientSecret: preserveApiKeys ? current.igdbClientSecret : "",
+		igdbAccessToken: preserveApiKeys ? current.igdbAccessToken : "",
+		igdbTokenExpiresAt: preserveApiKeys ? current.igdbTokenExpiresAt : 0,
 		steamApiKey: preserveApiKeys ? current.steamApiKey : "",
 		steamId: preserveApiKeys ? current.steamId : "",
 		steamResolvedId64: preserveApiKeys ? current.steamResolvedId64 : "",
@@ -261,6 +272,10 @@ export function serializeSettingsBackup(
 	if (!includeApiKeys) {
 		delete cloned.rawgApiKey;
 		delete cloned.steamGridDbApiKey;
+		delete cloned.igdbClientId;
+		delete cloned.igdbClientSecret;
+		delete cloned.igdbAccessToken;
+		delete cloned.igdbTokenExpiresAt;
 		delete cloned.steamApiKey;
 	}
 	const envelope: SettingsBackupEnvelope = {
@@ -523,10 +538,14 @@ export const SAMPLE_PREVIEW_GAME: GameRecord = {
 	nota: 9.5,
 	metacritic: 96,
 	tempoEstimadoHoras: 58,
+	tempoEstimadoRapido: 46,
+	tempoEstimado100: 132,
 	rawgId: 326243,
 	rawgSlug: "elden-ring",
 	rawgRating: 4.4,
 	rawgRatingsCount: 4120,
+	igdbId: 119133,
+	igdbSlug: "elden-ring",
 	steamAppId: 1245620,
 	steamReviewPercent: 93,
 	steamReviewDesc: "Muito Positivas",

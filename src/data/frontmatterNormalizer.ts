@@ -136,10 +136,14 @@ export function normalizeFrontmatterToGame(
 		nota: parseNullableNumber(fm.nota),
 		metacritic: parseNullableNumber(fm.metacritic),
 		tempoEstimadoHoras: parseNullableNumber(fm.tempo_estimado_horas),
+		tempoEstimadoRapido: parseNullableNumber(fm.tempo_estimado_rapido),
+		tempoEstimado100: parseNullableNumber(fm.tempo_estimado_100),
 		rawgId: parseNullableNumber(fm.rawg_id),
 		rawgSlug: parseCleanString(fm.rawg_slug),
 		rawgRating: parseNullableNumber(fm.rawg_rating),
 		rawgRatingsCount: parseNullableNumber(fm.rawg_ratings_count),
+		igdbId: parseNullableNumber(fm.igdb_id),
+		igdbSlug: parseCleanString(fm.igdb_slug),
 		steamAppId: parseNullableNumber(fm.steam_appid),
 		steamReviewPercent: parseNullableNumber(fm.steam_review_percent),
 		steamReviewDesc: parseCleanString(fm.steam_review_desc),
@@ -192,8 +196,34 @@ export function applyEditableFieldsToFrontmatter(
 		else fm.metacritic = Math.round(fields.metacritic);
 	}
 	if (fields.tempoEstimadoHoras !== undefined) {
-		if (fields.tempoEstimadoHoras === null) delete fm.tempo_estimado_horas;
-		else fm.tempo_estimado_horas = fields.tempoEstimadoHoras;
+		if (fields.tempoEstimadoHoras === null || fields.tempoEstimadoHoras <= 0) {
+			delete fm.tempo_estimado_horas;
+		} else {
+			fm.tempo_estimado_horas = Math.round(fields.tempoEstimadoHoras * 10) / 10;
+		}
+	}
+	if (fields.tempoEstimadoRapido !== undefined) {
+		if (fields.tempoEstimadoRapido === null || fields.tempoEstimadoRapido <= 0) {
+			delete fm.tempo_estimado_rapido;
+		} else {
+			fm.tempo_estimado_rapido = Math.round(fields.tempoEstimadoRapido * 10) / 10;
+		}
+	}
+	if (fields.tempoEstimado100 !== undefined) {
+		if (fields.tempoEstimado100 === null || fields.tempoEstimado100 <= 0) {
+			delete fm.tempo_estimado_100;
+		} else {
+			fm.tempo_estimado_100 = Math.round(fields.tempoEstimado100 * 10) / 10;
+		}
+	}
+	if (fields.igdbId !== undefined) {
+		if (fields.igdbId === null || fields.igdbId <= 0) delete fm.igdb_id;
+		else fm.igdb_id = Math.round(fields.igdbId);
+	}
+	if (fields.igdbSlug !== undefined) {
+		const slug = fields.igdbSlug.trim();
+		if (slug) fm.igdb_slug = slug;
+		else delete fm.igdb_slug;
 	}
 	if (fields.rawgId !== undefined) {
 		if (fields.rawgId === null) delete fm.rawg_id;
@@ -323,7 +353,19 @@ export function buildNewGameMarkdown(fields: GameEditableFields, description?: s
 		lines.push(`metacritic: ${Math.round(fields.metacritic)}`);
 	}
 	if (fields.tempoEstimadoHoras !== null && fields.tempoEstimadoHoras > 0) {
-		lines.push(`tempo_estimado_horas: ${fields.tempoEstimadoHoras}`);
+		lines.push(`tempo_estimado_horas: ${Math.round(fields.tempoEstimadoHoras * 10) / 10}`);
+	}
+	if (fields.tempoEstimadoRapido !== null && fields.tempoEstimadoRapido > 0) {
+		lines.push(`tempo_estimado_rapido: ${Math.round(fields.tempoEstimadoRapido * 10) / 10}`);
+	}
+	if (fields.tempoEstimado100 !== null && fields.tempoEstimado100 > 0) {
+		lines.push(`tempo_estimado_100: ${Math.round(fields.tempoEstimado100 * 10) / 10}`);
+	}
+	if (fields.igdbId !== null && fields.igdbId > 0) {
+		lines.push(`igdb_id: ${Math.round(fields.igdbId)}`);
+	}
+	if (fields.igdbSlug.trim()) {
+		lines.push(`igdb_slug: ${yamlScalar(fields.igdbSlug.trim())}`);
 	}
 	if (fields.rawgId !== null) {
 		lines.push(`rawg_id: ${Math.round(fields.rawgId)}`);
@@ -537,10 +579,14 @@ export function createEmptyEditableFields(): GameEditableFields {
 		nota: null,
 		metacritic: null,
 		tempoEstimadoHoras: null,
+		tempoEstimadoRapido: null,
+		tempoEstimado100: null,
 		rawgId: null,
 		rawgSlug: "",
 		rawgRating: null,
 		rawgRatingsCount: null,
+		igdbId: null,
+		igdbSlug: "",
 		steamAppId: null,
 		steamReviewPercent: null,
 		steamReviewDesc: "",
