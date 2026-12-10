@@ -19,6 +19,7 @@ import {
 	resolveGameTargetFolder,
 } from "../../data/frontmatterNormalizer";
 import { getRawgGameDetails, searchRawgGames } from "../../providers/rawgProvider";
+import { lookupIgdbGameWithTimeToBeat } from "../../providers/igdbProvider";
 import {
 	getSteamGridDbVerticalGrids,
 	searchSteamGridDbGames,
@@ -94,12 +95,32 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 		setSelectedSgdbGameId(null);
 
 		try {
-			const [details, sgdbMatches] = await Promise.all([
+			const igdbConfigured = Boolean(
+				settings.igdbClientId.trim() && settings.igdbClientSecret.trim()
+			);
+			const releaseYearMatch = (item.released ?? "").match(/\b(19\d{2}|20\d{2})\b/);
+			const [details, sgdbMatches, igdbLookup] = await Promise.all([
 				getRawgGameDetails(item.id, settings.rawgApiKey),
 				settings.steamGridDbApiKey.trim()
 					? searchSteamGridDbGames(item.name, settings.steamGridDbApiKey).catch(() => [])
 					: Promise.resolve([]),
+				igdbConfigured
+					? lookupIgdbGameWithTimeToBeat(
+							item.name,
+							{
+								clientId: settings.igdbClientId,
+								clientSecret: settings.igdbClientSecret,
+								accessToken: settings.igdbAccessToken,
+								tokenExpiresAt: settings.igdbTokenExpiresAt,
+							},
+							{ releaseYear: releaseYearMatch ? Number(releaseYearMatch[1]) : null }
+						).catch(() => null)
+					: Promise.resolve(null),
 			]);
+
+			const igdbTtb = igdbLookup?.ttb ?? null;
+			const resolvedEstimatedHours =
+				igdbTtb?.normallyHours ?? igdbTtb?.hastilyHours ?? details.playtime;
 
 			setSelectedRawg(details);
 			setForm({
@@ -109,7 +130,11 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 				generos: details.genres,
 				modo: details.inferredMode,
 				metacritic: details.metacritic,
-				tempoEstimadoHoras: details.playtime,
+				tempoEstimadoHoras: resolvedEstimatedHours,
+				tempoEstimadoRapido: igdbTtb?.hastilyHours ?? null,
+				tempoEstimado100: igdbTtb?.completelyHours ?? null,
+				igdbId: igdbLookup?.game.id ?? null,
+				igdbSlug: igdbLookup?.game.slug ?? "",
 				rawgId: details.id,
 				rawgSlug: details.slug,
 				rawgRating: details.rating > 0 ? details.rating : null,

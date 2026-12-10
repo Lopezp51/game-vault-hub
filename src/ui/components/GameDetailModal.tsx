@@ -5,6 +5,7 @@ import type {
 	GameEditableFields,
 	GameRecord,
 	GameVaultSettings,
+	IgdbGameSearchResult,
 	RawgGameDetails,
 	RawgSearchResult,
 	SteamGridDbGame,
@@ -26,6 +27,14 @@ import {
 } from "../../data/consoles";
 import { getTodayIsoDate } from "../../data/frontmatterNormalizer";
 import { getRawgGameDetails, searchRawgGames } from "../../providers/rawgProvider";
+import {
+	computeIgdbTimeToBeatPatch,
+	getIgdbGameUrl,
+	getIgdbTimeToBeat,
+	lookupIgdbGameWithTimeToBeat,
+	searchIgdbGames,
+	type IgdbCredentials,
+} from "../../providers/igdbProvider";
 import {
 	getSteamAppReviews,
 	getSteamReviewColor,
@@ -93,10 +102,14 @@ function toEditable(game: GameRecord): GameEditableFields {
 		nota: game.nota,
 		metacritic: game.metacritic,
 		tempoEstimadoHoras: game.tempoEstimadoHoras,
+		tempoEstimadoRapido: game.tempoEstimadoRapido,
+		tempoEstimado100: game.tempoEstimado100,
 		rawgId: game.rawgId,
 		rawgSlug: game.rawgSlug,
 		rawgRating: game.rawgRating,
 		rawgRatingsCount: game.rawgRatingsCount,
+		igdbId: game.igdbId,
+		igdbSlug: game.igdbSlug,
 		steamAppId: game.steamAppId,
 		steamReviewPercent: game.steamReviewPercent,
 		steamReviewDesc: game.steamReviewDesc,
@@ -209,6 +222,14 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 		game.steamAppId ? String(game.steamAppId) : ""
 	);
 	const [steamAchInfo, setSteamAchInfo] = useState<string>("");
+
+	// IGDB individual sync & relink state
+	const [igdbSyncing, setIgdbSyncing] = useState(false);
+	const [showIgdbRelink, setShowIgdbRelink] = useState(false);
+	const [igdbRelinkQuery, setIgdbRelinkQuery] = useState(game.title);
+	const [igdbRelinkResults, setIgdbRelinkResults] = useState<IgdbGameSearchResult[]>([]);
+	const [igdbRelinkSearching, setIgdbRelinkSearching] = useState(false);
+	const [igdbRelinkError, setIgdbRelinkError] = useState<string | null>(null);
 
 	// Sync external game updates (e.g. after saving or downloading cover) when not actively editing
 	useEffect(() => {
@@ -487,6 +508,86 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 		);
 	};
 
+	const igdbConfigured = Boolean(
+		settings.igdbClientId.trim() && settings.igdbClientSecret.trim()
+	);
+
+	const getIgdbCreds = (): IgdbCredentials => ({
+		clientId: settings.igdbClientId,
+		clientSecret: settings.igdbClientSecret,
+		accessToken: settings.igdbAccessToken,
+		tokenExpiresAt: settings.igdbTokenExpiresAt,
+	});
+
+	const handleRefreshIgdb = async (explicitGame?: IgdbGameSearchResult) => {
+		if (!igdbConfigured) {
+			new Notice("Configure Client ID e Client Secret da IGDB em Configurações → Integrações.");
+			return;
+		}
+		setIgdbSyncing(true);
+		try {
+			const creds = getIgdbCreds();
+			const lookup = explicitGame
+				? {
+						game: explicitGame,
+						ttb: await getIgdbTimeToBeat(explicitGame.id, creds),
+					}
+				: await lookupIgdbGameWithTimeToBeat(form.title || game.title, creds, {
+						existingIgdbId: form.igdbId,
+						releaseYear: game.releaseYear,
+					});
+
+			if (!lookup) {
+				new Notice(
+					`Nenhum jogo encontrado na IGDB para "${form.title}". Clique em Editar e use ⇄ para buscar manualmente.`
+				);
+				return;
+			}
+
+			const res = computeIgdbTimeToBeatPatch(form, lookup);
+			if (res.hasChanges) {
+				setForm((prev) => ({ ...prev, ...res.patch }));
+				await onSave(game.filePath, res.patch);
+			}
+			if (lookup.ttb) {
+				const parts = [
+					lookup.ttb.hastilyHours ? `Rápido ~${lookup.ttb.hastilyHours}h` : "",
+					lookup.ttb.normallyHours ? `Normal ~${lookup.ttb.normallyHours}h` : "",
+					lookup.ttb.completelyHours ? `100% ~${lookup.ttb.completelyHours}h` : "",
+				].filter(Boolean);
+				new Notice(`IGDB atualizado (${lookup.game.name}): ${parts.join(" · ")}`, 4500);
+			} else {
+				new Notice(
+					`IGDB vinculado (${lookup.game.name}), mas sem tempos registrados — mantendo fallback da RAWG.`,
+					4500
+				);
+			}
+		} catch (err) {
+			new Notice(err instanceof Error ? err.message : "Erro ao consultar IGDB.", 5000);
+		} finally {
+			setIgdbSyncing(false);
+		}
+	};
+
+	const handleSearchIgdbRelink = async () => {
+		if (!igdbConfigured) {
+			setIgdbRelinkError("Configure a IGDB em Configurações → Integrações.");
+			return;
+		}
+		if (!igdbRelinkQuery.trim()) return;
+		setIgdbRelinkSearching(true);
+		setIgdbRelinkError(null);
+		try {
+			const list = await searchIgdbGames(igdbRelinkQuery, getIgdbCreds(), 6);
+			setIgdbRelinkResults(list);
+			if (list.length === 0) setIgdbRelinkError("Nenhum jogo encontrado na IGDB.");
+		} catch (err) {
+			setIgdbRelinkError(err instanceof Error ? err.message : "Erro na busca IGDB.");
+		} finally {
+			setIgdbRelinkSearching(false);
+		}
+	};
+
 	const handleRefreshRawg = async (mode: "scores" | "full") => {
 		const apiKey = settings.rawgApiKey.trim();
 		if (!apiKey) {
@@ -527,6 +628,33 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 					}
 				} catch {
 					// Keep RAWG refresh resilient if Steam reviews endpoint fails
+				}
+			}
+			if (igdbConfigured) {
+				try {
+					const lookup = await lookupIgdbGameWithTimeToBeat(form.title || game.title, getIgdbCreds(), {
+						existingIgdbId: form.igdbId,
+						releaseYear: game.releaseYear,
+					});
+					if (lookup) {
+						const igdbRes = computeIgdbTimeToBeatPatch(
+							{
+								...form,
+								tempoEstimadoHoras:
+									details.playtime && details.playtime > 0
+										? details.playtime
+										: form.tempoEstimadoHoras,
+							},
+							lookup,
+							details.playtime
+						);
+						if (igdbRes.hasChanges) {
+							setForm((prev) => ({ ...prev, ...igdbRes.patch }));
+							await onSave(game.filePath, igdbRes.patch);
+						}
+					}
+				} catch {
+					// Keep RAWG refresh resilient if IGDB fails
 				}
 			}
 		} catch (err) {
@@ -1041,7 +1169,9 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 											</span>
 										) : form.tempoEstimadoHoras !== null && form.tempoEstimadoHoras > 0 ? (
 											<span className="gvh-display-sub-val">
-												Média RAWG: ~{form.tempoEstimadoHoras}h
+												{form.igdbId || form.tempoEstimadoRapido || form.tempoEstimado100
+													? `Média IGDB: ~${form.tempoEstimadoHoras}h`
+													: `Média RAWG: ~${form.tempoEstimadoHoras}h`}
 											</span>
 										) : null}
 									</div>
@@ -1989,17 +2119,19 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 											)}
 										</div>
 									)}
-									<div className="gvh-mc-line">
-										<ClockIcon size={13} />
-										<span>
-											Conclusão:{" "}
-											<strong>
-												{form.tempoEstimadoHoras !== null && form.tempoEstimadoHoras > 0
-													? `~${form.tempoEstimadoHoras}h`
-													: "—"}
-											</strong>
-										</span>
-									</div>
+									{!(form.tempoEstimadoRapido || form.tempoEstimado100) && (
+										<div className="gvh-mc-line">
+											<ClockIcon size={13} />
+											<span>
+												Conclusão:{" "}
+												<strong>
+													{form.tempoEstimadoHoras !== null && form.tempoEstimadoHoras > 0
+														? `~${form.tempoEstimadoHoras}h`
+														: "—"}
+												</strong>
+											</span>
+										</div>
+									)}
 									<div className="gvh-mc-line">
 										<span>
 											Época: <strong>{game.decade}</strong>
@@ -2007,6 +2139,42 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 									</div>
 								</div>
 							</div>
+
+							{(form.tempoEstimadoRapido !== null ||
+								form.tempoEstimado100 !== null) && (
+								<div className="gvh-igdb-ttb-row">
+									<div className="gvh-igdb-ttb-head">
+										<ClockIcon size={11} />
+										<span>TEMPO ESTIMADO (IGDB)</span>
+									</div>
+									<div className="gvh-igdb-ttb-grid">
+										<div className="gvh-igdb-ttb-cell">
+											<span>Rápido</span>
+											<strong>
+												{form.tempoEstimadoRapido !== null
+													? `~${form.tempoEstimadoRapido}h`
+													: "—"}
+											</strong>
+										</div>
+										<div className="gvh-igdb-ttb-cell is-normal">
+											<span>Normal</span>
+											<strong>
+												{form.tempoEstimadoHoras !== null && form.tempoEstimadoHoras > 0
+													? `~${form.tempoEstimadoHoras}h`
+													: "—"}
+											</strong>
+										</div>
+										<div className="gvh-igdb-ttb-cell is-complete">
+											<span>100%</span>
+											<strong>
+												{form.tempoEstimado100 !== null
+													? `~${form.tempoEstimado100}h`
+													: "—"}
+											</strong>
+										</div>
+									</div>
+								</div>
+							)}
 
 							{form.steamReviewPercent !== null && (
 								<div
@@ -2288,6 +2456,112 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 									<span className="gvh-muted-note">
 										Cole o número (ex.: 620) ou a URL da loja Steam. Deixe vazio para desvincular.
 									</span>
+								</div>
+							)}
+							{/* IGDB Source Row (shown when IGDB is configured or note already has igdb_id) */}
+							{(igdbConfigured || (form.igdbId !== null && form.igdbId > 0)) && (
+								<div className="gvh-source-row gvh-source-row-igdb">
+									<div className="gvh-source-status">
+										<div className={`gvh-source-state ${form.igdbId ? "is-connected" : ""}`}>
+											<ClockIcon size={12} />
+											<span>{form.igdbId ? "Conectado" : "Não vinculado"}</span>
+										</div>
+										<span className="gvh-source-id">
+											{form.igdbId ? `IGDB · ${form.igdbId}` : "IGDB pendente"}
+										</span>
+									</div>
+
+									<div className="gvh-source-actions">
+										{igdbConfigured && (
+											<button
+												type="button"
+												className={`gvh-mini-square-btn ${igdbSyncing ? "is-spinning" : ""}`}
+												disabled={igdbSyncing}
+												onClick={() => void handleRefreshIgdb()}
+												title="Buscar tempos estimados oficiais (Rápido / Normal / 100%) na IGDB"
+											>
+												<RefreshIcon size={13} />
+											</button>
+										)}
+										{isEditing && igdbConfigured && (
+											<button
+												type="button"
+												className={`gvh-mini-square-btn ${showIgdbRelink ? "is-active" : ""}`}
+												onClick={() => {
+													setShowIgdbRelink((v) => !v);
+													setIgdbRelinkQuery(form.title || game.title);
+												}}
+												title="Buscar e vincular outro jogo na IGDB"
+											>
+												<SwapIcon size={13} />
+											</button>
+										)}
+										{form.igdbSlug && (
+											<a
+												className="gvh-mini-square-btn"
+												href={getIgdbGameUrl(form.igdbSlug)}
+												target="_blank"
+												rel="noopener noreferrer"
+												title="Abrir página do jogo no IGDB.com"
+											>
+												<ExternalLinkIcon size={13} />
+											</a>
+										)}
+									</div>
+								</div>
+							)}
+
+							{isEditing && showIgdbRelink && (
+								<div className="gvh-relink-box">
+									<div className="gvh-inline-add">
+										<input
+											type="text"
+											className="gvh-sidebar-input"
+											placeholder="Pesquisar na IGDB..."
+											value={igdbRelinkQuery}
+											onChange={(e) => setIgdbRelinkQuery(e.target.value)}
+											onKeyDown={(e) => {
+												if (e.key === "Enter") {
+													e.preventDefault();
+													void handleSearchIgdbRelink();
+												}
+											}}
+										/>
+										<button
+											type="button"
+											className="gvh-mini-square-btn"
+											disabled={igdbRelinkSearching}
+											onClick={() => void handleSearchIgdbRelink()}
+											title="Buscar na IGDB"
+										>
+											<SearchIcon size={13} />
+										</button>
+									</div>
+
+									{igdbRelinkError && <div className="gvh-muted-note">{igdbRelinkError}</div>}
+
+									{igdbRelinkResults.length > 0 && (
+										<div className="gvh-relink-results">
+											{igdbRelinkResults.map((item) => (
+												<button
+													key={item.id}
+													type="button"
+													className="gvh-relink-item"
+													disabled={igdbSyncing}
+													onClick={() => {
+														setShowIgdbRelink(false);
+														setIgdbRelinkResults([]);
+														void handleRefreshIgdb(item);
+													}}
+												>
+													<strong>{item.name}</strong>
+													<span>
+														{item.releaseYear ?? "Sem ano"} · IGDB #{item.id}
+													</span>
+												</button>
+											))}
+										</div>
+									)}
 								</div>
 							)}
 						</div>
