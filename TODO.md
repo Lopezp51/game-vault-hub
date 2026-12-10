@@ -21,8 +21,8 @@ Pendências e próximas etapas planejadas para o projeto:
 - [x] Implementar estratégia Obsidian-native com campo opcional `steam_appid` no frontmatter, proteção de notas de console, preview interativo de auto-vínculo/atualizações/conquistas, importação híbrida rápida (RAWG + Steam CDN 600×900/hero + fallback SteamGridDB), botão rápido na barra do Hub, comando `Sincronizar Steam` e sync individual no modal.
 
 ## 4. Integração com a IGDB API (Tempo estimado oficial + fallback RAWG)
-- [ ] Integrar a **IGDB API** (Twitch OAuth2) usando o endpoint oficial `game_time_to_beats` para puxar tempos estimados mais precisos (`hastily`, `normally` e `completely` / 100%) com fallback automático para o `playtime` da RAWG quando um jogo não tiver registro na IGDB.
-- [ ] Adicionar o provedor **IGDB** na aba **Integrações** das Configurações (com bolinha de status, credenciais Client ID / Client Secret e teste de conexão) e exibir os 3 tempos estimados no bloco *Crítica & Duração* do modal.
+- [x] Integrar a **IGDB API** (Twitch OAuth2 `client_credentials` com cache e renovação automática de token) usando o endpoint oficial `game_time_to_beats` para puxar tempos estimados precisos (`hastily` / Rápido, `normally` / Normal e `completely` / 100%) com fallback automático para o `playtime` da RAWG quando um jogo não tiver registro na IGDB.
+- [x] Adicionar o provedor **IGDB** na aba **Integrações** das Configurações (com bolinha de status, credenciais Client ID / Client Secret ocultas de backups, teste de conexão e atualizador em lote na sub-aba Sincronização), exibir os 3 tempos estimados no bloco *Crítica & Duração* do modal, linha *IGDB* em *Fonte de Metadados* e consulta automática no *Novo Jogo* / *Importação Steam*.
 
 ## 5. Categoria / Suporte a Jogos Live Service (Contínuos / Sem Fim)
 - [x] Definir modelagem no frontmatter para jogos **Live Service / Contínuos** (novo `status: Live Service` + nova opção `modo: Live Service` ao lado de `Singleplayer`/`Multiplayer`, sem criar campos extras no YAML e com detecção unificada via `isLiveServiceGame`).
