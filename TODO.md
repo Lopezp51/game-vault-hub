@@ -50,8 +50,9 @@ Pendências e próximas etapas planejadas para o projeto:
 
 ## 9. Reorganização da Barra de Menus & Filtros de Plataforma (UX)
 - [x] **Corrigir crash de tela vazia em famílias/filtros com 0 jogos (ex.: Mobile na Home):** movidos os hooks `useMemo` do `ShowcaseView` para antes do early return `games.length === 0`.
-- [ ] **Redesenhar os menus da barra superior (toolbar):** hoje há 8 ícones quadrados idênticos colados lado a lado, facilitando cliques acidentais (ex.: clicar sem querer no ícone da Steam e disparar o sync imediato sem confirmação). Separar grupos visualmente (Navegação / Filtros / Ações), adicionar confirmação ou popover no botão de sincronização Steam (ou mover para um menu de ações dedicado) e melhorar labels/hierarquia.
-- [ ] **Famílias de console vazias (ex.: `Mobile` com 0 jogos):** avaliar opção de ocultar automaticamente famílias sem jogos na barra de plataformas (como já existe para sub-consoles) para manter o dock mais limpo.
+- [x] **Redesenhar os menus da barra superior (toolbar):** abas segmentadas claras **`Vitrine | Biblioteca`** à esquerda, filtros agrupados com divisor, controles exclusivos da Biblioteca (*Ordenar* e *Grid/Lista*) ocultos na Vitrine, utilitários (`Estatísticas`, `Sync`, `Configurações`) agrupados à direita e **Popover seguro de Sincronização (2 cliques)** impedindo disparo acidental da Steam.
+- [x] **Famílias de console vazias (ex.: `Mobile` com 0 jogos):** ocultadas automaticamente por padrão quando `hideEmptySubConsoles` está ativo (com botão discreto `+N` no dock para revelar temporariamente e texto atualizado em *Configurações → Geral*).
+- [x] **Atualizar aba `Sobre` (`AboutTab.tsx`):** removido o selo **`EM BREVE`** de *Steam Web API*, adicionada a atribuição da **IGDB API / Twitch** em *Fontes de dados e atribuição* e incluída na nota de *Direitos sobre materiais*.
 
 ## 10. Manuais Clássicos, Galeria de Screenshots & Vídeos por Jogo
 - [ ] **Manuais dos jogos (estilo encarte / livreto clássico):**
