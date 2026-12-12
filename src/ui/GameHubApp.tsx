@@ -22,6 +22,9 @@ import { ShowcaseView } from "./components/ShowcaseView";
 import { StatsPanel } from "./components/StatsPanel";
 import { GameDetailModal } from "./components/GameDetailModal";
 import { AddGameModal } from "./components/AddGameModal";
+import { QuickTriageModal } from "./components/QuickTriageModal";
+import type { TriagePresetId } from "../data/quickTriage";
+import { ListChecksIcon } from "./icons/ConsoleIcons";
 import { getFamilyDef } from "../data/consoles";
 import type { SteamSingleSyncResult } from "../data/steamSyncService";
 import type { SaveLocalAssetOptions } from "../data/gameWriter";
@@ -30,7 +33,11 @@ export interface GameHubAppProps {
 	games: GameRecord[];
 	settings: GameVaultSettings;
 	externalAddTrigger: number;
+	externalTriageTrigger: number;
 	onSaveGame: (filePath: string, fields: Partial<GameEditableFields>) => Promise<void>;
+	onBatchSaveGames: (
+		updates: Array<{ filePath: string; fields: Partial<GameEditableFields> }>
+	) => Promise<void>;
 	onCreateGame: (
 		fields: GameEditableFields,
 		coverDownloadUrl: string | null,
@@ -59,7 +66,9 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 	games,
 	settings,
 	externalAddTrigger,
+	externalTriageTrigger,
 	onSaveGame,
+	onBatchSaveGames,
 	onCreateGame,
 	onDownloadMedia,
 	onOpenNote,
@@ -79,6 +88,8 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 	const [activeDetailPath, setActiveDetailPath] = useState<string | null>(null);
 	const [detailInitialTab, setDetailInitialTab] = useState<"geral" | "midia">("geral");
 	const [showAddModal, setShowAddModal] = useState(false);
+	const [showTriageModal, setShowTriageModal] = useState(false);
+	const [triageInitialPreset, setTriageInitialPreset] = useState<TriagePresetId>("unassigned");
 
 	useEffect(() => {
 		setViewMode(settings.defaultViewMode);
@@ -93,6 +104,13 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 			setShowAddModal(true);
 		}
 	}, [externalAddTrigger]);
+
+	useEffect(() => {
+		if (externalTriageTrigger > 0) {
+			setTriageInitialPreset("unassigned");
+			setShowTriageModal(true);
+		}
+	}, [externalTriageTrigger]);
 
 	const filteredGames = useMemo(() => applyFiltersAndSort(games, filter), [games, filter]);
 	const familyCounts = useMemo(() => computeFamilyCounts(games, filter), [games, filter]);
@@ -132,6 +150,26 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 		}
 		return Array.from(set).sort((a, b) => a.localeCompare(b, "pt-BR"));
 	}, [games]);
+
+	const unassignedCount = useMemo(
+		() => games.reduce((acc, g) => acc + (g.plataformas.length === 0 ? 1 : 0), 0),
+		[games]
+	);
+
+	const handleOpenTriage = (explicitPreset?: TriagePresetId) => {
+		if (explicitPreset) {
+			setTriageInitialPreset(explicitPreset);
+		} else if (filter.family === "unassigned") {
+			setTriageInitialPreset("unassigned");
+		} else if (filter.onlyMissingRating) {
+			setTriageInitialPreset("missing-rating");
+		} else if (unassignedCount > 0 && filteredGames.length === games.length) {
+			setTriageInitialPreset("unassigned");
+		} else {
+			setTriageInitialPreset("current-filter");
+		}
+		setShowTriageModal(true);
+	};
 
 	const activeDetailGame = useMemo(
 		() => (activeDetailPath ? games.find((g) => g.filePath === activeDetailPath) ?? null : null),
@@ -213,6 +251,8 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 				showStats={showStats}
 				onToggleStats={() => setShowStats((s) => !s)}
 				onOpenAddModal={() => setShowAddModal(true)}
+				onOpenTriage={() => handleOpenTriage()}
+				unassignedCount={unassignedCount}
 				onOpenSettings={onOpenSettings}
 				steamConfigured={steamConfigured}
 				igdbConfigured={igdbConfigured}
@@ -249,6 +289,36 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 						}))
 					}
 				/>
+			)}
+
+			{filter.family === "unassigned" && unassignedCount > 0 && (
+				<div className="gvh-triage-banner">
+					<div className="gvh-triage-banner-copy">
+						<span className="gvh-triage-banner-icon">
+							<ListChecksIcon size={16} />
+						</span>
+						<div>
+							<strong>
+								{unassignedCount}{" "}
+								{unassignedCount === 1
+									? "jogo sem plataforma cadastrada"
+									: "jogos sem plataforma cadastrada"}
+							</strong>
+							<span>
+								Classifique vários em segundos usando 1 clique, teclas 1–9 ou seleção em
+								lote.
+							</span>
+						</div>
+					</div>
+					<button
+						type="button"
+						className="gvh-add-btn"
+						onClick={() => handleOpenTriage("unassigned")}
+					>
+						<ListChecksIcon size={14} />
+						<span>Abrir Triagem Rápida</span>
+					</button>
+				</div>
 			)}
 
 			{showShowcase ? (
@@ -297,6 +367,21 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 					settings={settings}
 					onClose={() => setShowAddModal(false)}
 					onCreateGame={onCreateGame}
+				/>
+			)}
+
+			{showTriageModal && (
+				<QuickTriageModal
+					allGames={games}
+					filteredGames={filteredGames}
+					initialPreset={triageInitialPreset}
+					onClose={() => setShowTriageModal(false)}
+					onSaveGame={onSaveGame}
+					onBatchSaveGames={onBatchSaveGames}
+					onOpenFullModal={(g) => {
+						setShowTriageModal(false);
+						handleOpenDetail(g, "geral");
+					}}
 				/>
 			)}
 		</div>

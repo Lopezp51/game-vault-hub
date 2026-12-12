@@ -62,6 +62,15 @@ export default class GameVaultHubPlugin extends Plugin {
 			},
 		});
 
+		this.addCommand({
+			id: "open-quick-triage",
+			name: "Triagem rápida e edição em lote",
+			callback: async () => {
+				const view = await this.activateHubView();
+				view?.triggerTriageModal();
+			},
+		});
+
 		this.addSettingTab(new GameVaultSettingTab(this.app, this));
 
 		// Register reactive Vault & MetadataCache listeners after workspace is ready
