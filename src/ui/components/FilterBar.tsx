@@ -17,6 +17,7 @@ import {
 	GridIcon,
 	HomeIcon,
 	HorizontalCardsIcon,
+	ListChecksIcon,
 	ListIcon,
 	PlusIcon,
 	RefreshIcon,
@@ -40,6 +41,8 @@ interface FilterBarProps {
 	showStats: boolean;
 	onToggleStats: () => void;
 	onOpenAddModal: () => void;
+	onOpenTriage: () => void;
+	unassignedCount: number;
 	onOpenSettings: () => void;
 	steamConfigured: boolean;
 	igdbConfigured: boolean;
@@ -83,6 +86,8 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 	showStats,
 	onToggleStats,
 	onOpenAddModal,
+	onOpenTriage,
+	unassignedCount,
 	onOpenSettings,
 	steamConfigured,
 	igdbConfigured,
@@ -786,8 +791,25 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 
 					<span className="gvh-toolbar-divider" aria-hidden="true" />
 
-					{/* Utility Group: Stats | Safe Sync Popover | Settings */}
+					{/* Utility Group: Triage | Stats | Safe Sync Popover | Settings */}
 					<div className="gvh-utility-group">
+						<button
+							type="button"
+							className="gvh-icon-btn"
+							onClick={onOpenTriage}
+							title={
+								unassignedCount > 0
+									? `Triagem Rápida & Edição em Lote (${unassignedCount} sem plataforma)`
+									: "Triagem Rápida & Edição em Lote"
+							}
+							aria-label="Triagem Rápida e Edição em Lote"
+						>
+							<ListChecksIcon size={16} />
+							{unassignedCount > 0 && (
+								<span className="gvh-btn-badge">{unassignedCount > 99 ? "99+" : unassignedCount}</span>
+							)}
+						</button>
+
 						<button
 							type="button"
 							className={`gvh-icon-btn ${showStats ? "is-active" : ""}`}

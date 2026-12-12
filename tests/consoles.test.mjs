@@ -13,6 +13,10 @@ test("normaliza aliases de plataformas do vault e do RAWG", () => {
 	assert.equal(consoles.normalizePlatformName("Xbox Series S/X"), "Xbox Series");
 	assert.equal(consoles.normalizePlatformName("Emulator"), "Emulador");
 	assert.equal(consoles.normalizePlatformName("Windows"), "PC");
+	assert.equal(consoles.normalizePlatformName("Oculus Quest 2"), "Meta Quest 2");
+	assert.equal(consoles.normalizePlatformName("Quest 3"), "Meta Quest 3");
+	assert.equal(consoles.normalizePlatformName("SteamVR"), "PC VR");
+	assert.equal(consoles.normalizePlatformName("PlayStation VR2"), "PSVR2");
 });
 
 test("mapeia todas as plataformas conhecidas para suas famílias corretas", () => {
@@ -27,6 +31,11 @@ test("mapeia todas as plataformas conhecidas para suas famílias corretas", () =
 	assert.equal(consoles.getFamilyForPlatform("Steam Deck"), "pc");
 	assert.equal(consoles.getFamilyForPlatform("Android"), "mobile");
 	assert.equal(consoles.getFamilyForPlatform("iOS"), "mobile");
+	assert.equal(consoles.getFamilyForPlatform("Meta Quest"), "vr");
+	assert.equal(consoles.getFamilyForPlatform("Meta Quest 2"), "vr");
+	assert.equal(consoles.getFamilyForPlatform("Meta Quest 3"), "vr");
+	assert.equal(consoles.getFamilyForPlatform("PC VR"), "vr");
+	assert.equal(consoles.getFamilyForPlatform("PSVR2"), "vr");
 	assert.equal(consoles.getFamilyForPlatform("Emulador"), "emulator");
 	assert.equal(consoles.getFamilyForPlatform("Atari 2600"), "emulator");
 	assert.equal(consoles.getFamilyForPlatform("Arcade"), "emulator");

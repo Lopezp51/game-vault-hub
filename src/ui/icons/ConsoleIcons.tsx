@@ -78,6 +78,14 @@ export const MobileIcon: React.FC<IconProps> = ({ size = 18, className }) => (
 	</svg>
 );
 
+export const VrIcon: React.FC<IconProps> = ({ size = 18, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h11A2.5 2.5 0 0 1 20 8.5v6a2.5 2.5 0 0 1-2.5 2.5h-2.7a1.5 1.5 0 0 1-1.34-.83l-.72-1.44a.82.82 0 0 0-1.48 0l-.72 1.44a1.5 1.5 0 0 1-1.34.83H6.5A2.5 2.5 0 0 1 4 14.5v-6Z" />
+		<circle cx="8.5" cy="11.5" r="1.4" />
+		<circle cx="15.5" cy="11.5" r="1.4" />
+	</svg>
+);
+
 export const UnassignedIcon: React.FC<IconProps> = ({ size = 18, className }) => (
 	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className={className}>
 		<circle cx="12" cy="12" r="9" />
@@ -104,6 +112,8 @@ export const ConsoleFamilyIcon: React.FC<{ family: ConsoleFamilyId; size?: numbe
 			return <SegaIcon size={size} className={className} />;
 		case "mobile":
 			return <MobileIcon size={size} className={className} />;
+		case "vr":
+			return <VrIcon size={size} className={className} />;
 		case "emulator":
 			return <EmulatorIcon size={size} className={className} />;
 		case "unassigned":
@@ -561,6 +571,22 @@ export const ArrowUpIcon: React.FC<IconProps> = ({ size = 13, className }) => (
 export const ArrowDownIcon: React.FC<IconProps> = ({ size = 13, className }) => (
 	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" className={className}>
 		<polyline points="6 9 12 15 18 9" />
+	</svg>
+);
+
+export const ListChecksIcon: React.FC<IconProps> = ({ size = 16, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<path d="M3 7l2 2 4-4" />
+		<path d="M3 17l2 2 4-4" />
+		<line x1="13" y1="6" x2="21" y2="6" />
+		<line x1="13" y1="12" x2="21" y2="12" />
+		<line x1="13" y1="18" x2="21" y2="18" />
+	</svg>
+);
+
+export const ZapIcon: React.FC<IconProps> = ({ size = 14, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
 	</svg>
 );
 

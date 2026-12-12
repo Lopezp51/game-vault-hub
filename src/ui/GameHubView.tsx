@@ -12,6 +12,7 @@ export class GameHubView extends ItemView {
 	private plugin: GameVaultHubPlugin;
 	private root: Root | null = null;
 	private addTrigger = 0;
+	private triageTrigger = 0;
 
 	constructor(leaf: WorkspaceLeaf, plugin: GameVaultHubPlugin) {
 		super(leaf);
@@ -54,6 +55,11 @@ export class GameHubView extends ItemView {
 		this.renderApp();
 	}
 
+	triggerTriageModal(): void {
+		this.triageTrigger += 1;
+		this.renderApp();
+	}
+
 	private collectOtherGamesMediaPaths(excludeFilePath?: string): string[] {
 		const used: string[] = [];
 		for (const g of this.plugin.indexService.getAllGames()) {
@@ -73,8 +79,17 @@ export class GameHubView extends ItemView {
 				games,
 				settings: this.plugin.settings,
 				externalAddTrigger: this.addTrigger,
+				externalTriageTrigger: this.triageTrigger,
 				onSaveGame: async (filePath: string, fields: Partial<GameEditableFields>) => {
 					await this.plugin.writerService.updateGame(filePath, fields);
+					this.plugin.scheduleRefreshAllViews();
+				},
+				onBatchSaveGames: async (
+					updates: Array<{ filePath: string; fields: Partial<GameEditableFields> }>
+				) => {
+					for (const item of updates) {
+						await this.plugin.writerService.updateGame(item.filePath, item.fields);
+					}
 					this.plugin.scheduleRefreshAllViews();
 				},
 				onCreateGame: async (
