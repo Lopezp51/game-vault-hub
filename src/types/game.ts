@@ -74,6 +74,9 @@ export interface GameEditableFields {
 	midiaJogo: string;
 	cover: string;
 	hero: string;
+	manual: string;
+	screenshots: string[];
+	videos: string[];
 }
 
 export interface GameRecord extends GameEditableFields {
@@ -157,6 +160,8 @@ export interface GameVaultSettings {
 	subfolderRule: SubfolderRule;
 	coversFolder: string;
 	heroesFolder: string;
+	manualsFolder: string;
+	galleryFolder: string;
 	indexAllTypeJogo: boolean;
 	accentColor: string;
 	openInShowcase: boolean;
@@ -197,6 +202,8 @@ export const DEFAULT_SETTINGS: GameVaultSettings = {
 	subfolderRule: "decade",
 	coversFolder: "assets/covers",
 	heroesFolder: "assets/heroes",
+	manualsFolder: "assets/manuals",
+	galleryFolder: "assets/gallery",
 	indexAllTypeJogo: true,
 	accentColor: "#e4a47e",
 	openInShowcase: true,

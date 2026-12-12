@@ -24,6 +24,8 @@ export interface MediaCategoryDef {
 	defaultFolder: string;
 	defaultCoversFolder: string;
 	defaultHeroesFolder: string;
+	defaultManualsFolder: string;
+	defaultGalleryFolder: string;
 	description: string;
 }
 
@@ -36,6 +38,8 @@ export const MEDIA_CATEGORIES: MediaCategoryDef[] = [
 		defaultFolder: "Jogos",
 		defaultCoversFolder: "assets/covers",
 		defaultHeroesFolder: "assets/heroes",
+		defaultManualsFolder: "assets/manuals",
+		defaultGalleryFolder: "assets/gallery",
 		description: "Biblioteca principal de jogos por console, década, status, horas jogadas e capas locais.",
 	},
 ];
@@ -177,6 +181,8 @@ export function normalizeSettings(raw: unknown): GameVaultSettings {
 		subfolderRule: asSubfolderRule(src.subfolderRule),
 		coversFolder: asNonEmptyFolder(src.coversFolder, DEFAULT_SETTINGS.coversFolder),
 		heroesFolder: asNonEmptyFolder(src.heroesFolder, DEFAULT_SETTINGS.heroesFolder),
+		manualsFolder: asNonEmptyFolder(src.manualsFolder, DEFAULT_SETTINGS.manualsFolder),
+		galleryFolder: asNonEmptyFolder(src.galleryFolder, DEFAULT_SETTINGS.galleryFolder),
 		indexAllTypeJogo: asBoolean(src.indexAllTypeJogo, DEFAULT_SETTINGS.indexAllTypeJogo),
 		accentColor: isValidHexColor(src.accentColor) ? src.accentColor.trim().toLowerCase() : DEFAULT_SETTINGS.accentColor,
 		openInShowcase: asBoolean(src.openInShowcase, DEFAULT_SETTINGS.openInShowcase),
@@ -505,6 +511,9 @@ export function exportGamesToJson(games: GameRecord[]): string {
 		steamAppId: g.steamAppId,
 		cover: g.cover,
 		hero: g.hero,
+		manual: g.manual,
+		screenshots: g.screenshots,
+		videos: g.videos,
 		filePath: g.filePath,
 	}));
 
@@ -576,6 +585,9 @@ export const SAMPLE_PREVIEW_GAME: GameRecord = {
 	midiaJogo: "Digital",
 	cover: "",
 	hero: "",
+	manual: "",
+	screenshots: [],
+	videos: [],
 	coverUrl: null,
 	heroUrl: null,
 };
