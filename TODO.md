@@ -55,12 +55,16 @@ Pendências e próximas etapas planejadas para o projeto:
 - [x] **Atualizar aba `Sobre` (`AboutTab.tsx`):** removido o selo **`EM BREVE`** de *Steam Web API*, adicionada a atribuição da **IGDB API / Twitch** em *Fontes de dados e atribuição* e incluída na nota de *Direitos sobre materiais*.
 
 ## 10. Manuais Clássicos, Galeria de Screenshots & Vídeos por Jogo
-- [ ] **Manuais dos jogos (estilo encarte / livreto clássico):**
-  - Modelagem opcional no frontmatter (`manual: assets/manuals/...pdf` ou link externo) e upload/vínculo direto no modal do jogo.
-  - Desenhar a **View de Leitura de Manual**: selo/botão **"📖 Manual"** na ficha do jogo abrindo em modo leitor dedicado (visualizador PDF embutido no modal em tela ampla ou abertura limpa no leitor PDF nativo do Obsidian em aba lateral, estilo folheto de jogos antigos).
-- [ ] **Galeria pessoal de Screenshots & Vídeos (Memórias do Jogo):**
-  - Suporte a anexar **screenshots** (PNG/JPG/WebP, inclusive via *drag & drop* ou colar `Ctrl+V`) e **vídeos/clipes** (arquivos locais MP4/WebM ou links de YouTube/clips) salvos em `assets/gallery/<jogo>/` e referenciados no frontmatter (`screenshots`, `videos`) ou na própria nota.
-  - **View de Galeria na ficha do jogo:** nova seção/aba *Galeria & Extras* com grade de miniaturas, **Lightbox em tela cheia** (setas `← →`, legenda opcional) e player de vídeo embutido (tudo dentro de `assets/`, já protegido do Git pelo `.gitignore` e sincronizado no OneDrive).
+- [x] **Manuais dos jogos (estilo encarte / livreto clássico):**
+  - Modelagem opcional no frontmatter (`manual: assets/manuals/...pdf | Legenda` ou link externo) e upload/drag-and-drop direto no modal do jogo com pasta configurável (`assets/manuals`).
+  - **View de Leitura de Manual (`ManualReaderOverlay`):** selo/botão **"Manual do Jogo"** na ficha (coluna esquerda + chip no banner superior) abrindo leitor PDF/imagem embutido amplo no Hub + botão **"Abrir em aba do Obsidian"** (leitor nativo de PDF do Obsidian) / **"Abrir no navegador"** para links externos.
+- [x] **Galeria pessoal de Screenshots & Vídeos (Memórias do Jogo):**
+  - Suporte a anexar **screenshots** (PNG/JPG/WebP/GIF via *drag & drop*, botão ou colar **`Ctrl+V`** direto na aba) e **vídeos/clipes** híbridos (arquivos locais MP4/WebM/MOV com player `<video controls>` + YouTube com miniatura automática e embed `youtube-nocookie`, Twitch e URLs) salvos em `assets/gallery/<slug-do-jogo>/` com legendas opcionais (`screenshots`, `videos`).
+  - **View de Galeria na ficha do jogo (`GalleryLightbox` + `ManualGalleryEditorTab`):** bloco *GALERIA & MEMÓRIAS* no Modo Visualização (oculto quando vazio), **Lightbox em tela cheia** (`← →`, `Esc`, faixa de miniaturas, legenda e botão *Abrir no Obsidian*) e 5ª aba *Manual & Galeria* no Modo Edição.
+
+## 11. Triagem Rápida / Edição Interativa em Lote (Jogos Sem Console & Curadoria)
+- [ ] **Modo interativo de triagem para jogos `Sem Plataforma`** (e futuramente outros campos pendentes como sem nota / sem status): em vez de abrir nota por nota no modal, criar uma tela/painel rápido de triagem (ex.: fila estilo *flashcard/triage* com capa do jogo + botões de 1 clique dos consoles favoritos, ou tabela interativa com seleção múltipla + "Aplicar console aos selecionados") para classificar dezenas de jogos em poucos segundos.
+
 
 
 
