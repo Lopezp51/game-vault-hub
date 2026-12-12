@@ -64,6 +64,20 @@ export const CONSOLE_FAMILIES: ConsoleFamilyDef[] = [
 		consoles: ["Android", "iOS"],
 	},
 	{
+		id: "vr",
+		label: "VR",
+		shortLabel: "VR",
+		color: "#c084fc",
+		consoles: [
+			"Meta Quest",
+			"Meta Quest 2",
+			"Meta Quest 3",
+			"PC VR",
+			"PSVR",
+			"PSVR2",
+		],
+	},
+	{
 		id: "emulator",
 		label: "Emulador & Retrô",
 		shortLabel: "Emulador",
@@ -230,6 +244,33 @@ const PLATFORM_ALIASES: Record<string, string> = {
 	ipad: "iOS",
 	mobile: "Android",
 
+	vr: "Meta Quest",
+	quest: "Meta Quest",
+	"meta quest": "Meta Quest",
+	"oculus quest": "Meta Quest",
+	"quest 2": "Meta Quest 2",
+	"meta quest 2": "Meta Quest 2",
+	"oculus quest 2": "Meta Quest 2",
+	"quest 3": "Meta Quest 3",
+	"meta quest 3": "Meta Quest 3",
+	"quest 3s": "Meta Quest 3",
+	"meta quest 3s": "Meta Quest 3",
+	"meta quest pro": "Meta Quest",
+	pcvr: "PC VR",
+	"pc vr": "PC VR",
+	steamvr: "PC VR",
+	"steam vr": "PC VR",
+	"oculus rift": "PC VR",
+	"valve index": "PC VR",
+	"htc vive": "PC VR",
+	psvr: "PSVR",
+	"ps vr": "PSVR",
+	"playstation vr": "PSVR",
+	psvr2: "PSVR2",
+	"ps vr2": "PSVR2",
+	"ps vr 2": "PSVR2",
+	"playstation vr2": "PSVR2",
+
 	emulador: "Emulador",
 	emulator: "Emulador",
 	arcade: "Arcade",
@@ -263,6 +304,15 @@ export function getFamilyForPlatform(platform: string): ConsoleFamilyId {
 	if (direct) return direct;
 
 	const low = normalized.toLowerCase();
+	if (
+		low.includes("quest") ||
+		low.includes("oculus") ||
+		low.includes("psvr") ||
+		low.includes("steamvr") ||
+		/\bvr\b/.test(low)
+	) {
+		return "vr";
+	}
 	if (low.includes("playstation") || /^ps\s?[1-5p]|vita/.test(low)) return "playstation";
 	if (low.includes("xbox")) return "xbox";
 	if (

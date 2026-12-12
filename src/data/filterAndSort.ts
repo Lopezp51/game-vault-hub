@@ -213,6 +213,7 @@ export function computeFamilyCounts(
 		xbox: 0,
 		sega: 0,
 		mobile: 0,
+		vr: 0,
 		emulator: 0,
 		unassigned: 0,
 	};

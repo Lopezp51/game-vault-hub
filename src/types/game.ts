@@ -6,6 +6,7 @@ export type ConsoleFamilyId =
 	| "xbox"
 	| "sega"
 	| "mobile"
+	| "vr"
 	| "emulator"
 	| "unassigned";
 
