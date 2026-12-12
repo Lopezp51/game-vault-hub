@@ -63,7 +63,45 @@ Pendências e próximas etapas planejadas para o projeto:
   - **View de Galeria na ficha do jogo (`GalleryLightbox` + `ManualGalleryEditorTab`):** bloco *GALERIA & MEMÓRIAS* no Modo Visualização (oculto quando vazio), **Lightbox em tela cheia** (`← →`, `Esc`, faixa de miniaturas, legenda e botão *Abrir no Obsidian*) e 5ª aba *Manual & Galeria* no Modo Edição.
 
 ## 11. Triagem Rápida / Edição Interativa em Lote (Jogos Sem Console & Curadoria)
-- [ ] **Modo interativo de triagem para jogos `Sem Plataforma`** (e futuramente outros campos pendentes como sem nota / sem status): em vez de abrir nota por nota no modal, criar uma tela/painel rápido de triagem (ex.: fila estilo *flashcard/triage* com capa do jogo + botões de 1 clique dos consoles favoritos, ou tabela interativa com seleção múltipla + "Aplicar console aos selecionados") para classificar dezenas de jogos em poucos segundos.
+- [x] **Modo interativo híbrido (`QuickTriageModal`):** alternador entre **Fila Rápida (Flashcard)** (1 a 1 com capa, seus 9 consoles mais usados em atalhos `1`–`9`, auto-avanço, `Shift+Clique` multi-console, todos os consoles por família e ajustes rápidos de status/nota/mídia/favorito/platinado) e **Seleção em Lote (Tabela)** (busca instantânea, `Shift+Clique` por intervalo, modos *Adicionar* vs *Substituir* e barra de aplicação em massa).
+- [x] **Segurança, Presets e Dupla Entrada:** filas prontas (*Sem Plataforma*, *Sem Nota*, *Sem Status*, *Filtro Atual*), salvamento imediato + pilha de **Desfazer (`Ctrl+Z`)** para ações individuais ou lotes inteiros, banner contextual ao abrir `Sem Plataforma`, botão na barra de utilitários e comando **`Triagem rápida e edição em lote`** na Command Palette.
+- [x] **Família `VR` dedicada:** adicionada a família **VR** com ícone próprio de headset e consoles `Meta Quest`, `Meta Quest 2`, `Meta Quest 3`, `PC VR`, `PSVR` e `PSVR2` (com aliases automáticos).
+
+---
+
+# Ciclo Final de Evoluções (Feature Freeze após conclusão)
+
+> **Diretriz:** Após concluir as **Seções 12 a 16** abaixo (priorizadas por **baixo atrito de manutenção** e **alto valor a longo prazo**), o projeto entra em **Feature Freeze** — passando apenas para correção de bugs e manutenção pontual.
+
+## 12. Retrospectiva Anual (*Gaming Wrapped* por Ano) — Zero Atrito
+- [ ] Criar view/modal **Retrospectiva Anual** com seletor de ano (`2024`, `2025`, `2026`, etc.), alimentada 100% pelos campos já existentes (`data_fim`, `ultima_sessao`, `data_compra`, `nota`, `tempo_jogado_horas`, `valor_pago`, `generos`, `plataformas`).
+- [ ] Exibir cartões de resumo do ano: jogos zerados e platinados, horas acumuladas, plataforma e gênero dominantes, melhores avaliados (**GOTY pessoal do ano**), jogo mais longo e mais curto, total investido vs. economia no ano e **linha do tempo mensal** dos jogos finalizados.
+
+## 13. Analytics v2 (`StatsPanel` — Custo-Benefício & Saúde do Backlog) — Zero Atrito
+- [ ] **Custo por Hora (`R$/h`):** ranking automático dos jogos com melhor custo-benefício (`valor_pago / tempo_jogado_horas`) e filtro/indicador de **Comprados não iniciados (`0h`)** (*Shame Pile*).
+- [ ] **Tamanho Real do Backlog em Horas:** somar `tempo_estimado_horas` (IGDB/RAWG) dos jogos em `Backlog` com quebra por duração (*curtos ≤10h*, *médios*, *longos*).
+- [ ] **Taxa de Conclusão vs. Drop:** métricas por gênero e família de console para visualizar padrões reais da coleção.
+
+## 14. Caderno Vivo & Ponte com o Corpo `.md` ("Onde Parei", Diário & Templates Leves)
+- [ ] **Preview do corpo Markdown na ficha (`GameDetailModal`):** exibir seção discreta com o conteúdo escrito no corpo da nota `.md` (quando houver texto além do `# Título`), aproximando o Hub visual do ponto forte do Obsidian.
+- [ ] **Atalho `+ Nota de sessão / Onde parei`:** input rápido de 1 linha na ficha (especialmente útil em jogos `Jogando` / `Rejogando`) que anexa `- **YYYY-MM-DD:** ...` sob `## Diário de Campanha` no corpo `.md` sem sair do Hub.
+- [ ] **Templates opcionais em 1 clique no corpo `.md`:** botões leves na edição/nota para inserir blocos estruturados apenas nos jogos desejados (*Diário de Campanha*, *Múltiplas Zeradas / Runs*, *Setup Técnico / Mods / Emulador*) mantendo a Regra dos 10% (zero obrigatoriedade).
+
+## 15. Visão de Franquia / Saga & Hierarquia Jogo Base ↔ DLCs
+- [ ] **Cabeçalho de Saga / Franquia:** ao filtrar por uma franquia (ex.: *Metroid*, *Final Fantasy*, *GTA*), exibir barra de progresso (`X/Y zerados · N platinas · Xh totais`) e opção rápida de visualização em **ordem cronológica de lançamento** (`data_lançamento`).
+- [ ] **Vínculo opcional Jogo Base ↔ DLC / Expansão:** suporte a campos opcionais leves (`tipo_entrada: dlc` e `jogo_base`) para listar expansões agrupadas dentro da ficha do jogo principal e opção nas configurações/estatísticas de separar DLCs da contagem total de jogos zerados.
+
+## 16. Listas Curadas / Prateleiras & GOTY (estilo Backloggd)
+- [ ] Criar suporte a **Listas / Prateleiras personalizadas** (ex.: *Top 10 da Vida*, *GOTY 2026*, *Para Zerar num Fim de Semana*, *Co-op*, *Clássicos da Infância*) via campo opcional `colecoes` (com suporte a ordem/ranking), separando curadoria afetiva de `#tags` técnicas.
+- [ ] Adicionar acesso rápido às listas na Biblioteca/Vitrine e gerenciador leve para adicionar/remover jogos e reordenar itens da lista.
+
+---
+
+### Explicitamente Fora de Escopo (Decisão Consciente — Não Implementar)
+- Tempo de jogo em tempo real via daemon/launcher de SO (consoles, emuladores, multi-loja) — manter Steam API + imports pontuais.
+- Rastreamento granular troféu-a-troféu / raridade global — deixar para PSNProfiles, Exophase e Steam.
+- Monitoramento dinâmico de preços, promoções e Wishlist gigante — deixar para SteamDB / IsThereAnyDeal / DekuDeals.
+- Metadados enciclopédicos infinitos ou obrigatoriedade de grafo/lore em todos os jogos.
 
 
 
