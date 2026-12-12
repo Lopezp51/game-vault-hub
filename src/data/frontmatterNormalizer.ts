@@ -57,6 +57,24 @@ export function parseStringArray(value: unknown): string[] {
 	return [str];
 }
 
+export function parseMediaEntryList(value: unknown): string[] {
+	if (value === null || value === undefined) return [];
+	if (Array.isArray(value)) {
+		const out: string[] = [];
+		const seen = new Set<string>();
+		for (const item of value) {
+			const s = String(item ?? "").trim();
+			if (s && !seen.has(s)) {
+				seen.add(s);
+				out.push(s);
+			}
+		}
+		return out;
+	}
+	const str = String(value).trim();
+	return str ? [str] : [];
+}
+
 export function parsePlatformsArray(value: unknown): string[] {
 	const rawList = parseStringArray(value);
 	const out: string[] = [];
@@ -176,6 +194,9 @@ export function normalizeFrontmatterToGame(
 		coverUrl: meta.coverUrl,
 		hero: parseCleanString(fm.hero),
 		heroUrl: meta.heroUrl,
+		manual: parseCleanString(fm.manual),
+		screenshots: parseMediaEntryList(fm.screenshots),
+		videos: parseMediaEntryList(fm.videos),
 	};
 }
 
@@ -316,6 +337,21 @@ export function applyEditableFieldsToFrontmatter(
 		if (h) fm.hero = h;
 		else delete fm.hero;
 	}
+	if (fields.manual !== undefined) {
+		const m = fields.manual.trim();
+		if (m) fm.manual = m;
+		else delete fm.manual;
+	}
+	if (fields.screenshots !== undefined) {
+		const clean = fields.screenshots.map((s) => s.trim()).filter(Boolean);
+		if (clean.length > 0) fm.screenshots = clean;
+		else delete fm.screenshots;
+	}
+	if (fields.videos !== undefined) {
+		const clean = fields.videos.map((v) => v.trim()).filter(Boolean);
+		if (clean.length > 0) fm.videos = clean;
+		else delete fm.videos;
+	}
 }
 
 function yamlScalar(val: string | number | boolean | null): string {
@@ -432,6 +468,17 @@ export function buildNewGameMarkdown(fields: GameEditableFields, description?: s
 	lines.push(`cover: ${fields.cover.trim() ? yamlScalar(fields.cover.trim()) : ""}`);
 	if (fields.hero.trim()) {
 		lines.push(`hero: ${yamlScalar(fields.hero.trim())}`);
+	}
+	if (fields.manual.trim()) {
+		lines.push(`manual: ${yamlScalar(fields.manual.trim())}`);
+	}
+	const cleanScreenshots = fields.screenshots.map((s) => s.trim()).filter(Boolean);
+	if (cleanScreenshots.length > 0) {
+		lines.push(...yamlList("screenshots", cleanScreenshots));
+	}
+	const cleanVideos = fields.videos.map((v) => v.trim()).filter(Boolean);
+	if (cleanVideos.length > 0) {
+		lines.push(...yamlList("videos", cleanVideos));
 	}
 	lines.push("---");
 	lines.push("");
@@ -613,6 +660,9 @@ export function createEmptyEditableFields(): GameEditableFields {
 		midiaJogo: "",
 		cover: "",
 		hero: "",
+		manual: "",
+		screenshots: [],
+		videos: [],
 	};
 }
 

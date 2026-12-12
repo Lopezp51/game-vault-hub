@@ -24,6 +24,7 @@ import { GameDetailModal } from "./components/GameDetailModal";
 import { AddGameModal } from "./components/AddGameModal";
 import { getFamilyDef } from "../data/consoles";
 import type { SteamSingleSyncResult } from "../data/steamSyncService";
+import type { SaveLocalAssetOptions } from "../data/gameWriter";
 
 export interface GameHubAppProps {
 	games: GameRecord[];
@@ -49,6 +50,9 @@ export interface GameHubAppProps {
 		game: GameRecord,
 		explicitAppId?: number | null
 	) => Promise<SteamSingleSyncResult>;
+	resolveMediaUrl: (mediaRef: string, sourcePath: string) => string | null;
+	onSaveLocalAsset: (buffer: ArrayBuffer, options: SaveLocalAssetOptions) => Promise<string>;
+	onOpenVaultFile: (mediaRef: string, sourcePath: string) => Promise<boolean>;
 }
 
 export const GameHubApp: React.FC<GameHubAppProps> = ({
@@ -63,6 +67,9 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 	onOpenSettings,
 	onQuickSteamSync,
 	onSyncGameSteam,
+	resolveMediaUrl,
+	onSaveLocalAsset,
+	onOpenVaultFile,
 }) => {
 	const [filter, setFilter] = useState<FilterState>(DEFAULT_FILTER_STATE);
 	const [viewMode, setViewMode] = useState<ViewMode>(settings.defaultViewMode);
@@ -279,6 +286,9 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 					onTrash={onTrashGame}
 					onQuickFilter={handleFilterFromModal}
 					onSyncSteam={onSyncGameSteam}
+					resolveMediaUrl={resolveMediaUrl}
+					onSaveLocalAsset={onSaveLocalAsset}
+					onOpenVaultFile={onOpenVaultFile}
 				/>
 			)}
 

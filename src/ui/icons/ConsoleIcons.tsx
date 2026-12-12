@@ -533,6 +533,37 @@ export const CrownIcon: React.FC<IconProps> = ({ size = 14, className }) => (
 	</svg>
 );
 
+export const BookOpenIcon: React.FC<IconProps> = ({ size = 14, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+		<path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+	</svg>
+);
+
+export const FilmIcon: React.FC<IconProps> = ({ size = 14, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<rect x="2" y="4" width="20" height="16" rx="2" />
+		<line x1="7" y1="4" x2="7" y2="20" />
+		<line x1="17" y1="4" x2="17" y2="20" />
+		<line x1="2" y1="9" x2="7" y2="9" />
+		<line x1="2" y1="15" x2="7" y2="15" />
+		<line x1="17" y1="9" x2="22" y2="9" />
+		<line x1="17" y1="15" x2="22" y2="15" />
+	</svg>
+);
+
+export const ArrowUpIcon: React.FC<IconProps> = ({ size = 13, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<polyline points="18 15 12 9 6 15" />
+	</svg>
+);
+
+export const ArrowDownIcon: React.FC<IconProps> = ({ size = 13, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<polyline points="6 9 12 15 18 9" />
+	</svg>
+);
+
 export const StatusIcon: React.FC<{
 	status: string;
 	size?: number;

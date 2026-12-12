@@ -42,22 +42,31 @@ import {
 	parseSteamAppIdInput,
 } from "../../providers/steamProvider";
 import type { SteamSingleSyncResult } from "../../data/steamSyncService";
+import type { SaveLocalAssetOptions } from "../../data/gameWriter";
+import {
+	classifyManualEntry,
+	classifyScreenshotEntry,
+	classifyVideoEntry,
+} from "../../data/gameMedia";
 import {
 	getSteamGridDbHeroes,
 	getSteamGridDbVerticalGrids,
 	searchSteamGridDbGames,
 } from "../../providers/steamGridDbProvider";
 import {
+	BookOpenIcon,
 	CalendarIcon,
 	ClockIcon,
 	ConsoleFamilyIcon,
 	EditIcon,
 	ExternalLinkIcon,
 	FileTextIcon,
+	FilmIcon,
 	HeartIcon,
 	ImageIcon,
 	InfinityIcon,
 	LinkIcon,
+	PlayIcon,
 	RefreshIcon,
 	SearchIcon,
 	StarIcon,
@@ -68,6 +77,10 @@ import {
 	TrophyIcon,
 	XIcon,
 } from "../icons/ConsoleIcons";
+import { ManualReaderOverlay } from "./ManualReaderOverlay";
+import { GalleryLightbox, type GalleryLightboxItem } from "./GalleryLightbox";
+import { ManualGalleryEditorTab } from "./ManualGalleryEditorTab";
+import { LocalVideoThumb } from "./LocalVideoThumb";
 
 interface GameDetailModalProps {
 	game: GameRecord;
@@ -88,9 +101,12 @@ interface GameDetailModalProps {
 		game: GameRecord,
 		explicitAppId?: number | null
 	) => Promise<SteamSingleSyncResult>;
+	resolveMediaUrl: (mediaRef: string, sourcePath: string) => string | null;
+	onSaveLocalAsset: (buffer: ArrayBuffer, options: SaveLocalAssetOptions) => Promise<string>;
+	onOpenVaultFile: (mediaRef: string, sourcePath: string) => Promise<boolean>;
 }
 
-type DetailTab = "geral" | "plataformas" | "colecao" | "midia";
+type DetailTab = "geral" | "plataformas" | "colecao" | "midia" | "galeria";
 
 function toEditable(game: GameRecord): GameEditableFields {
 	return {
@@ -136,6 +152,9 @@ function toEditable(game: GameRecord): GameEditableFields {
 		midiaJogo: game.midiaJogo,
 		cover: game.cover,
 		hero: game.hero,
+		manual: game.manual,
+		screenshots: [...game.screenshots],
+		videos: [...game.videos],
 	};
 }
 
@@ -182,6 +201,9 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 	onTrash,
 	onQuickFilter,
 	onSyncSteam,
+	resolveMediaUrl,
+	onSaveLocalAsset,
+	onOpenVaultFile,
 }) => {
 	// Starts LOCKED in Display Mode unless opened via the "Trocar capa" shortcut!
 	const [isEditing, setIsEditing] = useState<boolean>(initialTab === "midia");
@@ -189,6 +211,9 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 	const [form, setForm] = useState<GameEditableFields>(() => toEditable(game));
 	const [saving, setSaving] = useState(false);
 	const [confirmTrash, setConfirmTrash] = useState(false);
+	const [showManualReader, setShowManualReader] = useState(false);
+	const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+	const [showAllGallery, setShowAllGallery] = useState(false);
 
 	// Input helpers for array fields
 	const [genreInput, setGenreInput] = useState("");
@@ -231,6 +256,10 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 	const [igdbRelinkSearching, setIgdbRelinkSearching] = useState(false);
 	const [igdbRelinkError, setIgdbRelinkError] = useState<string | null>(null);
 
+	useEffect(() => {
+		setShowAllGallery(false);
+	}, [game.filePath]);
+
 	// Sync external game updates (e.g. after saving or downloading cover) when not actively editing
 	useEffect(() => {
 		if (!isEditing) {
@@ -254,6 +283,9 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 	useEffect(() => {
 		const handleEsc = (e: KeyboardEvent) => {
 			if (e.key === "Escape") {
+				if (showManualReader || lightboxIndex !== null) {
+					return;
+				}
 				if (isEditing && initialTab !== "midia") {
 					handleCancelEdit();
 				} else {
@@ -263,7 +295,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 		};
 		document.addEventListener("keydown", handleEsc);
 		return () => document.removeEventListener("keydown", handleEsc);
-	}, [isEditing, initialTab, onClose, game]);
+	}, [isEditing, initialTab, onClose, game, showManualReader, lightboxIndex]);
 
 	const runSgdbSearch = async (term: string, kind: "cover" | "hero") => {
 		if (!settings.steamGridDbApiKey.trim()) {
@@ -832,6 +864,44 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 	const hasFinancialInfo = form.valorJogo !== null || form.valorPago !== null;
 	const hasCollectionInfo = Boolean(form.midiaJogo || form.dataCompra || hasFinancialInfo);
 
+	const classifiedManual = useMemo(() => classifyManualEntry(form.manual), [form.manual]);
+	const manualResolvedUrl = useMemo(
+		() => (classifiedManual ? resolveMediaUrl(classifiedManual.src, game.filePath) : null),
+		[classifiedManual, resolveMediaUrl, game.filePath]
+	);
+
+	const galleryItems = useMemo<GalleryLightboxItem[]>(() => {
+		const items: GalleryLightboxItem[] = [];
+		for (const raw of form.screenshots) {
+			const data = classifyScreenshotEntry(raw);
+			if (!data) continue;
+			items.push({
+				type: "screenshot",
+				raw,
+				data,
+				resolvedUrl: resolveMediaUrl(data.src, game.filePath),
+			});
+		}
+		for (const raw of form.videos) {
+			const data = classifyVideoEntry(raw);
+			if (!data) continue;
+			items.push({
+				type: "video",
+				raw,
+				data,
+				resolvedUrl: data.kind === "local" ? resolveMediaUrl(data.src, game.filePath) : data.src,
+			});
+		}
+		return items;
+	}, [form.screenshots, form.videos, resolveMediaUrl, game.filePath]);
+
+	const handleOpenMediaRef = async (rawRef: string) => {
+		const ok = await onOpenVaultFile(rawRef, game.filePath);
+		if (!ok) {
+			new Notice("Não foi possível abrir o arquivo no Obsidian. Verifique se o caminho existe.");
+		}
+	};
+
 	const posterHighlightClass = [
 		form.favorito ? "is-favorite" : "",
 		form.platinado ? "is-platinum" : "",
@@ -971,6 +1041,20 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 										<ClockIcon size={11} /> ~{form.tempoEstimadoHoras}h
 									</span>
 								)}
+								{classifiedManual && (
+									<button
+										type="button"
+										className="gvh-banner-chip gvh-banner-manual-btn"
+										onClick={() => void handleOpenMediaRef(form.manual)}
+										title={
+											classifiedManual.isExternal
+												? `Abrir manual no navegador: ${classifiedManual.displayLabel}`
+												: `Abrir manual em nova aba do Obsidian: ${classifiedManual.displayLabel}`
+										}
+									>
+										<BookOpenIcon size={12} /> Manual
+									</button>
+								)}
 							</div>
 						</div>
 					</div>
@@ -1031,6 +1115,29 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 											<span>Jogo contínuo / sem fim fixo</span>
 										</div>
 									</div>
+								)}
+								{classifiedManual && (
+									<button
+										type="button"
+										className="gvh-display-seal gvh-manual-seal-btn"
+										onClick={() => void handleOpenMediaRef(form.manual)}
+										title={
+											classifiedManual.isExternal
+												? `Abrir manual no navegador: ${classifiedManual.displayLabel}`
+												: `Abrir manual em nova aba do Obsidian: ${classifiedManual.displayLabel}`
+										}
+									>
+										<BookOpenIcon size={16} />
+										<div>
+											<strong>Manual do Jogo</strong>
+											<span>
+												{classifiedManual.caption ||
+													(classifiedManual.isExternal
+														? "Abrir no navegador"
+														: "Abrir em nova aba")}
+											</span>
+										</div>
+									</button>
 								)}
 								{(form.midiaJogo || form.modo) && (
 									<div className="gvh-display-meta-pills">
@@ -1380,6 +1487,101 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 										)}
 									</div>
 								)}
+
+								{galleryItems.length > 0 && (
+									<div className="gvh-studio-panel gvh-gallery-display-panel">
+										<div className="gvh-panel-head">
+											<span className="gvh-panel-label">GALERIA & MEMÓRIAS</span>
+											<span className="gvh-panel-sub">
+												{[
+													form.screenshots.length > 0
+														? `${form.screenshots.length} ${form.screenshots.length === 1 ? "print" : "prints"}`
+														: "",
+													form.videos.length > 0
+														? `${form.videos.length} ${form.videos.length === 1 ? "vídeo" : "vídeos"}`
+														: "",
+												]
+													.filter(Boolean)
+													.join(" · ")}
+											</span>
+										</div>
+
+										<div className="gvh-gallery-grid">
+											{(showAllGallery ? galleryItems : galleryItems.slice(0, 12)).map((item, idx) => {
+												const thumbSrc =
+													item.type === "screenshot"
+														? item.resolvedUrl
+														: item.data.thumbUrl;
+												return (
+													<button
+														key={`${item.type}-${item.raw}-${idx}`}
+														type="button"
+														className={`gvh-gallery-tile ${item.type === "video" ? "is-video" : ""}`}
+														onClick={() => setLightboxIndex(idx)}
+														title={item.data.displayLabel}
+													>
+														{thumbSrc ? (
+															<img
+																src={thumbSrc}
+																alt={item.data.displayLabel}
+																loading="lazy"
+															/>
+														) : item.type === "video" && item.data.kind === "local" ? (
+															<LocalVideoThumb
+																src={item.resolvedUrl}
+																fallbackLabel={item.data.fileName || "Vídeo"}
+															/>
+														) : (
+															<div className="gvh-gallery-tile-fallback">
+																{item.type === "video" ? (
+																	<FilmIcon size={24} />
+																) : (
+																	<ImageIcon size={24} />
+																)}
+																<span>{item.data.fileName || "Mídia"}</span>
+															</div>
+														)}
+
+														{item.type === "video" && (
+															<>
+																<span className="gvh-gallery-play-badge" aria-hidden="true">
+																	<PlayIcon size={14} />
+																</span>
+																<span className={`gvh-gallery-source-pill is-${item.data.kind}`}>
+																	{item.data.kind === "youtube"
+																		? "YouTube"
+																		: item.data.kind === "local"
+																			? "Vídeo"
+																			: item.data.kind === "twitch"
+																				? "Twitch"
+																				: "Link"}
+																</span>
+															</>
+														)}
+
+														{item.data.caption && (
+															<span className="gvh-gallery-tile-caption">
+																{item.data.caption}
+															</span>
+														)}
+													</button>
+												);
+											})}
+										</div>
+
+										{galleryItems.length > 12 && (
+											<button
+												type="button"
+												className="gvh-secondary-btn gvh-gallery-more-btn"
+												onClick={() => setShowAllGallery((v) => !v)}
+											>
+												{showAllGallery
+													? "Recolher galeria"
+													: `Mostrar toda a galeria (${galleryItems.length} itens)`}
+											</button>
+										)}
+									</div>
+								)}
 							</div>
 						) : (
 							/* ==================== UNLOCKED EDIT MODE ==================== */
@@ -1388,9 +1590,10 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 									{(
 										[
 											["geral", "Visão Geral"],
-											["plataformas", "Plataformas & Dados"],
-											["colecao", "Coleção & Financeiro"],
-											["midia", "Mídia (SteamGridDB)"],
+											["plataformas", "Plataformas"],
+											["colecao", "Coleção"],
+											["midia", "Capas (SGDB)"],
+											["galeria", "Manual & Galeria"],
 										] as Array<[DetailTab, string]>
 									).map(([id, label]) => (
 										<button
@@ -1400,7 +1603,14 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 											onClick={() => setTab(id)}
 										>
 											{id === "midia" && <ImageIcon size={13} />}
+											{id === "galeria" && <BookOpenIcon size={13} />}
 											<span>{label}</span>
+											{id === "galeria" &&
+												(form.manual || galleryItems.length > 0) && (
+													<span className="gvh-tab-count">
+														{(form.manual ? 1 : 0) + galleryItems.length}
+													</span>
+												)}
 										</button>
 									))}
 								</div>
@@ -2056,6 +2266,21 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 											</div>
 										</div>
 									)}
+
+									{tab === "galeria" && (
+										<ManualGalleryEditorTab
+											gameTitle={form.title || game.title}
+											noteFilePath={game.filePath}
+											form={form}
+											settings={settings}
+											setForm={setForm}
+											resolveMediaUrl={resolveMediaUrl}
+											onSaveLocalAsset={onSaveLocalAsset}
+											onOpenManualTab={() => void handleOpenMediaRef(form.manual)}
+											onPreviewManual={() => setShowManualReader(true)}
+											onPreviewGalleryIndex={(idx) => setLightboxIndex(idx)}
+										/>
+									)}
 								</div>
 							</>
 						)}
@@ -2637,6 +2862,27 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 					</aside>
 				</div>
 			</div>
+
+			{showManualReader && classifiedManual && (
+				<ManualReaderOverlay
+					gameTitle={form.title || game.title}
+					manual={classifiedManual}
+					resolvedUrl={manualResolvedUrl}
+					onClose={() => setShowManualReader(false)}
+					onOpenExternalOrTab={() => void handleOpenMediaRef(form.manual)}
+				/>
+			)}
+
+			{lightboxIndex !== null && galleryItems.length > 0 && (
+				<GalleryLightbox
+					gameTitle={form.title || game.title}
+					items={galleryItems}
+					activeIndex={lightboxIndex}
+					onChangeIndex={setLightboxIndex}
+					onClose={() => setLightboxIndex(null)}
+					onOpenItem={(raw) => void handleOpenMediaRef(raw)}
+				/>
+			)}
 		</div>
 	);
 };

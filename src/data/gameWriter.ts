@@ -6,7 +6,23 @@ import {
 	resolveGameTargetFolder,
 	resolveUniqueMediaPath,
 	sanitizeFileName,
+	slugifyFileName,
 } from "./frontmatterNormalizer";
+import {
+	buildGallerySlug,
+	detectLocalAssetExtension,
+	isExternalUrl,
+	parseMediaEntry,
+	stripFileExtension,
+} from "./gameMedia";
+
+export interface SaveLocalAssetOptions {
+	kind: "manual" | "screenshot" | "video";
+	title: string;
+	noteFilePath?: string;
+	originalFileName?: string;
+	mimeType?: string;
+}
 
 export interface DownloadMediaOptions {
 	noteFilePath?: string;
@@ -166,6 +182,89 @@ export class GameWriterService {
 			throw new Error(`Nota não encontrada: ${filePath}`);
 		}
 		await this.app.fileManager.trashFile(file);
+	}
+
+	async saveLocalAssetToVault(
+		buffer: ArrayBuffer,
+		options: SaveLocalAssetOptions
+	): Promise<string> {
+		const settings = this.getSettings();
+		const ext = detectLocalAssetExtension(
+			options.kind,
+			options.originalFileName,
+			options.mimeType
+		);
+		const gameSlug = buildGallerySlug(options.title, options.noteFilePath);
+
+		let targetFolder: string;
+		let baseName: string;
+
+		if (options.kind === "manual") {
+			targetFolder = normalizePath(settings.manualsFolder || "assets/manuals");
+			const origStem = stripFileExtension(options.originalFileName);
+			const origSlug = origStem ? slugifyFileName(origStem) : "";
+			baseName =
+				origSlug && origSlug !== "game-cover" && origSlug.includes(gameSlug)
+					? origSlug
+					: `${gameSlug}-manual`;
+		} else {
+			const galleryRoot = normalizePath(settings.galleryFolder || "assets/gallery");
+			targetFolder = normalizePath(`${galleryRoot}/${gameSlug}`);
+			const origStem = stripFileExtension(options.originalFileName);
+			const rawSlug = origStem ? slugifyFileName(origStem) : "";
+			const stamp = new Date()
+				.toISOString()
+				.replace(/[-:T]/g, "")
+				.slice(0, 14);
+			const prefix = options.kind === "video" ? "clip" : "shot";
+			baseName =
+				rawSlug && rawSlug !== "game-cover" && rawSlug !== "image"
+					? `${stamp}-${rawSlug.slice(0, 48)}`
+					: `${stamp}-${prefix}`;
+		}
+
+		await this.ensureFolderExists(targetFolder);
+
+		let filePath = normalizePath(`${targetFolder}/${baseName}.${ext}`);
+		let counter = 2;
+		while (await this.app.vault.adapter.exists(filePath)) {
+			filePath = normalizePath(`${targetFolder}/${baseName}-${counter}.${ext}`);
+			counter += 1;
+		}
+
+		await this.app.vault.createBinary(filePath, buffer);
+		return filePath;
+	}
+
+	async openVaultFileInTab(mediaRef: string, sourcePath: string): Promise<boolean> {
+		const parsed = parseMediaEntry(mediaRef);
+		if (!parsed.src) return false;
+
+		if (isExternalUrl(parsed.src)) {
+			window.open(parsed.src, "_blank", "noopener,noreferrer");
+			return true;
+		}
+
+		const wikiMatch = parsed.src.match(/^\[\[([^\]|]+)(?:\|[^\]]+)?\]\]$/);
+		let file: TFile | null = null;
+		if (wikiMatch) {
+			const dest = this.app.metadataCache.getFirstLinkpathDest(wikiMatch[1], sourcePath);
+			if (dest instanceof TFile) file = dest;
+		} else {
+			const normalized = normalizePath(parsed.src);
+			const direct = this.app.vault.getAbstractFileByPath(normalized);
+			if (direct instanceof TFile) {
+				file = direct;
+			} else {
+				const dest = this.app.metadataCache.getFirstLinkpathDest(normalized, sourcePath);
+				if (dest instanceof TFile) file = dest;
+			}
+		}
+
+		if (!file) return false;
+		const leaf = this.app.workspace.getLeaf("tab");
+		await leaf.openFile(file);
+		return true;
 	}
 
 	async openGameNote(filePath: string, newTab = true): Promise<void> {

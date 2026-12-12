@@ -127,6 +127,24 @@ export const LibraryTab: React.FC<LibraryTabProps> = ({
 									folders={folders}
 									onChange={(val) => onUpdate({ heroesFolder: val }, true)}
 								/>
+
+								<FolderAutocompleteInput
+									label="Pasta de manuais (PDF / livretos)"
+									description="Onde manuais anexados aos jogos serão armazenados."
+									value={settings.manualsFolder}
+									placeholder={category.defaultManualsFolder}
+									folders={folders}
+									onChange={(val) => onUpdate({ manualsFolder: val }, true)}
+								/>
+
+								<FolderAutocompleteInput
+									label="Pasta da galeria (screenshots e vídeos)"
+									description="Onde prints e clipes locais serão organizados por jogo."
+									value={settings.galleryFolder}
+									placeholder={category.defaultGalleryFolder}
+									folders={folders}
+									onChange={(val) => onUpdate({ galleryFolder: val }, true)}
+								/>
 							</div>
 						</div>
 					))}
