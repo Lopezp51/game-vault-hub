@@ -1,11 +1,12 @@
 import React from "react";
 import {
+	ClockIcon,
 	DatabaseIcon,
 	GamepadIcon,
 	InfoIcon,
 	LayersIcon,
-	RefreshIcon,
 	ShieldIcon,
+	SteamIcon,
 } from "../../ui/icons/ConsoleIcons";
 import { SettingsCard } from "../components/SettingsPrimitives";
 
@@ -31,7 +32,8 @@ export const AboutTab: React.FC<AboutTabProps> = ({ version, minAppVersion }) =>
 						<p className="gvh-st-about-desc">
 							Hub visual de coleção de jogos para Obsidian, 100% baseado em notas Markdown
 							e arquivos locais — com organização por família de console, Vitrine estilo
-							Steam, modal de detalhes widescreen e integração com RAWG e SteamGridDB.
+							Steam, modal de detalhes widescreen e integração com RAWG, IGDB, SteamGridDB e
+							Steam Web API.
 						</p>
 					</div>
 				</div>
@@ -77,16 +79,24 @@ export const AboutTab: React.FC<AboutTabProps> = ({ version, minAppVersion }) =>
 				</div>
 				<div className="gvh-st-attrib-row">
 					<span className="gvh-st-attrib-cat">
+						<ClockIcon size={14} /> Tempos estimados
+					</span>
+					<span className="gvh-st-attrib-val">
+						IGDB API (Twitch OAuth2 · game_time_to_beats)
+					</span>
+				</div>
+				<div className="gvh-st-attrib-row">
+					<span className="gvh-st-attrib-cat">
 						<LayersIcon size={14} /> Pôsteres e banners
 					</span>
 					<span className="gvh-st-attrib-val">SteamGridDB (Grids 600×900 & Heroes)</span>
 				</div>
 				<div className="gvh-st-attrib-row">
 					<span className="gvh-st-attrib-cat">
-						<RefreshIcon size={14} /> Sincronização
+						<SteamIcon size={14} /> Sincronização & Comunidade
 					</span>
 					<span className="gvh-st-attrib-val">
-						Steam Web API <span className="gvh-st-soon-tag">Em breve</span>
+						Steam Web API (horas, conquistas & análises)
 					</span>
 				</div>
 			</div>
@@ -101,8 +111,8 @@ export const AboutTab: React.FC<AboutTabProps> = ({ version, minAppVersion }) =>
 					Capas, banners, títulos, marcas e metadados pertencem aos seus respectivos
 					criadores, estúdios e detentores de direitos. O Game Vault Hub é um projeto
 					independente focado na catalogação pessoal local dentro do Obsidian e não possui
-					vínculo oficial ou endosso de RAWG, SteamGridDB, Valve/Steam ou fabricantes de
-					consoles.
+					vínculo oficial ou endosso de RAWG, IGDB/Twitch, SteamGridDB, Valve/Steam ou
+					fabricantes de consoles.
 				</p>
 			</div>
 		</SettingsCard>

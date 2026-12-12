@@ -172,12 +172,12 @@ export const GeneralTab: React.FC<GeneralTabProps> = ({
 				<div className="gvh-st-divider" />
 
 				<SettingsRow
-					title="Ocultar sub-consoles sem jogos"
-					description="Na barra de nível 2 (ex.: PS1–PS5), exibe apenas consoles com jogos cadastrados e um botão para mostrar os demais."
+					title="Ocultar plataformas e sub-consoles sem jogos"
+					description="No dock de plataformas (ex.: Mobile) e na barra de sub-consoles (ex.: PS1–PS5), oculta automaticamente itens com 0 jogos e oferece um atalho discreto para revelá-los."
 					control={
 						<ToggleSwitch
 							checked={settings.hideEmptySubConsoles}
-							ariaLabel="Ocultar sub-consoles sem jogos"
+							ariaLabel="Ocultar plataformas e sub-consoles sem jogos"
 							onChange={(val) => onUpdate({ hideEmptySubConsoles: val }, true)}
 						/>
 					}
