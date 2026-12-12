@@ -162,6 +162,9 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 		settings.steamApiKey.trim() &&
 			(settings.steamResolvedId64.trim() || settings.steamId.trim())
 	);
+	const igdbConfigured = Boolean(
+		settings.igdbClientId.trim() && settings.igdbClientSecret.trim()
+	);
 
 	const handleQuickSteamSyncClick = async () => {
 		if (steamSyncing) return;
@@ -199,12 +202,13 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 					setShowShowcase(false);
 				}}
 				showShowcase={showShowcase}
-				onToggleShowcase={() => setShowShowcase((s) => !s)}
+				onChangeShowShowcase={(show) => setShowShowcase(show)}
 				showStats={showStats}
 				onToggleStats={() => setShowStats((s) => !s)}
 				onOpenAddModal={() => setShowAddModal(true)}
 				onOpenSettings={onOpenSettings}
 				steamConfigured={steamConfigured}
+				igdbConfigured={igdbConfigured}
 				steamSyncing={steamSyncing}
 				onQuickSteamSync={() => void handleQuickSteamSyncClick()}
 				familyCounts={familyCounts}

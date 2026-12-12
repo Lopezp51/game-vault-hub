@@ -7927,3 +7927,160 @@
 	padding-top: 8px;
 	border-top: 1px solid var(--gvh-border);
 }
+
+/* ============================================================================
+   Section 9: Segmented Nav Toolbar, Safe Sync Popover & Empty-Family Dock Toggle
+   ============================================================================ */
+
+.gvh-nav-segmented {
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+	padding: 3px;
+	height: 38px;
+	border-radius: 11px;
+	background: var(--gvh-surface-2);
+	border: 1px solid var(--gvh-border);
+	box-sizing: border-box;
+}
+
+.gvh-nav-tab {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 30px !important;
+	padding: 0 12px !important;
+	border-radius: 8px !important;
+	border: 1px solid transparent !important;
+	background: transparent !important;
+	color: var(--text-muted) !important;
+	font-size: 12.5px !important;
+	font-weight: 700 !important;
+	cursor: pointer;
+	box-shadow: none !important;
+	transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.gvh-nav-tab:hover {
+	color: var(--text-normal) !important;
+}
+
+.gvh-nav-tab.is-active {
+	background: var(--gvh-accent-soft) !important;
+	border-color: var(--gvh-accent-border) !important;
+	color: var(--text-normal) !important;
+}
+
+.gvh-nav-tab.is-active svg {
+	color: var(--gvh-accent);
+}
+
+.gvh-toolbar-divider {
+	width: 1px;
+	height: 22px;
+	background: var(--gvh-border);
+	flex-shrink: 0;
+	margin: 0 2px;
+}
+
+.gvh-utility-group {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+/* Safe 2-Click Sync Popover (right-aligned so it never clips off-screen) */
+.gvh-popover-sync {
+	left: auto !important;
+	right: 0 !important;
+	width: 300px;
+	max-width: min(320px, 90vw);
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.gvh-sync-pop-card {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 10px 11px;
+	border-radius: 10px;
+	border: 1px solid var(--gvh-border);
+	background: color-mix(in srgb, var(--gvh-surface-2) 72%, var(--gvh-surface));
+}
+
+.gvh-sync-pop-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.gvh-sync-pop-label {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 12.5px;
+	color: var(--text-normal);
+}
+
+.gvh-sync-pop-badge {
+	padding: 2px 7px;
+	border-radius: 999px;
+	font-size: 10px;
+	font-weight: 700;
+	background: var(--gvh-surface-2);
+	border: 1px solid var(--gvh-border);
+	color: var(--text-muted);
+}
+
+.gvh-sync-pop-badge.is-on {
+	background: rgba(74, 222, 128, 0.14);
+	border-color: rgba(74, 222, 128, 0.42);
+	color: #4ade80;
+}
+
+.gvh-sync-pop-meta {
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+	font-size: 11px;
+	color: var(--text-muted);
+}
+
+.gvh-sync-pop-action {
+	width: 100%;
+	justify-content: center;
+	height: 34px !important;
+	font-size: 12px !important;
+}
+
+.gvh-sync-pop-footer {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding-top: 8px;
+	border-top: 1px solid var(--gvh-border);
+}
+
+/* Discreet +N toggle for hidden empty console families in dock */
+.gvh-family-toggle {
+	height: 30px !important;
+	padding: 0 9px !important;
+	border-radius: 999px !important;
+	border: 1px dashed var(--gvh-border) !important;
+	background: transparent !important;
+	color: var(--text-muted) !important;
+	font-size: 11px !important;
+	font-weight: 700 !important;
+	cursor: pointer;
+	box-shadow: none !important;
+	transition: color 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.gvh-family-toggle:hover {
+	color: var(--text-normal) !important;
+	border-color: var(--gvh-accent-border) !important;
+	background: var(--gvh-surface-2) !important;
+}

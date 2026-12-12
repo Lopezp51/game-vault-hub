@@ -12,12 +12,14 @@ import { countActiveAdvancedFilters } from "../../data/filterAndSort";
 import {
 	BarChartIcon,
 	CalendarIcon,
+	ClockIcon,
 	ConsoleFamilyIcon,
 	GridIcon,
 	HomeIcon,
 	HorizontalCardsIcon,
 	ListIcon,
 	PlusIcon,
+	RefreshIcon,
 	SearchIcon,
 	SettingsIcon,
 	SlidersIcon,
@@ -34,12 +36,13 @@ interface FilterBarProps {
 	viewMode: ViewMode;
 	onChangeViewMode: (mode: ViewMode) => void;
 	showShowcase: boolean;
-	onToggleShowcase: () => void;
+	onChangeShowShowcase: (show: boolean) => void;
 	showStats: boolean;
 	onToggleStats: () => void;
 	onOpenAddModal: () => void;
 	onOpenSettings: () => void;
 	steamConfigured: boolean;
+	igdbConfigured: boolean;
 	steamSyncing: boolean;
 	onQuickSteamSync: () => void;
 	familyCounts: Record<ConsoleFamilyId, number>;
@@ -54,8 +57,20 @@ interface FilterBarProps {
 	settings: GameVaultSettings;
 }
 
-type OpenPopover = "filters" | "tags" | "era" | null;
+type OpenPopover = "filters" | "tags" | "era" | "sync" | null;
 type EraPopoverTab = "decade" | "finished";
+
+function formatLastSyncShort(iso: string): string {
+	if (!iso) return "Nunca sincronizado";
+	const d = new Date(iso);
+	if (Number.isNaN(d.getTime())) return iso;
+	return d.toLocaleString("pt-BR", {
+		day: "2-digit",
+		month: "2-digit",
+		hour: "2-digit",
+		minute: "2-digit",
+	});
+}
 
 export const FilterBar: React.FC<FilterBarProps> = ({
 	filter,
@@ -64,12 +79,13 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 	viewMode,
 	onChangeViewMode,
 	showShowcase,
-	onToggleShowcase,
+	onChangeShowShowcase,
 	showStats,
 	onToggleStats,
 	onOpenAddModal,
 	onOpenSettings,
 	steamConfigured,
+	igdbConfigured,
 	steamSyncing,
 	onQuickSteamSync,
 	familyCounts,
@@ -85,6 +101,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 }) => {
 	const [openPopover, setOpenPopover] = useState<OpenPopover>(null);
 	const [eraTab, setEraTab] = useState<EraPopoverTab>("decade");
+	const [showAllFamilies, setShowAllFamilies] = useState(false);
 	const [showAllSubConsoles, setShowAllSubConsoles] = useState(false);
 	const popoverAreaRef = useRef<HTMLDivElement>(null);
 
@@ -158,9 +175,18 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 		}));
 	};
 
-	const visibleFamilies = CONSOLE_FAMILIES.filter(
+	const baseFamilies = CONSOLE_FAMILIES.filter(
 		(f) => f.id !== "unassigned" || (familyCounts.unassigned ?? 0) > 0 || filter.family === "unassigned"
 	);
+	const visibleFamilies = baseFamilies.filter(
+		(f) =>
+			f.id === "all" ||
+			filter.family === f.id ||
+			!settings.hideEmptySubConsoles ||
+			showAllFamilies ||
+			(familyCounts[f.id] ?? 0) > 0
+	);
+	const hiddenFamilyCount = baseFamilies.length - visibleFamilies.length;
 
 	const eraBadgeText = filter.finishedYear
 		? `✓${String(filter.finishedYear).slice(-2)}`
@@ -170,19 +196,36 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 
 	return (
 		<div className="gvh-header" ref={popoverAreaRef}>
-			{/* Row 1: Top Action & Search Toolbar */}
+			{/* Row 1: Top Navigation, Filters & Utility Toolbar */}
 			<div className="gvh-toolbar">
 				<div className="gvh-toolbar-left">
-					{/* Showcase / Home Vitrine Toggle */}
-					<button
-						type="button"
-						className={`gvh-icon-btn ${showShowcase ? "is-active" : ""}`}
-						onClick={onToggleShowcase}
-						title={showShowcase ? "Voltar para a Biblioteca completa" : "Abrir Vitrine estilo Steam"}
-						aria-label="Vitrine"
-					>
-						<HomeIcon />
-					</button>
+					{/* Primary Navigation: Vitrine | Biblioteca */}
+					<div className="gvh-nav-segmented" role="tablist" aria-label="Modo principal do Hub">
+						<button
+							type="button"
+							role="tab"
+							aria-selected={showShowcase}
+							className={`gvh-nav-tab ${showShowcase ? "is-active" : ""}`}
+							onClick={() => onChangeShowShowcase(true)}
+							title="Abrir Vitrine inicial (estilo Steam)"
+						>
+							<HomeIcon size={15} />
+							<span>Vitrine</span>
+						</button>
+						<button
+							type="button"
+							role="tab"
+							aria-selected={!showShowcase}
+							className={`gvh-nav-tab ${!showShowcase ? "is-active" : ""}`}
+							onClick={() => onChangeShowShowcase(false)}
+							title="Abrir Biblioteca completa"
+						>
+							<GridIcon size={15} />
+							<span>Biblioteca</span>
+						</button>
+					</div>
+
+					<span className="gvh-toolbar-divider" aria-hidden="true" />
 
 					{/* Advanced Filters Button with Count Badge */}
 					<div className="gvh-popover-anchor">
@@ -670,58 +713,24 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 						)}
 					</div>
 
-					{/* View Mode Switcher */}
-					<button
-						type="button"
-						className="gvh-icon-btn"
-						onClick={cycleViewMode}
-						title={`Visualização: ${viewMode === "grid" ? "Pôsteres 2:3" : viewMode === "horizontal" ? "Cards Horizontais" : "Lista Compacta"} (clique para alternar)`}
-						aria-label="Alternar visualização"
-					>
-						{viewMode === "grid" ? (
-							<GridIcon />
-						) : viewMode === "horizontal" ? (
-							<HorizontalCardsIcon />
-						) : (
-							<ListIcon />
-						)}
-					</button>
-
-					{/* Stats Toggle Button */}
-					<button
-						type="button"
-						className={`gvh-icon-btn ${showStats ? "is-active" : ""}`}
-						onClick={onToggleStats}
-						title="Estatísticas da coleção"
-						aria-label="Estatísticas da coleção"
-					>
-						<BarChartIcon />
-					</button>
-
-					{/* Quick Steam Sync Button (only visible when Steam is configured) */}
-					{steamConfigured && (
+					{/* View Mode Switcher (relevant in Library mode) */}
+					{!showShowcase && (
 						<button
 							type="button"
-							className={`gvh-icon-btn ${steamSyncing ? "is-active is-spinning" : ""}`}
-							disabled={steamSyncing}
-							onClick={onQuickSteamSync}
-							title="Sincronizar horas e última sessão da Steam (jogos vinculados)"
-							aria-label="Sincronizar Steam"
+							className="gvh-icon-btn"
+							onClick={cycleViewMode}
+							title={`Visualização: ${viewMode === "grid" ? "Pôsteres 2:3" : viewMode === "horizontal" ? "Cards Horizontais" : "Lista Compacta"} (clique para alternar)`}
+							aria-label="Alternar visualização"
 						>
-							<SteamIcon size={16} />
+							{viewMode === "grid" ? (
+								<GridIcon />
+							) : viewMode === "horizontal" ? (
+								<HorizontalCardsIcon />
+							) : (
+								<ListIcon />
+							)}
 						</button>
 					)}
-
-					{/* Direct Plugin Settings Shortcut */}
-					<button
-						type="button"
-						className="gvh-icon-btn"
-						onClick={onOpenSettings}
-						title="Configurações do Game Vault Hub"
-						aria-label="Configurações do Game Vault Hub"
-					>
-						<SettingsIcon />
-					</button>
 				</div>
 
 				<div className="gvh-toolbar-right">
@@ -750,35 +759,149 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 						)}
 					</div>
 
-					{/* Sort Select */}
-					<select
-						className="gvh-sort-select"
-						value={filter.sort}
-						aria-label="Ordenar por"
-						onChange={(e) => {
-							const val = e.target.value as SortOption;
-							onChangeFilter((prev) => ({ ...prev, sort: val }));
-						}}
-					>
-						<option value="title-asc">Título (A → Z)</option>
-						<option value="title-desc">Título (Z → A)</option>
-						<option value="rating-desc">Maior Nota</option>
-						<option value="metacritic-desc">Maior Metacritic</option>
-						<option value="hours-desc">Mais Jogados</option>
-						<option value="estimated-asc">Mais Curtos (Duração)</option>
-						<option value="release-desc">Lançamento (Recente)</option>
-						<option value="release-asc">Lançamento (Antigo)</option>
-						<option value="last-session-desc">Última Sessão</option>
-						<option value="paid-desc">Maior Valor Pago</option>
-						<option value="recent-added">Adicionados Recentemente</option>
-					</select>
+					{/* Sort Select (Library mode) */}
+					{!showShowcase && (
+						<select
+							className="gvh-sort-select"
+							value={filter.sort}
+							aria-label="Ordenar por"
+							onChange={(e) => {
+								const val = e.target.value as SortOption;
+								onChangeFilter((prev) => ({ ...prev, sort: val }));
+							}}
+						>
+							<option value="title-asc">Título (A → Z)</option>
+							<option value="title-desc">Título (Z → A)</option>
+							<option value="rating-desc">Maior Nota</option>
+							<option value="metacritic-desc">Maior Metacritic</option>
+							<option value="hours-desc">Mais Jogados</option>
+							<option value="estimated-asc">Mais Curtos (Duração)</option>
+							<option value="release-desc">Lançamento (Recente)</option>
+							<option value="release-asc">Lançamento (Antigo)</option>
+							<option value="last-session-desc">Última Sessão</option>
+							<option value="paid-desc">Maior Valor Pago</option>
+							<option value="recent-added">Adicionados Recentemente</option>
+						</select>
+					)}
+
+					<span className="gvh-toolbar-divider" aria-hidden="true" />
+
+					{/* Utility Group: Stats | Safe Sync Popover | Settings */}
+					<div className="gvh-utility-group">
+						<button
+							type="button"
+							className={`gvh-icon-btn ${showStats ? "is-active" : ""}`}
+							onClick={onToggleStats}
+							title="Estatísticas da coleção"
+							aria-label="Estatísticas da coleção"
+						>
+							<BarChartIcon />
+						</button>
+
+						<div className="gvh-popover-anchor">
+							<button
+								type="button"
+								className={`gvh-icon-btn ${
+									openPopover === "sync" || steamSyncing ? "is-active" : ""
+								} ${steamSyncing ? "is-spinning" : ""}`}
+								onClick={() => setOpenPopover((p) => (p === "sync" ? null : "sync"))}
+								title="Sincronização & Integrações (clique para abrir opções)"
+								aria-label="Sincronização e integrações"
+							>
+								{steamConfigured ? <SteamIcon size={16} /> : <RefreshIcon size={16} />}
+							</button>
+
+							{openPopover === "sync" && (
+								<div className="gvh-popover gvh-popover-sync">
+									<div className="gvh-popover-header">
+										<span>Sincronização & Integrações</span>
+									</div>
+
+									<div className="gvh-sync-pop-card">
+										<div className="gvh-sync-pop-row">
+											<span className="gvh-sync-pop-label">
+												<SteamIcon size={13} />
+												<strong>Steam Web API</strong>
+											</span>
+											<span
+												className={`gvh-sync-pop-badge ${steamConfigured ? "is-on" : ""}`}
+											>
+												{steamConfigured ? "Conectada" : "Pendente"}
+											</span>
+										</div>
+										{steamConfigured && (
+											<div className="gvh-sync-pop-meta">
+												<span>
+													{settings.steamProfileName || settings.steamId}
+												</span>
+												<span>
+													Último sync: {formatLastSyncShort(settings.steamLastSyncAt)}
+												</span>
+											</div>
+										)}
+										<button
+											type="button"
+											className="gvh-add-btn gvh-sync-pop-action"
+											disabled={!steamConfigured || steamSyncing}
+											onClick={() => {
+												setOpenPopover(null);
+												onQuickSteamSync();
+											}}
+										>
+											<RefreshIcon size={13} />
+											<span>
+												{steamSyncing
+													? "Sincronizando..."
+													: "Sincronizar horas & sessões Steam"}
+											</span>
+										</button>
+									</div>
+
+									<div className="gvh-sync-pop-footer">
+										<div className="gvh-sync-pop-row">
+											<span className="gvh-sync-pop-label">
+												<ClockIcon size={12} />
+												<span>IGDB (Tempos oficiais)</span>
+											</span>
+											<span
+												className={`gvh-sync-pop-badge ${igdbConfigured ? "is-on" : ""}`}
+											>
+												{igdbConfigured ? "Ativa" : "Opcional"}
+											</span>
+										</div>
+										<button
+											type="button"
+											className="gvh-secondary-btn gvh-sync-pop-action"
+											onClick={() => {
+												setOpenPopover(null);
+												onOpenSettings();
+											}}
+										>
+											<SettingsIcon size={13} />
+											<span>Abrir Integrações (Steam · IGDB · Compras)</span>
+										</button>
+									</div>
+								</div>
+							)}
+						</div>
+
+						<button
+							type="button"
+							className="gvh-icon-btn"
+							onClick={onOpenSettings}
+							title="Configurações do Game Vault Hub"
+							aria-label="Configurações do Game Vault Hub"
+						>
+							<SettingsIcon />
+						</button>
+					</div>
 
 					{/* Add New Game CTA */}
 					<button
 						type="button"
 						className="gvh-add-btn"
 						onClick={onOpenAddModal}
-						title="Adicionar novo jogo (RAWG + SteamGridDB ou manual)"
+						title="Adicionar novo jogo (RAWG + IGDB + SteamGridDB ou manual)"
 					>
 						<PlusIcon size={15} />
 						<span>Novo Jogo</span>
@@ -818,6 +941,27 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 							</button>
 						);
 					})}
+
+					{hiddenFamilyCount > 0 && (
+						<button
+							type="button"
+							className="gvh-family-toggle"
+							onClick={() => setShowAllFamilies(true)}
+							title={`Mostrar ${hiddenFamilyCount} família(s) sem jogos cadastrados`}
+						>
+							+{hiddenFamilyCount}
+						</button>
+					)}
+					{showAllFamilies && settings.hideEmptySubConsoles && (
+						<button
+							type="button"
+							className="gvh-family-toggle"
+							onClick={() => setShowAllFamilies(false)}
+							title="Ocultar famílias sem jogos"
+						>
+							Ocultar vazias
+						</button>
+					)}
 
 					{hasAnyFilter && (
 						<button
