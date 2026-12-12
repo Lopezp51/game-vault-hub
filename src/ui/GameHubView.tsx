@@ -3,6 +3,7 @@ import React from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type GameVaultHubPlugin from "../main";
 import type { GameEditableFields, GameRecord } from "../types/game";
+import type { SaveLocalAssetOptions } from "../data/gameWriter";
 import { GameHubApp } from "./GameHubApp";
 
 export const VIEW_TYPE_GAME_HUB = "game-vault-hub-view";
@@ -141,6 +142,15 @@ export class GameHubView extends ItemView {
 				},
 				onSyncGameSteam: async (game: GameRecord, explicitAppId?: number | null) => {
 					return await this.plugin.steamSyncService.syncSingleGame(game, explicitAppId);
+				},
+				resolveMediaUrl: (mediaRef: string, sourcePath: string) => {
+					return this.plugin.indexService.resolveMediaUrl(mediaRef, sourcePath);
+				},
+				onSaveLocalAsset: async (buffer: ArrayBuffer, options: SaveLocalAssetOptions) => {
+					return await this.plugin.writerService.saveLocalAssetToVault(buffer, options);
+				},
+				onOpenVaultFile: async (mediaRef: string, sourcePath: string) => {
+					return await this.plugin.writerService.openVaultFileInTab(mediaRef, sourcePath);
 				},
 			})
 		);
