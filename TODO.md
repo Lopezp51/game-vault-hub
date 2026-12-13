@@ -74,8 +74,8 @@ Pendências e próximas etapas planejadas para o projeto:
 > **Diretriz:** Após concluir as **Seções 12 a 16** abaixo (priorizadas por **baixo atrito de manutenção** e **alto valor a longo prazo**), o projeto entra em **Feature Freeze** — passando apenas para correção de bugs e manutenção pontual.
 
 ## 12. Retrospectiva Anual (*Gaming Wrapped* por Ano) — Zero Atrito
-- [ ] Criar view/modal **Retrospectiva Anual** com seletor de ano (`2024`, `2025`, `2026`, etc.), alimentada 100% pelos campos já existentes (`data_fim`, `ultima_sessao`, `data_compra`, `nota`, `tempo_jogado_horas`, `valor_pago`, `generos`, `plataformas`).
-- [ ] Exibir cartões de resumo do ano: jogos zerados e platinados, horas acumuladas, plataforma e gênero dominantes, melhores avaliados (**GOTY pessoal do ano**), jogo mais longo e mais curto, total investido vs. economia no ano e **linha do tempo mensal** dos jogos finalizados.
+- [x] Criar view/modal **Retrospectiva Anual (`AnnualWrappedModal`)** com seletor de ano (`2026`, `2025`, `2024`... + **`Todos os Anos`**), alimentada 100% pelos campos já existentes (`data_fim`, `ultima_sessao`, `data_compra`, `nota`, `tempo_jogado_horas`, `valor_pago`, `generos`, `plataformas`), além de botão **`Salvar resumo .md`** gerando `Retrospectivas/Retrospectiva <ANO>.md` com `[[wikilinks]]`.
+- [x] Exibir painel editorial completo: Hero atmosférico + **Pódio GOTY pessoal (Top 3)**, 5 KPIs, **Linha do Tempo Mensal (Jan–Dez)** clicável (e evolução anual em *Todos*), gráficos de consoles e gêneros dominantes, **4 Recordes** (*Mais longo*, *Zere rápido*, *Melhor `R$/h`*, *Clássico mais antigo*), jogos em andamento (`ultima_sessao`) e compras do ano (`data_compra`).
 
 ## 13. Analytics v2 (`StatsPanel` — Custo-Benefício & Saúde do Backlog) — Zero Atrito
 - [ ] **Custo por Hora (`R$/h`):** ranking automático dos jogos com melhor custo-benefício (`valor_pago / tempo_jogado_horas`) e filtro/indicador de **Comprados não iniciados (`0h`)** (*Shame Pile*).
