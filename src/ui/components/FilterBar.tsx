@@ -24,6 +24,7 @@ import {
 	SearchIcon,
 	SettingsIcon,
 	SlidersIcon,
+	SparklesIcon,
 	StatusIcon,
 	SteamIcon,
 	TagIcon,
@@ -42,6 +43,7 @@ interface FilterBarProps {
 	onToggleStats: () => void;
 	onOpenAddModal: () => void;
 	onOpenTriage: () => void;
+	onOpenWrapped: () => void;
 	unassignedCount: number;
 	onOpenSettings: () => void;
 	steamConfigured: boolean;
@@ -87,6 +89,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 	onToggleStats,
 	onOpenAddModal,
 	onOpenTriage,
+	onOpenWrapped,
 	unassignedCount,
 	onOpenSettings,
 	steamConfigured,
@@ -791,8 +794,18 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 
 					<span className="gvh-toolbar-divider" aria-hidden="true" />
 
-					{/* Utility Group: Triage | Stats | Safe Sync Popover | Settings */}
+					{/* Utility Group: Wrapped | Triage | Stats | Safe Sync Popover | Settings */}
 					<div className="gvh-utility-group">
+						<button
+							type="button"
+							className="gvh-icon-btn"
+							onClick={onOpenWrapped}
+							title="Retrospectiva Anual (Gaming Wrapped)"
+							aria-label="Retrospectiva Anual"
+						>
+							<SparklesIcon size={16} />
+						</button>
+
 						<button
 							type="button"
 							className="gvh-icon-btn"

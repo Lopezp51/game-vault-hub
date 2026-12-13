@@ -2,7 +2,7 @@ import React from "react";
 import type { ConsoleFamilyId } from "../../types/game";
 import type { CollectionStats } from "../../data/filterAndSort";
 import { getStatusDef } from "../../data/consoles";
-import { StatusIcon } from "../icons/ConsoleIcons";
+import { SparklesIcon, StatusIcon } from "../icons/ConsoleIcons";
 
 interface StatsPanelProps {
 	stats: CollectionStats;
@@ -10,6 +10,7 @@ interface StatsPanelProps {
 	onFilterMissingCovers: () => void;
 	onFilterMissingRatings: () => void;
 	onFilterStatus: (status: string) => void;
+	onOpenWrapped?: () => void;
 }
 
 function formatBRL(value: number): string {
@@ -22,12 +23,29 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
 	onFilterMissingCovers,
 	onFilterMissingRatings,
 	onFilterStatus,
+	onOpenWrapped,
 }) => {
 	const maxFamily = Math.max(1, ...stats.byFamily.map((f) => f.count));
 	const maxStatus = Math.max(1, ...stats.byStatus.map((s) => s.count));
 
 	return (
 		<div className="gvh-stats-panel">
+			{onOpenWrapped && (
+				<div className="gvh-wrap-stats-bar">
+					<span className="gvh-wrap-stats-bar-copy">
+						<SparklesIcon size={13} />
+						<span>Quer ver o resumo por ano, pódio GOTY e linha do tempo mensal?</span>
+					</span>
+					<button
+						type="button"
+						className="gvh-secondary-btn gvh-wrap-stats-cta"
+						onClick={onOpenWrapped}
+					>
+						<SparklesIcon size={13} />
+						<span>Abrir Retrospectiva Anual</span>
+					</button>
+				</div>
+			)}
 			<div className="gvh-stats-kpis">
 				<div className="gvh-kpi">
 					<span className="gvh-kpi-label">Total de Jogos</span>
