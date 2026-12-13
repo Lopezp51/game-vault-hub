@@ -68,6 +68,7 @@ export interface GameEditableFields {
 	plataformas: string[];
 	favorito: boolean;
 	platinado: boolean;
+	caderno: boolean;
 	ultimaSessao: string;
 	observacoes: string;
 	valorJogo: number | null;

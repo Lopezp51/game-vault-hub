@@ -577,6 +577,7 @@ export const SAMPLE_PREVIEW_GAME: GameRecord = {
 	consoleFamilies: ["playstation", "pc"],
 	favorito: true,
 	platinado: true,
+	caderno: false,
 	ultimaSessao: "2024-03-18",
 	observacoes: "Exploração impecável em mundo aberto com chefes memoráveis.",
 	valorJogo: 299.9,
