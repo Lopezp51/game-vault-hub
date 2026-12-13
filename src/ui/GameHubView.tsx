@@ -1,9 +1,10 @@
-import { ItemView, WorkspaceLeaf } from "obsidian";
+import { ItemView, MarkdownRenderer, WorkspaceLeaf } from "obsidian";
 import React from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type GameVaultHubPlugin from "../main";
-import type { GameEditableFields, GameRecord } from "../types/game";
+import type { CuratedListDraft, GameEditableFields, GameRecord } from "../types/game";
 import type { SaveLocalAssetOptions } from "../data/gameWriter";
+import type { DiaryEntryInput, NotebookTemplateId } from "../data/gameNotebook";
 import { GameHubApp } from "./GameHubApp";
 
 export const VIEW_TYPE_GAME_HUB = "game-vault-hub-view";
@@ -14,6 +15,8 @@ export class GameHubView extends ItemView {
 	private addTrigger = 0;
 	private triageTrigger = 0;
 	private wrappedTrigger = 0;
+	private listsTrigger = 0;
+	private renderRevision = 0;
 
 	constructor(leaf: WorkspaceLeaf, plugin: GameVaultHubPlugin) {
 		super(leaf);
@@ -66,6 +69,11 @@ export class GameHubView extends ItemView {
 		this.renderApp();
 	}
 
+	triggerListsTab(): void {
+		this.listsTrigger += 1;
+		this.renderApp();
+	}
+
 	private collectOtherGamesMediaPaths(excludeFilePath?: string): string[] {
 		const used: string[] = [];
 		for (const g of this.plugin.indexService.getAllGames()) {
@@ -78,6 +86,7 @@ export class GameHubView extends ItemView {
 
 	private renderApp(): void {
 		if (!this.root) return;
+		this.renderRevision += 1;
 		const games = this.plugin.indexService.getAllGames();
 
 		this.root.render(
@@ -87,6 +96,42 @@ export class GameHubView extends ItemView {
 				externalAddTrigger: this.addTrigger,
 				externalTriageTrigger: this.triageTrigger,
 				externalWrappedTrigger: this.wrappedTrigger,
+				externalListsTrigger: this.listsTrigger,
+				listsRevision: this.renderRevision,
+				onLoadCuratedLists: async () => {
+					return await this.plugin.writerService.loadAllCuratedLists();
+				},
+				onSaveCuratedList: async (
+					draft: CuratedListDraft,
+					existingFilePath?: string | null
+				) => {
+					const all = this.plugin.indexService.getAllGames();
+					const saved = await this.plugin.writerService.saveCuratedList(
+						draft,
+						all,
+						existingFilePath
+					);
+					this.plugin.scheduleRefreshAllViews();
+					return saved;
+				},
+				onToggleGameInList: async (listFilePath: string, game: GameRecord) => {
+					const all = this.plugin.indexService.getAllGames();
+					const res = await this.plugin.writerService.toggleGameInCuratedList(
+						listFilePath,
+						game,
+						all
+					);
+					this.plugin.scheduleRefreshAllViews();
+					return res;
+				},
+				onTrashCuratedList: async (filePath: string) => {
+					const all = this.plugin.indexService.getAllGames();
+					await this.plugin.writerService.trashCuratedList(filePath, all);
+					this.plugin.scheduleRefreshAllViews();
+				},
+				onOpenListNote: (filePath: string) => {
+					void this.plugin.writerService.openGameNote(filePath, true);
+				},
 				onSaveGame: async (filePath: string, fields: Partial<GameEditableFields>) => {
 					await this.plugin.writerService.updateGame(filePath, fields);
 					this.plugin.scheduleRefreshAllViews();
@@ -176,6 +221,43 @@ export class GameHubView extends ItemView {
 				},
 				onSaveWrappedNote: async (filePath: string, content: string) => {
 					await this.plugin.writerService.saveWrappedNote(filePath, content, true);
+				},
+				onReadNoteContent: async (filePath: string) => {
+					return await this.plugin.writerService.readGameNoteContent(filePath);
+				},
+				onAppendDiaryEntry: async (
+					filePath: string,
+					entry: DiaryEntryInput,
+					updateLastSession: boolean,
+					currentLastSession?: string
+				) => {
+					const updated = await this.plugin.writerService.appendDiaryEntry(
+						filePath,
+						entry,
+						updateLastSession,
+						currentLastSession
+					);
+					if (updateLastSession) {
+						this.plugin.scheduleRefreshAllViews();
+					}
+					return updated;
+				},
+				onInsertNotebookTemplate: async (
+					filePath: string,
+					templateId: NotebookTemplateId
+				) => {
+					return await this.plugin.writerService.insertNotebookTemplate(filePath, templateId);
+				},
+				onCreateGameCanvas: async (gameFilePath: string, gameTitle: string) => {
+					return await this.plugin.writerService.createGameCanvas(gameFilePath, gameTitle);
+				},
+				onRenderMarkdown: async (
+					markdown: string,
+					containerEl: HTMLElement,
+					sourcePath: string
+				) => {
+					containerEl.empty();
+					await MarkdownRenderer.render(this.app, markdown, containerEl, sourcePath, this);
 				},
 			})
 		);

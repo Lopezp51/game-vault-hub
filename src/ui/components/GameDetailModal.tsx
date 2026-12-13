@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Notice } from "obsidian";
 import type {
+	CuratedListRecord,
 	FilterState,
 	GameEditableFields,
 	GameRecord,
@@ -43,6 +44,7 @@ import {
 } from "../../providers/steamProvider";
 import type { SteamSingleSyncResult } from "../../data/steamSyncService";
 import type { SaveLocalAssetOptions } from "../../data/gameWriter";
+import type { DiaryEntryInput, NotebookTemplateId } from "../../data/gameNotebook";
 import {
 	classifyManualEntry,
 	classifyScreenshotEntry,
@@ -65,8 +67,10 @@ import {
 	HeartIcon,
 	ImageIcon,
 	InfinityIcon,
+	LayersIcon,
 	LinkIcon,
 	PlayIcon,
+	PlusIcon,
 	RefreshIcon,
 	SearchIcon,
 	StarIcon,
@@ -81,12 +85,34 @@ import { ManualReaderOverlay } from "./ManualReaderOverlay";
 import { GalleryLightbox, type GalleryLightboxItem } from "./GalleryLightbox";
 import { ManualGalleryEditorTab } from "./ManualGalleryEditorTab";
 import { LocalVideoThumb } from "./LocalVideoThumb";
+import { GameNotebookPanel } from "./GameNotebookPanel";
+import {
+	GAME_ENTRY_TYPE_OPTIONS,
+	formatBaseGameWikilink,
+	getDlcsForBaseGame,
+	getEntryTypeLabel,
+	isDlcEntry,
+	resolveBaseGame,
+} from "../../data/franchiseAndDlc";
+import { isGameInCuratedList } from "../../data/curatedLists";
 
 interface GameDetailModalProps {
 	game: GameRecord;
+	allGames: GameRecord[];
+	curatedLists: CuratedListRecord[];
 	initialTab?: "geral" | "midia";
 	settings: GameVaultSettings;
 	onClose: () => void;
+	onSwitchGame: (game: GameRecord) => void;
+	onToggleGameInList: (
+		listFilePath: string,
+		game: GameRecord
+	) => Promise<{ list: CuratedListRecord; included: boolean }>;
+	onQuickCreateListWithGame: (
+		title: string,
+		game: GameRecord
+	) => Promise<CuratedListRecord>;
+	onOpenCuratedList: (filePath: string) => void;
 	onSave: (filePath: string, fields: Partial<GameEditableFields>) => Promise<void>;
 	onDownloadMedia: (
 		filePath: string,
@@ -104,6 +130,26 @@ interface GameDetailModalProps {
 	resolveMediaUrl: (mediaRef: string, sourcePath: string) => string | null;
 	onSaveLocalAsset: (buffer: ArrayBuffer, options: SaveLocalAssetOptions) => Promise<string>;
 	onOpenVaultFile: (mediaRef: string, sourcePath: string) => Promise<boolean>;
+	onReadNoteContent: (filePath: string) => Promise<string>;
+	onAppendDiaryEntry: (
+		filePath: string,
+		entry: DiaryEntryInput,
+		updateLastSession: boolean,
+		currentLastSession?: string
+	) => Promise<string>;
+	onInsertNotebookTemplate: (
+		filePath: string,
+		templateId: NotebookTemplateId
+	) => Promise<{ content: string; inserted: boolean; heading: string }>;
+	onCreateGameCanvas: (
+		gameFilePath: string,
+		gameTitle: string
+	) => Promise<{ canvasPath: string; content: string; created: boolean }>;
+	onRenderMarkdown: (
+		markdown: string,
+		containerEl: HTMLElement,
+		sourcePath: string
+	) => Promise<void>;
 }
 
 type DetailTab = "geral" | "plataformas" | "colecao" | "midia" | "galeria";
@@ -141,9 +187,11 @@ function toEditable(game: GameRecord): GameEditableFields {
 		dataFim: game.dataFim,
 		dataCompra: game.dataCompra,
 		tags: [...game.tags],
+		colecoes: [...game.colecoes],
 		plataformas: [...game.plataformas],
 		favorito: game.favorito,
 		platinado: game.platinado,
+		caderno: game.caderno,
 		ultimaSessao: game.ultimaSessao,
 		observacoes: game.observacoes,
 		valorJogo: game.valorJogo,
@@ -155,6 +203,8 @@ function toEditable(game: GameRecord): GameEditableFields {
 		manual: game.manual,
 		screenshots: [...game.screenshots],
 		videos: [...game.videos],
+		tipoEntrada: game.tipoEntrada,
+		jogoBase: game.jogoBase,
 	};
 }
 
@@ -192,9 +242,15 @@ function formatBRL(value: number): string {
 
 export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 	game,
+	allGames,
+	curatedLists,
 	initialTab = "geral",
 	settings,
 	onClose,
+	onSwitchGame,
+	onToggleGameInList,
+	onQuickCreateListWithGame,
+	onOpenCuratedList,
 	onSave,
 	onDownloadMedia,
 	onOpenNote,
@@ -204,6 +260,11 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 	resolveMediaUrl,
 	onSaveLocalAsset,
 	onOpenVaultFile,
+	onReadNoteContent,
+	onAppendDiaryEntry,
+	onInsertNotebookTemplate,
+	onCreateGameCanvas,
+	onRenderMarkdown,
 }) => {
 	// Starts LOCKED in Display Mode unless opened via the "Trocar capa" shortcut!
 	const [isEditing, setIsEditing] = useState<boolean>(initialTab === "midia");
@@ -220,6 +281,10 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 	const [tagInput, setTagInput] = useState("");
 	const [devText, setDevText] = useState(game.dev.join(", "));
 	const [pubText, setPubText] = useState(game.pub.join(", "));
+	const [baseGameQuery, setBaseGameQuery] = useState("");
+	const [showListPopover, setShowListPopover] = useState(false);
+	const [quickListTitle, setQuickListTitle] = useState("");
+	const [listBusy, setListBusy] = useState(false);
 
 	// SteamGridDB media tab state
 	const [sgdbKind, setSgdbKind] = useState<"cover" | "hero">("cover");
@@ -258,7 +323,106 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 
 	useEffect(() => {
 		setShowAllGallery(false);
+		setBaseGameQuery("");
+		setShowListPopover(false);
+		setQuickListTitle("");
+		setConfirmTrash(false);
+		setShowManualReader(false);
+		setLightboxIndex(null);
+		setForm(toEditable(game));
+		setDevText(game.dev.join(", "));
+		setPubText(game.pub.join(", "));
+		setSgdbQuery(game.title);
+		setHasAutoSearched(false);
+		setSgdbGames([]);
+		setSgdbImages([]);
+		setShowRawgRelink(false);
+		setShowSteamLinkBox(false);
+		setShowIgdbRelink(false);
+		setSteamAppIdInput(game.steamAppId ? String(game.steamAppId) : "");
+		if (initialTab !== "midia") {
+			setIsEditing(false);
+			setTab("geral");
+		}
 	}, [game.filePath]);
+
+	const isDlc = isDlcEntry({ tipoEntrada: form.tipoEntrada, jogoBase: form.jogoBase });
+	const entryTypeLabel = getEntryTypeLabel(form.tipoEntrada);
+	const resolvedBaseGame = useMemo(
+		() => resolveBaseGame({ jogoBase: form.jogoBase, filePath: game.filePath }, allGames),
+		[form.jogoBase, game.filePath, allGames]
+	);
+	const linkedDlcs = useMemo(() => getDlcsForBaseGame(game, allGames), [game, allGames]);
+	const matchingCuratedLists = useMemo(
+		() => curatedLists.filter((list) => isGameInCuratedList(list, game)),
+		[curatedLists, game]
+	);
+	const handleToggleList = async (listFilePath: string) => {
+		setListBusy(true);
+		try {
+			const res = await onToggleGameInList(listFilePath, game);
+			new Notice(
+				res.included
+					? `Adicionado à lista "${res.list.title}".`
+					: `Removido da lista "${res.list.title}".`
+			);
+		} catch (err) {
+			new Notice(err instanceof Error ? err.message : "Erro ao atualizar lista.");
+		} finally {
+			setListBusy(false);
+		}
+	};
+	const handleQuickCreateList = async () => {
+		const clean = quickListTitle.trim();
+		if (!clean) return;
+		setListBusy(true);
+		try {
+			const created = await onQuickCreateListWithGame(clean, game);
+			setQuickListTitle("");
+			new Notice(`Lista "${created.title}" criada com "${game.title}"!`);
+		} catch (err) {
+			new Notice(err instanceof Error ? err.message : "Erro ao criar lista.");
+		} finally {
+			setListBusy(false);
+		}
+	};
+	const finishedDlcsCount = useMemo(
+		() => linkedDlcs.filter((d) => d.status.toLowerCase() === "finalizado").length,
+		[linkedDlcs]
+	);
+	const baseGameCandidates = useMemo(() => {
+		const q = baseGameQuery
+			.normalize("NFD")
+			.replace(/[\u0300-\u036f]/g, "")
+			.toLowerCase()
+			.trim();
+		const franchiseLow = form.franquia.trim().toLowerCase();
+		const pool = allGames.filter(
+			(candidate) => candidate.filePath !== game.filePath && !isDlcEntry(candidate)
+		);
+		if (!q) {
+			if (!franchiseLow) return [];
+			return pool
+				.filter((c) => c.franquia.trim().toLowerCase() === franchiseLow)
+				.sort((a, b) => a.title.localeCompare(b.title, "pt-BR"))
+				.slice(0, 6);
+		}
+		return pool
+			.filter((c) => {
+				const hay = `${c.title} ${c.franquia} ${c.fileName}`
+					.normalize("NFD")
+					.replace(/[\u0300-\u036f]/g, "")
+					.toLowerCase();
+				return hay.includes(q);
+			})
+			.sort((a, b) => {
+				const aSame = franchiseLow && a.franquia.trim().toLowerCase() === franchiseLow ? 0 : 1;
+				const bSame = franchiseLow && b.franquia.trim().toLowerCase() === franchiseLow ? 0 : 1;
+				if (aSame !== bSame) return aSame - bSame;
+				return a.title.localeCompare(b.title, "pt-BR");
+			})
+			.slice(0, 8);
+	}, [allGames, baseGameQuery, form.franquia, game.filePath]);
 
 	// Sync external game updates (e.g. after saving or downloading cover) when not actively editing
 	useEffect(() => {
@@ -955,15 +1119,105 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 
 							<div className="gvh-studio-top-actions">
 								{!isEditing ? (
-									<button
-										type="button"
-										className="gvh-add-btn"
-										onClick={() => enterEditMode("geral")}
-										title="Destrancar campos para editar este jogo"
-									>
-										<EditIcon size={14} />
-										<span>Editar</span>
-									</button>
+									<>
+										<div className="gvh-list-modal-anchor">
+											<button
+												type="button"
+												className={`gvh-secondary-btn gvh-top-glass-btn ${showListPopover || matchingCuratedLists.length > 0 ? "is-active" : ""}`}
+												onClick={() => setShowListPopover((v) => !v)}
+												title="Adicionar ou remover este jogo de suas Listas Curadas"
+											>
+												<LayersIcon size={13} />
+												<span>
+													{matchingCuratedLists.length > 0
+														? `Listas (${matchingCuratedLists.length})`
+														: "+ Lista"}
+												</span>
+											</button>
+
+											{showListPopover && (
+												<div className="gvh-list-quick-popover">
+													<div className="gvh-list-quick-head">
+														<span>Adicionar às Listas</span>
+														<button
+															type="button"
+															className="gvh-list-quick-close"
+															onClick={() => setShowListPopover(false)}
+															aria-label="Fechar"
+														>
+															<XIcon size={12} />
+														</button>
+													</div>
+
+													{curatedLists.length > 0 ? (
+														<div className="gvh-list-quick-items">
+															{curatedLists.map((list) => {
+																const checked = isGameInCuratedList(list, game);
+																return (
+																	<button
+																		key={list.filePath}
+																		type="button"
+																		className={`gvh-list-quick-row ${checked ? "is-checked" : ""}`}
+																		disabled={listBusy}
+																		onClick={() => void handleToggleList(list.filePath)}
+																	>
+																		<span className="gvh-list-quick-check">
+																			{checked ? "✓" : ""}
+																		</span>
+																		<span className="gvh-list-quick-name">
+																			{list.icone || "🏆"} {list.title}
+																		</span>
+																		<span className="gvh-list-quick-cnt">
+																			{list.items.length}
+																		</span>
+																	</button>
+																);
+															})}
+														</div>
+													) : (
+														<div className="gvh-list-quick-empty">
+															Nenhuma lista criada ainda. Crie a primeira abaixo!
+														</div>
+													)}
+
+													<div className="gvh-list-quick-create">
+														<input
+															type="text"
+															placeholder="Nova lista (ex.: Top 10)..."
+															value={quickListTitle}
+															disabled={listBusy}
+															onChange={(e) => setQuickListTitle(e.target.value)}
+															onKeyDown={(e) => {
+																if (e.key === "Enter") {
+																	e.preventDefault();
+																	void handleQuickCreateList();
+																}
+															}}
+														/>
+														<button
+															type="button"
+															className="gvh-add-btn gvh-list-quick-create-btn"
+															disabled={listBusy || !quickListTitle.trim()}
+															onClick={() => void handleQuickCreateList()}
+															title="Criar lista já contendo este jogo"
+														>
+															<PlusIcon size={12} />
+														</button>
+													</div>
+												</div>
+											)}
+										</div>
+
+										<button
+											type="button"
+											className="gvh-add-btn"
+											onClick={() => enterEditMode("geral")}
+											title="Destrancar campos para editar este jogo"
+										>
+											<EditIcon size={14} />
+											<span>Editar</span>
+										</button>
+									</>
 								) : (
 									<>
 										<button
@@ -1009,7 +1263,16 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 								<h2 className="gvh-studio-banner-title">{form.title || "Sem título"}</h2>
 								{(form.franquia || liveDevs.length > 0) && (
 									<div className="gvh-banner-subtitle">
-										{form.franquia && <span>{form.franquia}</span>}
+										{form.franquia && (
+											<button
+												type="button"
+												className="gvh-dlc-banner-franchise-btn"
+												onClick={() => onQuickFilter({ franquia: form.franquia.trim() })}
+												title={`Ver saga completa: ${form.franquia.trim()}`}
+											>
+												{form.franquia}
+											</button>
+										)}
 										{form.franquia && liveDevs.length > 0 && <span>•</span>}
 										{liveDevs.length > 0 && <span>{liveDevs.join(", ")}</span>}
 									</div>
@@ -1017,6 +1280,18 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 							</div>
 
 							<div className="gvh-studio-banner-badges">
+								{isDlc && (
+									<span
+										className="gvh-dlc-banner-pill"
+										title={
+											resolvedBaseGame
+												? `${entryTypeLabel || "DLC"} de ${resolvedBaseGame.title}`
+												: "Conteúdo adicional (DLC / Expansão)"
+										}
+									>
+										🧩 {entryTypeLabel || "DLC"}
+									</span>
+								)}
 								{form.status && (
 									<span
 										className="gvh-status-pill"
@@ -1199,6 +1474,21 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 										</span>
 									</button>
 
+									<button
+										type="button"
+										className="gvh-switch-row"
+										onClick={() => setForm((p) => ({ ...p, caderno: !p.caderno }))}
+										title="Exibir o bloco Caderno & Diário (.md) no Modo Visualização desta ficha"
+									>
+										<span className="gvh-switch-label">
+											<BookOpenIcon size={14} />
+											Ativar caderno
+										</span>
+										<span className={`gvh-switch ${form.caderno ? "is-on" : ""}`}>
+											<span className="gvh-switch-thumb" />
+										</span>
+									</button>
+
 									<div className="gvh-quick-media-row">
 										<span className="gvh-muted-note">Mídia</span>
 										<div className="gvh-chip-group">
@@ -1235,6 +1525,48 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 						{!isEditing ? (
 							/* ==================== LOCKED DISPLAY VIEW ==================== */
 							<div className="gvh-studio-center-scroll gvh-display-stack">
+								{/* 0. DLC Parent Base Game Link Banner */}
+								{isDlc && (
+									<div className="gvh-dlc-parent-wrap">
+										{resolvedBaseGame ? (
+											<button
+												type="button"
+												className="gvh-dlc-parent-card"
+												onClick={() => onSwitchGame(resolvedBaseGame)}
+												title={`Abrir ficha do jogo base: ${resolvedBaseGame.title}`}
+											>
+												<div className="gvh-dlc-parent-thumb">
+													{resolvedBaseGame.coverUrl ? (
+														<img src={resolvedBaseGame.coverUrl} alt={resolvedBaseGame.title} />
+													) : (
+														<span>🧩</span>
+													)}
+												</div>
+												<div className="gvh-dlc-parent-info">
+													<span className="gvh-dlc-parent-kicker">
+														🧩 {entryTypeLabel || "DLC"} DE
+													</span>
+													<strong className="gvh-dlc-parent-title">{resolvedBaseGame.title}</strong>
+												</div>
+												<span className="gvh-dlc-parent-action">← Abrir Jogo Base</span>
+											</button>
+										) : (
+											<div className="gvh-dlc-parent-card is-unresolved">
+												<div className="gvh-dlc-parent-info">
+													<span className="gvh-dlc-parent-kicker">
+														🧩 {entryTypeLabel || "DLC"}
+													</span>
+													<strong className="gvh-dlc-parent-title">
+														{form.jogoBase
+															? `Jogo base "${form.jogoBase.replace(/^\[\[|\]\]$/g, "")}" não encontrado`
+															: "Sem jogo base vinculado (edite em Plataformas & Dados)"}
+													</strong>
+												</div>
+											</div>
+										)}
+									</div>
+								)}
+
 								{/* 1. Primary Metrics Strip (Steam-inspired) */}
 								<div className="gvh-display-kpis">
 									<div className="gvh-display-kpi is-rating">
@@ -1375,6 +1707,85 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 									</div>
 								)}
 
+								{/* 2b. Linked Expansions & DLCs (when this game is a Base Game with DLCs) */}
+								{linkedDlcs.length > 0 && (
+									<div className="gvh-studio-panel gvh-dlc-list-panel">
+										<div className="gvh-panel-head">
+											<span className="gvh-panel-label">
+												🧩 EXPANSÕES &amp; DLCs ({linkedDlcs.length})
+											</span>
+											<span className="gvh-panel-sub">
+												{finishedDlcsCount}/{linkedDlcs.length}{" "}
+												{linkedDlcs.length === 1 ? "finalizada" : "finalizadas"}
+											</span>
+										</div>
+										<div className="gvh-dlc-list">
+											{linkedDlcs.map((dlc) => {
+												const dlcStatus = getStatusDef(dlc.status);
+												const dlcType = getEntryTypeLabel(dlc.tipoEntrada) || "DLC";
+												const dlcRatingColor = getRatingColor(dlc.nota);
+												return (
+													<button
+														key={dlc.filePath}
+														type="button"
+														className="gvh-dlc-item-btn"
+														onClick={() => onSwitchGame(dlc)}
+														title={`Abrir ficha de ${dlc.title}`}
+													>
+														<div className="gvh-dlc-item-thumb">
+															{dlc.coverUrl ? (
+																<img src={dlc.coverUrl} alt={dlc.title} loading="lazy" />
+															) : (
+																<span>🧩</span>
+															)}
+														</div>
+														<div className="gvh-dlc-item-main">
+															<div className="gvh-dlc-item-title-row">
+																<strong className="gvh-dlc-item-title">{dlc.title}</strong>
+																<span className="gvh-dlc-type-tag">{dlcType}</span>
+															</div>
+															<div className="gvh-dlc-item-meta">
+																{dlc.status && (
+																	<span
+																		className="gvh-dlc-status-dot"
+																		style={{ color: dlcStatus.color }}
+																	>
+																		<StatusIcon
+																			status={dlc.status}
+																			size={11}
+																			color={dlcStatus.color}
+																		/>
+																		{dlcStatus.label}
+																	</span>
+																)}
+																{dlc.tempoJogadoHoras > 0 && (
+																	<span>{dlc.tempoJogadoHoras}h</span>
+																)}
+																{dlc.dataLancamento && (
+																	<span>{dlc.dataLancamento.slice(0, 4)}</span>
+																)}
+															</div>
+														</div>
+														<div className="gvh-dlc-item-right">
+															{dlc.nota !== null && (
+																<span
+																	className="gvh-dlc-item-score"
+																	style={{ color: dlcRatingColor }}
+																>
+																	<StarIcon size={11} /> {dlc.nota}
+																</span>
+															)}
+															<span className="gvh-dlc-item-arrow" aria-hidden="true">
+																→
+															</span>
+														</div>
+													</button>
+												);
+											})}
+										</div>
+									</div>
+								)}
+
 								{/* 3. Always-visible Play History & Dates Strip (clean read-only!) */}
 								<div className="gvh-studio-panel">
 									<div className="gvh-panel-label">HISTÓRICO & DATAS</div>
@@ -1440,6 +1851,25 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 										</div>
 									)}
 								</div>
+
+								{/* 4b. Living Notebook & Campaign Diary (.md bridge — opt-in per note via `caderno: true`) */}
+								{form.caderno && (
+									<GameNotebookPanel
+										game={game}
+										frontmatterObservacoes={form.observacoes}
+										currentLastSession={form.ultimaSessao}
+										onReadNoteContent={onReadNoteContent}
+										onAppendDiaryEntry={onAppendDiaryEntry}
+										onInsertNotebookTemplate={onInsertNotebookTemplate}
+										onCreateGameCanvas={onCreateGameCanvas}
+										onRenderMarkdown={onRenderMarkdown}
+										onOpenNote={onOpenNote}
+										onOpenVaultFile={onOpenVaultFile}
+										onLastSessionUpdated={(isoDate) =>
+											setForm((p) => ({ ...p, ultimaSessao: isoDate }))
+										}
+									/>
+								)}
 
 								{/* 5. Collection & Financial Summary */}
 								{hasCollectionInfo && (
@@ -1778,7 +2208,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 													</div>
 
 													<div className="gvh-chip-group">
-														{[5, 6, 7, 7.5, 8, 8.5, 9, 9.5, 10].map((v) => (
+														{[1, 2, 3, 4, 5, 6, 7, 7.5, 8, 8.5, 9, 9.5, 10].map((v) => (
 															<button
 																key={v}
 																type="button"
@@ -1940,6 +2370,118 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 														</div>
 													))}
 												</div>
+											</div>
+
+											<div className="gvh-studio-panel">
+												<div className="gvh-panel-label">TIPO DE ENTRADA &amp; JOGO BASE (DLC)</div>
+												<div className="gvh-field">
+													<span>Classificação desta nota</span>
+													<div className="gvh-chip-group">
+														{GAME_ENTRY_TYPE_OPTIONS.map((opt) => {
+															const active = form.tipoEntrada === opt.value;
+															return (
+																<button
+																	key={opt.value || "main"}
+																	type="button"
+																	className={`gvh-chip ${active ? "is-active" : ""}`}
+																	onClick={() =>
+																		setForm((p) => ({
+																			...p,
+																			tipoEntrada: opt.value,
+																			jogoBase: opt.value === "" ? "" : p.jogoBase,
+																		}))
+																	}
+																>
+																	{opt.label}
+																</button>
+															);
+														})}
+													</div>
+												</div>
+
+												{(form.tipoEntrada !== "" || form.jogoBase !== "") && (
+													<div className="gvh-dlc-picker-block">
+														<span className="gvh-dlc-picker-label">Jogo Base vinculado</span>
+														{form.jogoBase ? (
+															<div className="gvh-dlc-selected-base">
+																<div className="gvh-dlc-selected-base-info">
+																	<strong>
+																		{resolvedBaseGame
+																			? resolvedBaseGame.title
+																			: form.jogoBase.replace(/^\[\[|\]\]$/g, "")}
+																	</strong>
+																	<span>
+																		{resolvedBaseGame
+																			? form.jogoBase
+																			: "Nota não encontrada na biblioteca"}
+																	</span>
+																</div>
+																<button
+																	type="button"
+																	className="gvh-secondary-btn"
+																	onClick={() => {
+																		setForm((p) => ({ ...p, jogoBase: "" }));
+																		setBaseGameQuery("");
+																	}}
+																>
+																	<XIcon size={12} />
+																	<span>Desvincular</span>
+																</button>
+															</div>
+														) : (
+															<>
+																<div className="gvh-inline-add">
+																	<input
+																		type="text"
+																		placeholder="Buscar jogo base na biblioteca (ex.: Fallout 4, Batman)..."
+																		value={baseGameQuery}
+																		onChange={(e) => setBaseGameQuery(e.target.value)}
+																	/>
+																</div>
+																{baseGameCandidates.length > 0 ? (
+																	<div className="gvh-dlc-picker-list">
+																		{baseGameCandidates.map((cand) => (
+																			<button
+																				key={cand.filePath}
+																				type="button"
+																				className="gvh-dlc-picker-option"
+																				onClick={() => {
+																					setForm((p) => ({
+																						...p,
+																						tipoEntrada: p.tipoEntrada || "dlc",
+																						jogoBase: formatBaseGameWikilink(cand),
+																						franquia: p.franquia || cand.franquia,
+																					}));
+																					setBaseGameQuery("");
+																				}}
+																			>
+																				<span className="gvh-dlc-picker-opt-title">
+																					{cand.title}
+																				</span>
+																				<span className="gvh-dlc-picker-opt-meta">
+																					{[
+																						cand.franquia,
+																						cand.dataLancamento
+																							? cand.dataLancamento.slice(0, 4)
+																							: "",
+																					]
+																						.filter(Boolean)
+																						.join(" · ")}
+																				</span>
+																			</button>
+																		))}
+																	</div>
+																) : (
+																	<span className="gvh-muted-note">
+																		{baseGameQuery.trim()
+																			? "Nenhum jogo base correspondente encontrado."
+																			: "Digite parte do nome do jogo base para vincular esta DLC."}
+																	</span>
+																)}
+															</>
+														)}
+													</div>
+												)}
 											</div>
 
 											<div className="gvh-studio-panel">
@@ -2492,6 +3034,44 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 										Preencha franquia ou estúdios em <em>Plataformas & Dados</em>.
 									</span>
 								)}
+							</div>
+						)}
+
+						{/* Curated Lists Panel (clickable chips linking straight to the List) */}
+						{(matchingCuratedLists.length > 0 || form.colecoes.length > 0) && (
+							<div className="gvh-studio-panel">
+								<div className="gvh-panel-label">LISTAS CURADAS</div>
+								<div className="gvh-chip-group">
+									{matchingCuratedLists.map((list) => (
+										<button
+											key={list.filePath}
+											type="button"
+											className="gvh-chip gvh-filter-link-chip"
+											onClick={() => onOpenCuratedList(list.filePath)}
+											title={`Abrir lista "${list.title}"`}
+										>
+											{list.icone || "🏆"} {list.title}
+										</button>
+									))}
+									{form.colecoes
+										.filter(
+											(c) =>
+												!matchingCuratedLists.some(
+													(l) => l.title.trim().toLowerCase() === c.trim().toLowerCase()
+												)
+										)
+										.map((c) => (
+											<button
+												key={c}
+												type="button"
+												className="gvh-chip gvh-filter-link-chip"
+												onClick={() => onQuickFilter({ collection: c })}
+												title={`Filtrar jogos na coleção "${c}"`}
+											>
+												📚 {c}
+											</button>
+										))}
+								</div>
 							</div>
 						)}
 

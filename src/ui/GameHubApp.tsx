@@ -1,11 +1,14 @@
 import React, { useEffect, useMemo, useState } from "react";
 import type {
 	ConsoleFamilyId,
+	CuratedListDraft,
+	CuratedListRecord,
 	EstimatedBucket,
 	FilterState,
 	GameEditableFields,
 	GameRecord,
 	GameVaultSettings,
+	HubTabId,
 	ViewMode,
 } from "../types/game";
 import { DEFAULT_FILTER_STATE } from "../types/game";
@@ -26,11 +29,16 @@ import { GameDetailModal } from "./components/GameDetailModal";
 import { AddGameModal } from "./components/AddGameModal";
 import { QuickTriageModal } from "./components/QuickTriageModal";
 import { AnnualWrappedModal } from "./components/AnnualWrappedModal";
+import { FranchiseBanner } from "./components/FranchiseBanner";
+import { CuratedListsView } from "./components/CuratedListsView";
 import type { TriagePresetId } from "../data/quickTriage";
+import { computeFranchiseSummary, isDlcEntry } from "../data/franchiseAndDlc";
+import { getGameLinkStem } from "../data/curatedLists";
 import { ListChecksIcon } from "./icons/ConsoleIcons";
 import { getFamilyDef } from "../data/consoles";
 import type { SteamSingleSyncResult } from "../data/steamSyncService";
 import type { SaveLocalAssetOptions } from "../data/gameWriter";
+import type { DiaryEntryInput, NotebookTemplateId } from "../data/gameNotebook";
 
 export interface GameHubAppProps {
 	games: GameRecord[];
@@ -38,6 +46,19 @@ export interface GameHubAppProps {
 	externalAddTrigger: number;
 	externalTriageTrigger: number;
 	externalWrappedTrigger: number;
+	externalListsTrigger: number;
+	listsRevision: number;
+	onLoadCuratedLists: () => Promise<CuratedListRecord[]>;
+	onSaveCuratedList: (
+		draft: CuratedListDraft,
+		existingFilePath?: string | null
+	) => Promise<CuratedListRecord>;
+	onToggleGameInList: (
+		listFilePath: string,
+		game: GameRecord
+	) => Promise<{ list: CuratedListRecord; included: boolean }>;
+	onTrashCuratedList: (filePath: string) => Promise<void>;
+	onOpenListNote: (filePath: string) => void;
 	onSaveGame: (filePath: string, fields: Partial<GameEditableFields>) => Promise<void>;
 	onBatchSaveGames: (
 		updates: Array<{ filePath: string; fields: Partial<GameEditableFields> }>
@@ -65,6 +86,26 @@ export interface GameHubAppProps {
 	onSaveLocalAsset: (buffer: ArrayBuffer, options: SaveLocalAssetOptions) => Promise<string>;
 	onOpenVaultFile: (mediaRef: string, sourcePath: string) => Promise<boolean>;
 	onSaveWrappedNote: (filePath: string, content: string) => Promise<void>;
+	onReadNoteContent: (filePath: string) => Promise<string>;
+	onAppendDiaryEntry: (
+		filePath: string,
+		entry: DiaryEntryInput,
+		updateLastSession: boolean,
+		currentLastSession?: string
+	) => Promise<string>;
+	onInsertNotebookTemplate: (
+		filePath: string,
+		templateId: NotebookTemplateId
+	) => Promise<{ content: string; inserted: boolean; heading: string }>;
+	onCreateGameCanvas: (
+		gameFilePath: string,
+		gameTitle: string
+	) => Promise<{ canvasPath: string; content: string; created: boolean }>;
+	onRenderMarkdown: (
+		markdown: string,
+		containerEl: HTMLElement,
+		sourcePath: string
+	) => Promise<void>;
 }
 
 export const GameHubApp: React.FC<GameHubAppProps> = ({
@@ -73,6 +114,13 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 	externalAddTrigger,
 	externalTriageTrigger,
 	externalWrappedTrigger,
+	externalListsTrigger,
+	listsRevision,
+	onLoadCuratedLists,
+	onSaveCuratedList,
+	onToggleGameInList,
+	onTrashCuratedList,
+	onOpenListNote,
 	onSaveGame,
 	onBatchSaveGames,
 	onCreateGame,
@@ -86,10 +134,19 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 	onSaveLocalAsset,
 	onOpenVaultFile,
 	onSaveWrappedNote,
+	onReadNoteContent,
+	onAppendDiaryEntry,
+	onInsertNotebookTemplate,
+	onCreateGameCanvas,
+	onRenderMarkdown,
 }) => {
 	const [filter, setFilter] = useState<FilterState>(DEFAULT_FILTER_STATE);
 	const [viewMode, setViewMode] = useState<ViewMode>(settings.defaultViewMode);
-	const [showShowcase, setShowShowcase] = useState<boolean>(settings.openInShowcase);
+	const [activeTab, setActiveTab] = useState<HubTabId>(
+		settings.openInShowcase ? "showcase" : "library"
+	);
+	const [curatedLists, setCuratedLists] = useState<CuratedListRecord[]>([]);
+	const [selectedListPath, setSelectedListPath] = useState<string | null>(null);
 	const [showStats, setShowStats] = useState(false);
 	const [steamSyncing, setSteamSyncing] = useState(false);
 	const [activeDetailPath, setActiveDetailPath] = useState<string | null>(null);
@@ -104,8 +161,31 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 	}, [settings.defaultViewMode]);
 
 	useEffect(() => {
-		setShowShowcase(settings.openInShowcase);
+		setActiveTab((prev) =>
+			prev === "lists" ? prev : settings.openInShowcase ? "showcase" : "library"
+		);
 	}, [settings.openInShowcase]);
+
+	useEffect(() => {
+		let cancelled = false;
+		void onLoadCuratedLists()
+			.then((loaded) => {
+				if (!cancelled) setCuratedLists(loaded);
+			})
+			.catch(() => {
+				// Ignore transient load error
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, [listsRevision, games.length, settings.listsFolder]);
+
+	useEffect(() => {
+		if (externalListsTrigger > 0) {
+			setActiveTab("lists");
+			setSelectedListPath(null);
+		}
+	}, [externalListsTrigger]);
 
 	useEffect(() => {
 		if (externalAddTrigger > 0) {
@@ -126,22 +206,41 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 		}
 	}, [externalWrappedTrigger]);
 
-	const filteredGames = useMemo(() => applyFiltersAndSort(games, filter), [games, filter]);
-	const familyCounts = useMemo(() => computeFamilyCounts(games, filter), [games, filter]);
-	const subConsoleCounts = useMemo(
-		() => computeSubConsoleCounts(games, filter, filter.family),
-		[games, filter]
+	const hideDlcs = settings.hideDlcsFromLibrary;
+	const filteredGames = useMemo(
+		() => applyFiltersAndSort(games, filter, hideDlcs),
+		[games, filter, hideDlcs]
 	);
-	const decadeCounts = useMemo(() => computeDecadeCounts(games, filter), [games, filter]);
+	const familyCounts = useMemo(
+		() => computeFamilyCounts(games, filter, hideDlcs),
+		[games, filter, hideDlcs]
+	);
+	const subConsoleCounts = useMemo(
+		() => computeSubConsoleCounts(games, filter, filter.family, hideDlcs),
+		[games, filter, hideDlcs]
+	);
+	const decadeCounts = useMemo(
+		() => computeDecadeCounts(games, filter, hideDlcs),
+		[games, filter, hideDlcs]
+	);
 	const finishedYearCounts = useMemo(
-		() => computeFinishedYearCounts(games, filter),
-		[games, filter]
+		() => computeFinishedYearCounts(games, filter, hideDlcs),
+		[games, filter, hideDlcs]
 	);
 	const stats = useMemo(() => computeCollectionStats(filteredGames), [filteredGames]);
 	const analytics = useMemo(
 		() => computeCollectionAnalytics(filteredGames),
 		[filteredGames]
 	);
+	const wrappedGamesPool = useMemo(
+		() => (hideDlcs ? games.filter((g) => !isDlcEntry(g)) : games),
+		[games, hideDlcs]
+	);
+	const activeFranchiseSummary = useMemo(() => {
+		if (!filter.franquia) return null;
+		const excludeDlcs = hideDlcs && filter.dlcFilter === "default";
+		return computeFranchiseSummary(filter.franquia, games, excludeDlcs);
+	}, [filter.franquia, filter.dlcFilter, games, hideDlcs]);
 
 	const availableGenres = useMemo(() => {
 		const set = new Set<string>();
@@ -205,7 +304,7 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 
 	const handleFilterFromModal = (patch: Partial<FilterState>) => {
 		setFilter((prev) => ({ ...DEFAULT_FILTER_STATE, sort: prev.sort, ...patch }));
-		setShowShowcase(false);
+		setActiveTab("library");
 		setActiveDetailPath(null);
 	};
 
@@ -218,7 +317,57 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 				...patch,
 			}));
 		}
-		setShowShowcase(false);
+		setActiveTab("library");
+	};
+
+	const handleSaveListAndRefresh = async (
+		draft: CuratedListDraft,
+		existingFilePath?: string | null
+	): Promise<CuratedListRecord> => {
+		const saved = await onSaveCuratedList(draft, existingFilePath);
+		const reloaded = await onLoadCuratedLists();
+		setCuratedLists(reloaded);
+		return saved;
+	};
+
+	const handleToggleGameInListAndRefresh = async (
+		listFilePath: string,
+		game: GameRecord
+	): Promise<{ list: CuratedListRecord; included: boolean }> => {
+		const res = await onToggleGameInList(listFilePath, game);
+		const reloaded = await onLoadCuratedLists();
+		setCuratedLists(reloaded);
+		return res;
+	};
+
+	const handleQuickCreateListWithGame = async (
+		title: string,
+		game: GameRecord
+	): Promise<CuratedListRecord> => {
+		const created = await handleSaveListAndRefresh(
+			{
+				title,
+				descricao: "",
+				ranked: true,
+				icone: "🏆",
+				destaque: false,
+				items: [{ linkTarget: getGameLinkStem(game), note: "" }],
+			},
+			null
+		);
+		return created;
+	};
+
+	const handleTrashListAndRefresh = async (filePath: string): Promise<void> => {
+		await onTrashCuratedList(filePath);
+		const reloaded = await onLoadCuratedLists();
+		setCuratedLists(reloaded);
+	};
+
+	const handleOpenCuratedList = (filePath: string) => {
+		setActiveDetailPath(null);
+		setSelectedListPath(filePath);
+		setActiveTab("lists");
 	};
 
 	const steamConfigured = Boolean(
@@ -262,10 +411,11 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 				viewMode={viewMode}
 				onChangeViewMode={(mode) => {
 					setViewMode(mode);
-					setShowShowcase(false);
+					setActiveTab("library");
 				}}
-				showShowcase={showShowcase}
-				onChangeShowShowcase={(show) => setShowShowcase(show)}
+				activeTab={activeTab}
+				onChangeActiveTab={(tab) => setActiveTab(tab)}
+				listsCount={curatedLists.length}
 				showStats={showStats}
 				onToggleStats={() => setShowStats((s) => !s)}
 				onOpenAddModal={() => setShowAddModal(true)}
@@ -289,7 +439,7 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 				settings={settings}
 			/>
 
-			{showStats && (
+			{showStats && activeTab !== "lists" && (
 				<StatsPanel
 					stats={stats}
 					analytics={analytics}
@@ -297,29 +447,29 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 					activeShamePile={filter.onlyShamePile}
 					onFilterFamily={(fam: ConsoleFamilyId) => {
 						setFilter((prev) => ({ ...prev, family: fam, subConsole: null }));
-						setShowShowcase(false);
+						setActiveTab("library");
 					}}
 					onFilterMissingCovers={() => {
 						setFilter((prev) => ({ ...prev, onlyMissingCover: !prev.onlyMissingCover }));
-						setShowShowcase(false);
+						setActiveTab("library");
 					}}
 					onFilterMissingRatings={() => {
 						setFilter((prev) => ({ ...prev, onlyMissingRating: !prev.onlyMissingRating }));
-						setShowShowcase(false);
+						setActiveTab("library");
 					}}
 					onFilterStatus={(st) => {
 						setFilter((prev) => ({
 							...prev,
 							statuses: prev.statuses.includes(st) ? [] : [st],
 						}));
-						setShowShowcase(false);
+						setActiveTab("library");
 					}}
 					onFilterShamePile={() => {
 						setFilter((prev) => ({
 							...prev,
 							onlyShamePile: !prev.onlyShamePile,
 						}));
-						setShowShowcase(false);
+						setActiveTab("library");
 					}}
 					onFilterBacklogBucket={(bucket: EstimatedBucket | null) => {
 						setFilter((prev) =>
@@ -327,21 +477,44 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 								? { ...prev, estimatedBucket: null, statuses: [] }
 								: { ...prev, statuses: ["Backlog"], estimatedBucket: bucket }
 						);
-						setShowShowcase(false);
+						setActiveTab("library");
 					}}
 					onFilterGenre={(genre: string) => {
 						setFilter((prev) => ({
 							...prev,
 							genres: prev.genres.includes(genre) ? [] : [genre],
 						}));
-						setShowShowcase(false);
+						setActiveTab("library");
 					}}
 					onOpenGame={(g) => handleOpenDetail(g, "geral")}
 					onOpenWrapped={() => setShowWrappedModal(true)}
 				/>
 			)}
 
-			{filter.family === "unassigned" && unassignedCount > 0 && (
+			{activeFranchiseSummary && activeTab === "library" && (
+				<FranchiseBanner
+					summary={activeFranchiseSummary}
+					isChronological={filter.sort === "release-asc"}
+					includingDlcs={filter.dlcFilter === "include" || !hideDlcs}
+					onToggleChronological={() =>
+						setFilter((prev) => ({
+							...prev,
+							sort: prev.sort === "release-asc" ? "title-asc" : "release-asc",
+						}))
+					}
+					onToggleIncludeDlcs={() =>
+						setFilter((prev) => ({
+							...prev,
+							dlcFilter: prev.dlcFilter === "include" ? "default" : "include",
+						}))
+					}
+					onClearFranchise={() =>
+						setFilter((prev) => ({ ...prev, franquia: null, dlcFilter: "default" }))
+					}
+				/>
+			)}
+
+			{activeTab !== "lists" && filter.family === "unassigned" && unassignedCount > 0 && (
 				<div className="gvh-triage-banner">
 					<div className="gvh-triage-banner-copy">
 						<span className="gvh-triage-banner-icon">
@@ -371,14 +544,40 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 				</div>
 			)}
 
-			{showShowcase ? (
+			{activeTab === "lists" ? (
+				<CuratedListsView
+					lists={curatedLists}
+					allGames={games}
+					selectedListPath={selectedListPath}
+					onSelectList={setSelectedListPath}
+					onSaveList={handleSaveListAndRefresh}
+					onTrashList={handleTrashListAndRefresh}
+					onOpenGame={(g) => handleOpenDetail(g, "geral")}
+					onOpenListInLibrary={(collectionTitle) => {
+						setFilter((prev) => ({
+							...DEFAULT_FILTER_STATE,
+							sort: prev.sort,
+							collection: collectionTitle,
+						}));
+						setActiveTab("library");
+					}}
+					onOpenListNote={onOpenListNote}
+				/>
+			) : activeTab === "showcase" ? (
 				<ShowcaseView
 					games={filteredGames}
+					allGames={games}
+					lists={curatedLists}
 					stats={stats}
 					settings={settings}
 					activeScopeLabel={activeScopeLabel}
 					onOpenDetail={handleOpenDetail}
 					onJumpToLibrary={handleJumpToLibrary}
+					onOpenList={handleOpenCuratedList}
+					onOpenListsTab={() => {
+						setSelectedListPath(null);
+						setActiveTab("lists");
+					}}
 				/>
 			) : (
 				<GameGrid
@@ -397,9 +596,15 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 				<GameDetailModal
 					key={activeDetailGame.filePath + ":" + detailInitialTab}
 					game={activeDetailGame}
+					allGames={games}
+					curatedLists={curatedLists}
 					initialTab={detailInitialTab}
 					settings={settings}
 					onClose={() => setActiveDetailPath(null)}
+					onSwitchGame={(target) => handleOpenDetail(target, "geral")}
+					onToggleGameInList={handleToggleGameInListAndRefresh}
+					onQuickCreateListWithGame={handleQuickCreateListWithGame}
+					onOpenCuratedList={handleOpenCuratedList}
 					onSave={onSaveGame}
 					onDownloadMedia={onDownloadMedia}
 					onOpenNote={onOpenNote}
@@ -409,6 +614,11 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 					resolveMediaUrl={resolveMediaUrl}
 					onSaveLocalAsset={onSaveLocalAsset}
 					onOpenVaultFile={onOpenVaultFile}
+					onReadNoteContent={onReadNoteContent}
+					onAppendDiaryEntry={onAppendDiaryEntry}
+					onInsertNotebookTemplate={onInsertNotebookTemplate}
+					onCreateGameCanvas={onCreateGameCanvas}
+					onRenderMarkdown={onRenderMarkdown}
 				/>
 			)}
 
@@ -437,7 +647,7 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 
 			{showWrappedModal && (
 				<AnnualWrappedModal
-					games={games}
+					games={wrappedGamesPool}
 					onClose={() => setShowWrappedModal(false)}
 					onOpenGame={(g) => {
 						setShowWrappedModal(false);

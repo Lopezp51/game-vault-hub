@@ -1,5 +1,21 @@
 import { App, TFile, normalizePath, requestUrl } from "obsidian";
-import type { GameEditableFields, GameVaultSettings } from "../types/game";
+import type {
+	CuratedListDraft,
+	CuratedListRecord,
+	GameEditableFields,
+	GameRecord,
+	GameVaultSettings,
+} from "../types/game";
+import {
+	buildCuratedListMarkdown,
+	computeCollectionSyncDiff,
+	getGameLinkStem,
+	isGameInCuratedList,
+	normalizeCuratedListItems,
+	parseCuratedListMarkdown,
+	resolveCuratedListFilePath,
+} from "./curatedLists";
+import { normalizeGameLinkKey } from "./franchiseAndDlc";
 import {
 	applyEditableFieldsToFrontmatter,
 	buildNewGameMarkdown,
@@ -15,6 +31,15 @@ import {
 	parseMediaEntry,
 	stripFileExtension,
 } from "./gameMedia";
+import {
+	appendCanvasLinkToMarkdown,
+	appendDiaryEntryToMarkdown,
+	buildInitialGameCanvasJson,
+	insertTemplateSection,
+	resolveGameCanvasPath,
+	type DiaryEntryInput,
+	type NotebookTemplateId,
+} from "./gameNotebook";
 
 export interface SaveLocalAssetOptions {
 	kind: "manual" | "screenshot" | "video";
@@ -295,6 +320,302 @@ export class GameWriterService {
 			await leaf.openFile(file);
 		}
 		return file;
+	}
+
+	async readGameNoteContent(filePath: string): Promise<string> {
+		const file = this.app.vault.getAbstractFileByPath(filePath);
+		if (!(file instanceof TFile)) return "";
+		return await this.app.vault.cachedRead(file);
+	}
+
+	async appendDiaryEntry(
+		filePath: string,
+		entry: DiaryEntryInput,
+		updateLastSession: boolean,
+		currentLastSession?: string
+	): Promise<string> {
+		const file = this.app.vault.getAbstractFileByPath(filePath);
+		if (!(file instanceof TFile)) {
+			throw new Error(`Nota não encontrada: ${filePath}`);
+		}
+		const updated = await this.app.vault.process(file, (content) =>
+			appendDiaryEntryToMarkdown(content, entry)
+		);
+		if (
+			updateLastSession &&
+			entry.date &&
+			(!currentLastSession || entry.date >= currentLastSession)
+		) {
+			await this.updateGame(filePath, { ultimaSessao: entry.date });
+			return await this.app.vault.cachedRead(file);
+		}
+		return updated;
+	}
+
+	async insertNotebookTemplate(
+		filePath: string,
+		templateId: NotebookTemplateId
+	): Promise<{ content: string; inserted: boolean; heading: string }> {
+		const file = this.app.vault.getAbstractFileByPath(filePath);
+		if (!(file instanceof TFile)) {
+			throw new Error(`Nota não encontrada: ${filePath}`);
+		}
+		let inserted = false;
+		let heading = "";
+		const updated = await this.app.vault.process(file, (content) => {
+			const res = insertTemplateSection(content, templateId);
+			inserted = res.inserted;
+			heading = res.heading;
+			return res.content;
+		});
+		return { content: updated, inserted, heading };
+	}
+
+	async createGameCanvas(
+		gameFilePath: string,
+		gameTitle: string
+	): Promise<{ canvasPath: string; content: string; created: boolean }> {
+		const gameFile = this.app.vault.getAbstractFileByPath(gameFilePath);
+		if (!(gameFile instanceof TFile)) {
+			throw new Error(`Nota não encontrada: ${gameFilePath}`);
+		}
+		const canvasPath = normalizePath(resolveGameCanvasPath(gameFilePath, gameTitle));
+		let canvasFile = this.app.vault.getAbstractFileByPath(canvasPath);
+		let created = false;
+
+		if (!(canvasFile instanceof TFile)) {
+			const lastSlash = canvasPath.lastIndexOf("/");
+			if (lastSlash > 0) {
+				await this.ensureFolderExists(canvasPath.slice(0, lastSlash));
+			}
+			canvasFile = await this.app.vault.create(
+				canvasPath,
+				buildInitialGameCanvasJson(gameTitle)
+			);
+			created = true;
+		}
+
+		const updatedNote = await this.app.vault.process(gameFile, (content) =>
+			appendCanvasLinkToMarkdown(content, canvasPath, gameTitle)
+		);
+
+		if (canvasFile instanceof TFile) {
+			const leaf = this.app.workspace.getLeaf("tab");
+			await leaf.openFile(canvasFile);
+		}
+
+		return { canvasPath, content: updatedNote, created };
+	}
+
+	async loadAllCuratedLists(): Promise<CuratedListRecord[]> {
+		const settings = this.getSettings();
+		const listsFolder = normalizePath(settings.listsFolder?.trim() || "Listas");
+		const files = this.app.vault.getMarkdownFiles();
+		const lists: CuratedListRecord[] = [];
+
+		for (const file of files) {
+			const cache = this.app.metadataCache.getFileCache(file);
+			const fm = cache?.frontmatter as Record<string, unknown> | undefined;
+			const typeVal = typeof fm?.type === "string" ? fm.type.trim().toLowerCase() : "";
+			const inListsFolder =
+				listsFolder.length > 0 &&
+				(file.path === listsFolder || file.path.startsWith(listsFolder + "/"));
+
+			if (typeVal !== "lista" && !(inListsFolder && (!typeVal || typeVal === "lista"))) {
+				continue;
+			}
+
+			try {
+				const raw = await this.app.vault.cachedRead(file);
+				const parsed = parseCuratedListMarkdown(raw, {
+					filePath: file.path,
+					fileName: file.name,
+					mtime: file.stat.mtime,
+					frontmatter: fm,
+				});
+				if (parsed) lists.push(parsed);
+			} catch {
+				// Ignore unreadable list files gracefully
+			}
+		}
+
+		lists.sort((a, b) => {
+			if (a.destaque !== b.destaque) return a.destaque ? -1 : 1;
+			if (a.updatedAt !== b.updatedAt) return b.updatedAt.localeCompare(a.updatedAt);
+			return a.title.localeCompare(b.title, "pt-BR", { sensitivity: "base" });
+		});
+
+		return lists;
+	}
+
+	async saveCuratedList(
+		draft: CuratedListDraft,
+		allGames: GameRecord[],
+		existingFilePath?: string | null
+	): Promise<CuratedListRecord> {
+		const settings = this.getSettings();
+		const cleanTitle = draft.title.trim() || "Nova Lista";
+		const normalizedDraft: CuratedListDraft = {
+			title: cleanTitle,
+			descricao: draft.descricao.trim(),
+			ranked: Boolean(draft.ranked),
+			icone: (draft.icone || (draft.ranked ? "🏆" : "📚")).trim(),
+			destaque: Boolean(draft.destaque),
+			items: normalizeCuratedListItems(draft.items),
+		};
+
+		let previousRecord: CuratedListRecord | null = null;
+		let targetFile: TFile | null = null;
+
+		if (existingFilePath) {
+			const existing = this.app.vault.getAbstractFileByPath(existingFilePath);
+			if (existing instanceof TFile) {
+				targetFile = existing;
+				const oldRaw = await this.app.vault.cachedRead(existing);
+				const cache = this.app.metadataCache.getFileCache(existing);
+				previousRecord = parseCuratedListMarkdown(oldRaw, {
+					filePath: existing.path,
+					fileName: existing.name,
+					mtime: existing.stat.mtime,
+					frontmatter: cache?.frontmatter as Record<string, unknown> | undefined,
+				});
+			}
+		}
+
+		const desiredPath = normalizePath(
+			resolveCuratedListFilePath(settings.listsFolder || "Listas", cleanTitle)
+		);
+		const markdown = buildCuratedListMarkdown(normalizedDraft);
+
+		if (targetFile) {
+			if (targetFile.path !== desiredPath) {
+				const collision = this.app.vault.getAbstractFileByPath(desiredPath);
+				if (!collision) {
+					const lastSlash = desiredPath.lastIndexOf("/");
+					if (lastSlash > 0) {
+						await this.ensureFolderExists(desiredPath.slice(0, lastSlash));
+					}
+					await this.app.fileManager.renameFile(targetFile, desiredPath);
+				}
+			}
+			await this.app.vault.modify(targetFile, markdown);
+		} else {
+			let finalPath = desiredPath;
+			const lastSlash = finalPath.lastIndexOf("/");
+			if (lastSlash > 0) {
+				await this.ensureFolderExists(finalPath.slice(0, lastSlash));
+			}
+			let counter = 2;
+			while (this.app.vault.getAbstractFileByPath(finalPath)) {
+				finalPath = desiredPath.replace(/\.md$/i, ` (${counter}).md`);
+				counter += 1;
+			}
+			targetFile = await this.app.vault.create(finalPath, markdown);
+		}
+
+		// Sync `colecoes` ONLY on games whose membership changed (or if list was renamed)
+		const diff = computeCollectionSyncDiff(
+			previousRecord?.title ?? null,
+			cleanTitle,
+			previousRecord?.items ?? [],
+			normalizedDraft.items,
+			allGames
+		);
+		for (const upd of diff) {
+			await this.updateGame(upd.filePath, { colecoes: upd.colecoes });
+		}
+
+		const saved = parseCuratedListMarkdown(markdown, {
+			filePath: targetFile.path,
+			fileName: targetFile.name,
+			mtime: targetFile.stat.mtime,
+		});
+		return (
+			saved ?? {
+				...normalizedDraft,
+				filePath: targetFile.path,
+				fileName: targetFile.name,
+				updatedAt: "",
+				mtime: targetFile.stat.mtime,
+			}
+		);
+	}
+
+	async toggleGameInCuratedList(
+		listFilePath: string,
+		game: GameRecord,
+		allGames: GameRecord[]
+	): Promise<{ list: CuratedListRecord; included: boolean }> {
+		const file = this.app.vault.getAbstractFileByPath(listFilePath);
+		if (!(file instanceof TFile)) {
+			throw new Error(`Lista não encontrada: ${listFilePath}`);
+		}
+		const raw = await this.app.vault.cachedRead(file);
+		const cache = this.app.metadataCache.getFileCache(file);
+		const parsed = parseCuratedListMarkdown(raw, {
+			filePath: file.path,
+			fileName: file.name,
+			mtime: file.stat.mtime,
+			frontmatter: cache?.frontmatter as Record<string, unknown> | undefined,
+		});
+		if (!parsed) {
+			throw new Error("Não foi possível ler os dados desta lista.");
+		}
+
+		const currentlyIn = isGameInCuratedList(parsed, game);
+		const stemKey = normalizeGameLinkKey(game.fileName);
+		const titleKey = normalizeGameLinkKey(game.title);
+
+		const nextItems = currentlyIn
+			? parsed.items.filter((item) => {
+					const k = normalizeGameLinkKey(item.linkTarget);
+					return k !== stemKey && k !== titleKey;
+				})
+			: [...parsed.items, { linkTarget: getGameLinkStem(game), note: "" }];
+
+		const saved = await this.saveCuratedList(
+			{
+				title: parsed.title,
+				descricao: parsed.descricao,
+				ranked: parsed.ranked,
+				icone: parsed.icone,
+				destaque: parsed.destaque,
+				items: nextItems,
+			},
+			allGames,
+			file.path
+		);
+
+		return { list: saved, included: !currentlyIn };
+	}
+
+	async trashCuratedList(listFilePath: string, allGames: GameRecord[]): Promise<void> {
+		const file = this.app.vault.getAbstractFileByPath(listFilePath);
+		if (!(file instanceof TFile)) return;
+
+		const raw = await this.app.vault.cachedRead(file);
+		const cache = this.app.metadataCache.getFileCache(file);
+		const parsed = parseCuratedListMarkdown(raw, {
+			filePath: file.path,
+			fileName: file.name,
+			mtime: file.stat.mtime,
+			frontmatter: cache?.frontmatter as Record<string, unknown> | undefined,
+		});
+
+		if (parsed) {
+			const diff = computeCollectionSyncDiff(
+				parsed.title,
+				parsed.title,
+				parsed.items,
+				[],
+				allGames
+			);
+			for (const upd of diff) {
+				await this.updateGame(upd.filePath, { colecoes: upd.colecoes });
+			}
+		}
+
+		await this.app.vault.trash(file, true);
 	}
 }
 

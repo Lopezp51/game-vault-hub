@@ -19,6 +19,30 @@ export type GridSizingMode = "width" | "columns";
 export type SettingsTabId = "general" | "cards" | "library" | "integrations" | "data" | "about";
 export type MediaCategoryId = "games";
 export type EstimatedBucket = "short" | "medium" | "long";
+export type GameEntryType = "" | "dlc" | "expansao" | "episodio";
+export type DlcFilterMode = "default" | "include" | "only";
+export type HubTabId = "showcase" | "library" | "lists";
+
+export interface CuratedListItem {
+	linkTarget: string;
+	note: string;
+}
+
+export interface CuratedListDraft {
+	title: string;
+	descricao: string;
+	ranked: boolean;
+	icone: string;
+	destaque: boolean;
+	items: CuratedListItem[];
+}
+
+export interface CuratedListRecord extends CuratedListDraft {
+	filePath: string;
+	fileName: string;
+	updatedAt: string;
+	mtime: number;
+}
 
 export type SortOption =
 	| "title-asc"
@@ -36,6 +60,8 @@ export type SortOption =
 export interface GameEditableFields {
 	title: string;
 	franquia: string;
+	tipoEntrada: GameEntryType;
+	jogoBase: string;
 	generos: string[];
 	modo: string;
 	status: string;
@@ -65,9 +91,11 @@ export interface GameEditableFields {
 	dataFim: string;
 	dataCompra: string;
 	tags: string[];
+	colecoes: string[];
 	plataformas: string[];
 	favorito: boolean;
 	platinado: boolean;
+	caderno: boolean;
 	ultimaSessao: string;
 	observacoes: string;
 	valorJogo: number | null;
@@ -109,6 +137,7 @@ export interface FilterState {
 	dev: string | null;
 	pub: string | null;
 	tag: string | null;
+	collection: string | null;
 	onlyFavorites: boolean;
 	onlyPlatinum: boolean;
 	onlyAlmostPlatinum: boolean;
@@ -118,6 +147,7 @@ export interface FilterState {
 	onlyShortGames: boolean;
 	onlyShamePile: boolean;
 	estimatedBucket: EstimatedBucket | null;
+	dlcFilter: DlcFilterMode;
 	minRating: number | null;
 	sort: SortOption;
 }
@@ -136,6 +166,7 @@ export const DEFAULT_FILTER_STATE: FilterState = {
 	dev: null,
 	pub: null,
 	tag: null,
+	collection: null,
 	onlyFavorites: false,
 	onlyPlatinum: false,
 	onlyAlmostPlatinum: false,
@@ -145,6 +176,7 @@ export const DEFAULT_FILTER_STATE: FilterState = {
 	onlyShortGames: false,
 	onlyShamePile: false,
 	estimatedBucket: null,
+	dlcFilter: "default",
 	minRating: null,
 	sort: "title-asc",
 };
@@ -168,6 +200,7 @@ export interface GameVaultSettings {
 	heroesFolder: string;
 	manualsFolder: string;
 	galleryFolder: string;
+	listsFolder: string;
 	indexAllTypeJogo: boolean;
 	accentColor: string;
 	openInShowcase: boolean;
@@ -180,6 +213,7 @@ export interface GameVaultSettings {
 	cardBorderRadius: number;
 	cardClickAction: CardClickAction;
 	hideEmptySubConsoles: boolean;
+	hideDlcsFromLibrary: boolean;
 	showStatusBadge: boolean;
 	showRatingBadge: boolean;
 	showPlatformBadge: boolean;
@@ -210,6 +244,7 @@ export const DEFAULT_SETTINGS: GameVaultSettings = {
 	heroesFolder: "assets/heroes",
 	manualsFolder: "assets/manuals",
 	galleryFolder: "assets/gallery",
+	listsFolder: "Listas",
 	indexAllTypeJogo: true,
 	accentColor: "#e4a47e",
 	openInShowcase: true,
@@ -222,6 +257,7 @@ export const DEFAULT_SETTINGS: GameVaultSettings = {
 	cardBorderRadius: 13,
 	cardClickAction: "modal",
 	hideEmptySubConsoles: true,
+	hideDlcsFromLibrary: true,
 	showStatusBadge: true,
 	showRatingBadge: true,
 	showPlatformBadge: true,

@@ -83,17 +83,22 @@ Pendências e próximas etapas planejadas para o projeto:
 - [x] **Taxa de Conclusão vs. Drop & Padrões:** nova aba *Conclusão & Padrões* com taxa global (`Finalizados / (Finalizados + Dropados)`), barras clicáveis por gênero e família de console e histograma da curva das notas pessoais.
 
 ## 14. Caderno Vivo & Ponte com o Corpo `.md` ("Onde Parei", Diário & Templates Leves)
-- [ ] **Preview do corpo Markdown na ficha (`GameDetailModal`):** exibir seção discreta com o conteúdo escrito no corpo da nota `.md` (quando houver texto além do `# Título`), aproximando o Hub visual do ponto forte do Obsidian.
-- [ ] **Atalho `+ Nota de sessão / Onde parei`:** input rápido de 1 linha na ficha (especialmente útil em jogos `Jogando` / `Rejogando`) que anexa `- **YYYY-MM-DD:** ...` sob `## Diário de Campanha` no corpo `.md` sem sair do Hub.
-- [ ] **Templates opcionais em 1 clique no corpo `.md`:** botões leves na edição/nota para inserir blocos estruturados apenas nos jogos desejados (*Diário de Campanha*, *Múltiplas Zeradas / Runs*, *Setup Técnico / Mods / Emulador*) mantendo a Regra dos 10% (zero obrigatoriedade).
+- [x] **Preview do corpo Markdown na ficha (`GameNotebookPanel`):** ativável por nota via switch **`Ativar caderno`** (`caderno: true` no YAML, oculto por padrão para manter fichas comuns limpas), com renderização nativa via `MarkdownRenderer.render()` (omitindo duplicata de `## Minhas Observações` quando idêntica ao YAML, links `[[wikilink]]` clicáveis e botão expandir/recolher).
+- [x] **Atalho `+ Nota de sessão / Onde parei`:** composer inline direto na ficha com marcadores (`📍 Onde parei`, `📝 Sessão`, `🏆 Marco`), anexando `- **YYYY-MM-DD** · ...` sob `## Diário de Campanha` no `.md`, destaque fixo do último registro e opção (marcada por padrão) de atualizar `ultima_sessao` para hoje.
+- [x] **Templates opcionais em 1 clique & Canvas:** menu discreto inserindo de forma idempotente *Diário de Campanha*, *Múltiplas Zeradas (Runs)* e *Setup Técnico / Mods / Emulador*, além do botão **`+ Criar Canvas do jogo`** gerando `<Jogo> - Mapa.canvas` já linkado na nota.
 
 ## 15. Visão de Franquia / Saga & Hierarquia Jogo Base ↔ DLCs
-- [ ] **Cabeçalho de Saga / Franquia:** ao filtrar por uma franquia (ex.: *Metroid*, *Final Fantasy*, *GTA*), exibir barra de progresso (`X/Y zerados · N platinas · Xh totais`) e opção rápida de visualização em **ordem cronológica de lançamento** (`data_lançamento`).
-- [ ] **Vínculo opcional Jogo Base ↔ DLC / Expansão:** suporte a campos opcionais leves (`tipo_entrada: dlc` e `jogo_base`) para listar expansões agrupadas dentro da ficha do jogo principal e opção nas configurações/estatísticas de separar DLCs da contagem total de jogos zerados.
+- [x] **Cabeçalho de Saga / Franquia (`FranchiseBanner`):** ao filtrar por uma franquia (clicando na franquia no topo ou na sidebar do modal), exibe barra de progresso (`X/Y finalizados · %`, período, platinas, horas totais, nota média e contagem de DLCs), atalho 1-clique **Ordem Cronológica** (`release-asc`) e toggle rápido para revelar/ocultar DLCs da saga.
+- [x] **Vínculo opcional Jogo Base ↔ DLC / Expansão / Episódio (`franchiseAndDlc.ts`):** suporte a `tipo_entrada` (`dlc`, `expansao`, `episodio`) e `jogo_base: "[[Nota Base]]"` (omitidos em jogos normais), seletor pesquisável na aba *Plataformas & Dados*, painel **`EXPANSÕES & DLCs`** na ficha do jogo base com troca instantânea entre fichas, faixa clicável **`🧩 DLC de ← Jogo Base`** na DLC, configuração **`hideDlcsFromLibrary`** (padrão `true`) e chips **`🧩 Incluir DLCs` / `🧩 Só DLCs`** nos Filtros Avançados.
 
 ## 16. Listas Curadas / Prateleiras & GOTY (estilo Backloggd)
-- [ ] Criar suporte a **Listas / Prateleiras personalizadas** (ex.: *Top 10 da Vida*, *GOTY 2026*, *Para Zerar num Fim de Semana*, *Co-op*, *Clássicos da Infância*) via campo opcional `colecoes` (com suporte a ordem/ranking), separando curadoria afetiva de `#tags` técnicas.
-- [ ] Adicionar acesso rápido às listas na Biblioteca/Vitrine e gerenciador leve para adicionar/remover jogos e reordenar itens da lista.
+- [x] Criar suporte a **Listas / Prateleiras personalizadas** armazenadas como notas Markdown em `Listas/<Nome>.md` (`type: lista`, pasta configurável `listsFolder` + `[[wikilinks]]` ordenados com comentário curto opcional por posição) + sincronização automática e mínima do campo opcional `colecoes` no YAML dos jogos (`src/data/curatedLists.ts`, `gameWriter.ts`, `frontmatterNormalizer.ts` e 5 novas suítes em `tests/curatedLists.test.mjs`).
+- [x] Adicionar aba dedicada **`Listas`** (`Vitrine | Biblioteca | Listas`) com galeria em mosaico, 5 modelos prontos em 1 clique, modo **Ranking Ordenado** (medalhas `#1` ouro / `#2` prata / `#3` bronze) vs. **Prateleira Livre**, reordenação via **Drag & Drop** e `↑ / ↓`, faixa **"Minhas Listas & Rankings"** na Vitrine, botão rápido **`+ Lista`** na ficha do jogo e comando **`Abrir Listas Curadas`** na Command Palette.
+
+---
+
+## Ajustes & Polimentos Pontuais (Pós-Roadmap)
+- [x] **Atalhos rápidos de Nota Pessoal (0 a 10):** ampliados os botões rápidos de nota no modal de edição (`GameDetailModal`) e na Triagem Rápida (`QuickTriageModal`) para começar desde o **`1`** (`1, 2, 3, 4, 5, 6, 7, 7.5, 8, 8.5, 9, 9.5, 10`).
 
 ---
 

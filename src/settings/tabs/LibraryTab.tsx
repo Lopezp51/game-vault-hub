@@ -145,6 +145,15 @@ export const LibraryTab: React.FC<LibraryTabProps> = ({
 									folders={folders}
 									onChange={(val) => onUpdate({ galleryFolder: val }, true)}
 								/>
+
+								<FolderAutocompleteInput
+									label="Pasta de listas curadas (prateleiras & GOTY)"
+									description="Onde suas notas Markdown de listas e rankings (type: lista) são salvas."
+									value={settings.listsFolder}
+									placeholder="Listas"
+									folders={folders}
+									onChange={(val) => onUpdate({ listsFolder: val }, true)}
+								/>
 							</div>
 						</div>
 					))}

@@ -1,5 +1,6 @@
 import type {
 	GameEditableFields,
+	GameEntryType,
 	GameRecord,
 	GameVaultSettings,
 } from "../types/game";
@@ -113,6 +114,17 @@ export function parseBoolean(value: unknown): boolean {
 	return false;
 }
 
+export function parseEntryType(value: unknown): GameEntryType {
+	const clean = parseCleanString(value)
+		.normalize("NFD")
+		.replace(/[\u0300-\u036f]/g, "")
+		.toLowerCase();
+	if (clean === "dlc") return "dlc";
+	if (clean === "expansao" || clean === "expansion") return "expansao";
+	if (clean === "episodio" || clean === "episode" || clean === "capitulo") return "episodio";
+	return "";
+}
+
 export function parseCleanString(value: unknown): string {
 	if (value === null || value === undefined) return "";
 	return String(value).trim();
@@ -148,6 +160,8 @@ export function normalizeFrontmatterToGame(
 		type: parseCleanString(fm.type) || "jogo",
 		title,
 		franquia: parseCleanString(fm.franquia),
+		tipoEntrada: parseEntryType(fm.tipo_entrada),
+		jogoBase: parseCleanString(fm.jogo_base),
 		generos: parseStringArray(fm.generos),
 		modo: parseCleanString(fm.modo),
 		status: parseCleanString(fm.status),
@@ -180,10 +194,12 @@ export function normalizeFrontmatterToGame(
 		dataFim,
 		dataCompra: parseDateString(fm.data_compra),
 		tags: parseStringArray(fm.tags),
+		colecoes: parseStringArray(fm.colecoes),
 		plataformas,
 		consoleFamilies,
 		favorito: parseBoolean(fm.favorito),
 		platinado: parseBoolean(fm.platinado),
+		caderno: parseBoolean(fm.caderno),
 		ultimaSessao: parseDateString(fm.ultima_sessao),
 		observacoes: parseCleanString(fm.observacoes),
 		valorJogo: parseNullableNumber(fm.valor_jogo),
@@ -208,6 +224,16 @@ export function applyEditableFieldsToFrontmatter(
 
 	if (fields.title !== undefined) fm.title = fields.title.trim();
 	if (fields.franquia !== undefined) fm.franquia = fields.franquia.trim();
+	if (fields.tipoEntrada !== undefined) {
+		const te = parseEntryType(fields.tipoEntrada);
+		if (te) fm.tipo_entrada = te;
+		else delete fm.tipo_entrada;
+	}
+	if (fields.jogoBase !== undefined) {
+		const jb = fields.jogoBase.trim();
+		if (jb) fm.jogo_base = jb;
+		else delete fm.jogo_base;
+	}
 	if (fields.generos !== undefined) fm.generos = fields.generos;
 	if (fields.modo !== undefined) fm.modo = fields.modo.trim();
 	if (fields.status !== undefined) fm.status = fields.status.trim();
@@ -318,6 +344,13 @@ export function applyEditableFieldsToFrontmatter(
 		const tags = fields.tags.length > 0 ? fields.tags : ["jogo"];
 		fm.tags = tags;
 	}
+	if (fields.colecoes !== undefined) {
+		const clean = Array.from(
+			new Set(fields.colecoes.map((c) => c.trim()).filter(Boolean))
+		);
+		if (clean.length > 0) fm.colecoes = clean;
+		else delete fm.colecoes;
+	}
 	if (fields.plataformas !== undefined) {
 		if (fields.plataformas.length === 0) fm.plataforma = "";
 		else if (fields.plataformas.length === 1) fm.plataforma = fields.plataformas[0];
@@ -325,6 +358,10 @@ export function applyEditableFieldsToFrontmatter(
 	}
 	if (fields.favorito !== undefined) fm.favorito = fields.favorito;
 	if (fields.platinado !== undefined) fm.platinado = fields.platinado;
+	if (fields.caderno !== undefined) {
+		if (fields.caderno) fm.caderno = true;
+		else delete fm.caderno;
+	}
 	if (fields.ultimaSessao !== undefined) fm.ultima_sessao = fields.ultimaSessao.trim();
 	if (fields.observacoes !== undefined) fm.observacoes = fields.observacoes.trim();
 	if (fields.valorJogo !== undefined) fm.valor_jogo = fields.valorJogo === null ? "" : fields.valorJogo;
@@ -381,6 +418,12 @@ export function buildNewGameMarkdown(fields: GameEditableFields, description?: s
 	lines.push("type: jogo");
 	lines.push(`title: ${yamlScalar(fields.title.trim())}`);
 	lines.push(`franquia: ${fields.franquia.trim() ? yamlScalar(fields.franquia.trim()) : ""}`);
+	if (fields.tipoEntrada) {
+		lines.push(`tipo_entrada: ${yamlScalar(fields.tipoEntrada)}`);
+	}
+	if (fields.jogoBase.trim()) {
+		lines.push(`jogo_base: ${yamlScalar(fields.jogoBase.trim())}`);
+	}
 	lines.push(...yamlList("generos", fields.generos));
 	lines.push(`modo: ${fields.modo.trim() ? yamlScalar(fields.modo.trim()) : ""}`);
 	lines.push(`status: ${fields.status.trim() ? yamlScalar(fields.status.trim()) : ""}`);
@@ -452,6 +495,12 @@ export function buildNewGameMarkdown(fields: GameEditableFields, description?: s
 	lines.push(`data_fim: ${fields.dataFim.trim()}`);
 	lines.push(`data_compra: ${fields.dataCompra.trim()}`);
 	lines.push(...yamlList("tags", tags));
+	const cleanColecoes = Array.from(
+		new Set((fields.colecoes ?? []).map((c) => c.trim()).filter(Boolean))
+	);
+	if (cleanColecoes.length > 0) {
+		lines.push(...yamlList("colecoes", cleanColecoes));
+	}
 	if (fields.plataformas.length <= 1) {
 		lines.push(`plataforma: ${fields.plataformas[0] ? yamlScalar(fields.plataformas[0]) : ""}`);
 	} else {
@@ -459,6 +508,9 @@ export function buildNewGameMarkdown(fields: GameEditableFields, description?: s
 	}
 	lines.push(`favorito: ${fields.favorito ? "true" : "false"}`);
 	lines.push(`platinado: ${fields.platinado ? "true" : "false"}`);
+	if (fields.caderno) {
+		lines.push("caderno: true");
+	}
 	lines.push(`ultima_sessao: ${fields.ultimaSessao.trim()}`);
 	lines.push(`observacoes: ${fields.observacoes.trim() ? yamlScalar(fields.observacoes.trim()) : ""}`);
 	lines.push(`valor_jogo: ${fields.valorJogo === null ? "" : fields.valorJogo}`);
@@ -620,6 +672,8 @@ export function createEmptyEditableFields(): GameEditableFields {
 	return {
 		title: "",
 		franquia: "",
+		tipoEntrada: "",
+		jogoBase: "",
 		generos: [],
 		modo: "",
 		status: "Backlog",
@@ -649,9 +703,11 @@ export function createEmptyEditableFields(): GameEditableFields {
 		dataFim: "",
 		dataCompra: "",
 		tags: ["jogo"],
+		colecoes: [],
 		plataformas: [],
 		favorito: false,
 		platinado: false,
+		caderno: false,
 		ultimaSessao: "",
 		observacoes: "",
 		valorJogo: null,
