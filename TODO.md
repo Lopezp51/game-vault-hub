@@ -78,9 +78,9 @@ Pendências e próximas etapas planejadas para o projeto:
 - [x] Exibir painel editorial completo: Hero atmosférico + **Pódio GOTY pessoal (Top 3)**, 5 KPIs, **Linha do Tempo Mensal (Jan–Dez)** clicável (e evolução anual em *Todos*), gráficos de consoles e gêneros dominantes, **4 Recordes** (*Mais longo*, *Zere rápido*, *Melhor `R$/h`*, *Clássico mais antigo*), jogos em andamento (`ultima_sessao`) e compras do ano (`data_compra`).
 
 ## 13. Analytics v2 (`StatsPanel` — Custo-Benefício & Saúde do Backlog) — Zero Atrito
-- [ ] **Custo por Hora (`R$/h`):** ranking automático dos jogos com melhor custo-benefício (`valor_pago / tempo_jogado_horas`) e filtro/indicador de **Comprados não iniciados (`0h`)** (*Shame Pile*).
-- [ ] **Tamanho Real do Backlog em Horas:** somar `tempo_estimado_horas` (IGDB/RAWG) dos jogos em `Backlog` com quebra por duração (*curtos ≤10h*, *médios*, *longos*).
-- [ ] **Taxa de Conclusão vs. Drop:** métricas por gênero e família de console para visualizar padrões reais da coleção.
+- [x] **Custo por Hora (`R$/h`) & *Shame Pile*:** nova aba *Custo-Benefício* no `StatsPanel` com média global `R$/h`, Top 5 melhor retorno, card clicável de **Comprados não iniciados (`0h`)** com filtro dedicado (`onlyShamePile` / `💸 Comprados 0h`) e Top 5 comprados mais caros parados.
+- [x] **Tamanho Real do Backlog em Horas:** nova aba *Saúde do Backlog* somando `tempo_estimado_horas` (IGDB/RAWG), cobertura de estimativas, 3 faixas clicáveis (**Curtos ≤10h**, **Médios 11–30h**, **Longos >30h** com `estimatedBucket`) e sugestões **Zere Rápido** (Top 5 mais curtos).
+- [x] **Taxa de Conclusão vs. Drop & Padrões:** nova aba *Conclusão & Padrões* com taxa global (`Finalizados / (Finalizados + Dropados)`), barras clicáveis por gênero e família de console e histograma da curva das notas pessoais.
 
 ## 14. Caderno Vivo & Ponte com o Corpo `.md` ("Onde Parei", Diário & Templates Leves)
 - [ ] **Preview do corpo Markdown na ficha (`GameDetailModal`):** exibir seção discreta com o conteúdo escrito no corpo da nota `.md` (quando houver texto além do `# Título`), aproximando o Hub visual do ponto forte do Obsidian.
