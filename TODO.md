@@ -92,8 +92,13 @@ Pendências e próximas etapas planejadas para o projeto:
 - [x] **Vínculo opcional Jogo Base ↔ DLC / Expansão / Episódio (`franchiseAndDlc.ts`):** suporte a `tipo_entrada` (`dlc`, `expansao`, `episodio`) e `jogo_base: "[[Nota Base]]"` (omitidos em jogos normais), seletor pesquisável na aba *Plataformas & Dados*, painel **`EXPANSÕES & DLCs`** na ficha do jogo base com troca instantânea entre fichas, faixa clicável **`🧩 DLC de ← Jogo Base`** na DLC, configuração **`hideDlcsFromLibrary`** (padrão `true`) e chips **`🧩 Incluir DLCs` / `🧩 Só DLCs`** nos Filtros Avançados.
 
 ## 16. Listas Curadas / Prateleiras & GOTY (estilo Backloggd)
-- [ ] Criar suporte a **Listas / Prateleiras personalizadas** (ex.: *Top 10 da Vida*, *GOTY 2026*, *Para Zerar num Fim de Semana*, *Co-op*, *Clássicos da Infância*) via campo opcional `colecoes` (com suporte a ordem/ranking), separando curadoria afetiva de `#tags` técnicas.
-- [ ] Adicionar acesso rápido às listas na Biblioteca/Vitrine e gerenciador leve para adicionar/remover jogos e reordenar itens da lista.
+- [x] Criar suporte a **Listas / Prateleiras personalizadas** armazenadas como notas Markdown em `Listas/<Nome>.md` (`type: lista`, pasta configurável `listsFolder` + `[[wikilinks]]` ordenados com comentário curto opcional por posição) + sincronização automática e mínima do campo opcional `colecoes` no YAML dos jogos (`src/data/curatedLists.ts`, `gameWriter.ts`, `frontmatterNormalizer.ts` e 5 novas suítes em `tests/curatedLists.test.mjs`).
+- [x] Adicionar aba dedicada **`Listas`** (`Vitrine | Biblioteca | Listas`) com galeria em mosaico, 5 modelos prontos em 1 clique, modo **Ranking Ordenado** (medalhas `#1` ouro / `#2` prata / `#3` bronze) vs. **Prateleira Livre**, reordenação via **Drag & Drop** e `↑ / ↓`, faixa **"Minhas Listas & Rankings"** na Vitrine, botão rápido **`+ Lista`** na ficha do jogo e comando **`Abrir Listas Curadas`** na Command Palette.
+
+---
+
+## Ajustes & Polimentos Pontuais (Pós-Roadmap)
+- [x] **Atalhos rápidos de Nota Pessoal (0 a 10):** ampliados os botões rápidos de nota no modal de edição (`GameDetailModal`) e na Triagem Rápida (`QuickTriageModal`) para começar desde o **`1`** (`1, 2, 3, 4, 5, 6, 7, 7.5, 8, 8.5, 9, 9.5, 10`).
 
 ---
 
