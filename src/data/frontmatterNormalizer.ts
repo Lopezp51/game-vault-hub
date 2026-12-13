@@ -194,6 +194,7 @@ export function normalizeFrontmatterToGame(
 		dataFim,
 		dataCompra: parseDateString(fm.data_compra),
 		tags: parseStringArray(fm.tags),
+		colecoes: parseStringArray(fm.colecoes),
 		plataformas,
 		consoleFamilies,
 		favorito: parseBoolean(fm.favorito),
@@ -343,6 +344,13 @@ export function applyEditableFieldsToFrontmatter(
 		const tags = fields.tags.length > 0 ? fields.tags : ["jogo"];
 		fm.tags = tags;
 	}
+	if (fields.colecoes !== undefined) {
+		const clean = Array.from(
+			new Set(fields.colecoes.map((c) => c.trim()).filter(Boolean))
+		);
+		if (clean.length > 0) fm.colecoes = clean;
+		else delete fm.colecoes;
+	}
 	if (fields.plataformas !== undefined) {
 		if (fields.plataformas.length === 0) fm.plataforma = "";
 		else if (fields.plataformas.length === 1) fm.plataforma = fields.plataformas[0];
@@ -487,6 +495,12 @@ export function buildNewGameMarkdown(fields: GameEditableFields, description?: s
 	lines.push(`data_fim: ${fields.dataFim.trim()}`);
 	lines.push(`data_compra: ${fields.dataCompra.trim()}`);
 	lines.push(...yamlList("tags", tags));
+	const cleanColecoes = Array.from(
+		new Set((fields.colecoes ?? []).map((c) => c.trim()).filter(Boolean))
+	);
+	if (cleanColecoes.length > 0) {
+		lines.push(...yamlList("colecoes", cleanColecoes));
+	}
 	if (fields.plataformas.length <= 1) {
 		lines.push(`plataforma: ${fields.plataformas[0] ? yamlScalar(fields.plataformas[0]) : ""}`);
 	} else {
@@ -689,6 +703,7 @@ export function createEmptyEditableFields(): GameEditableFields {
 		dataFim: "",
 		dataCompra: "",
 		tags: ["jogo"],
+		colecoes: [],
 		plataformas: [],
 		favorito: false,
 		platinado: false,

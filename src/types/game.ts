@@ -21,6 +21,28 @@ export type MediaCategoryId = "games";
 export type EstimatedBucket = "short" | "medium" | "long";
 export type GameEntryType = "" | "dlc" | "expansao" | "episodio";
 export type DlcFilterMode = "default" | "include" | "only";
+export type HubTabId = "showcase" | "library" | "lists";
+
+export interface CuratedListItem {
+	linkTarget: string;
+	note: string;
+}
+
+export interface CuratedListDraft {
+	title: string;
+	descricao: string;
+	ranked: boolean;
+	icone: string;
+	destaque: boolean;
+	items: CuratedListItem[];
+}
+
+export interface CuratedListRecord extends CuratedListDraft {
+	filePath: string;
+	fileName: string;
+	updatedAt: string;
+	mtime: number;
+}
 
 export type SortOption =
 	| "title-asc"
@@ -69,6 +91,7 @@ export interface GameEditableFields {
 	dataFim: string;
 	dataCompra: string;
 	tags: string[];
+	colecoes: string[];
 	plataformas: string[];
 	favorito: boolean;
 	platinado: boolean;
@@ -114,6 +137,7 @@ export interface FilterState {
 	dev: string | null;
 	pub: string | null;
 	tag: string | null;
+	collection: string | null;
 	onlyFavorites: boolean;
 	onlyPlatinum: boolean;
 	onlyAlmostPlatinum: boolean;
@@ -142,6 +166,7 @@ export const DEFAULT_FILTER_STATE: FilterState = {
 	dev: null,
 	pub: null,
 	tag: null,
+	collection: null,
 	onlyFavorites: false,
 	onlyPlatinum: false,
 	onlyAlmostPlatinum: false,
@@ -175,6 +200,7 @@ export interface GameVaultSettings {
 	heroesFolder: string;
 	manualsFolder: string;
 	galleryFolder: string;
+	listsFolder: string;
 	indexAllTypeJogo: boolean;
 	accentColor: string;
 	openInShowcase: boolean;
@@ -218,6 +244,7 @@ export const DEFAULT_SETTINGS: GameVaultSettings = {
 	heroesFolder: "assets/heroes",
 	manualsFolder: "assets/manuals",
 	galleryFolder: "assets/gallery",
+	listsFolder: "Listas",
 	indexAllTypeJogo: true,
 	accentColor: "#e4a47e",
 	openInShowcase: true,

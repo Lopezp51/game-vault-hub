@@ -29,6 +29,7 @@ export function countActiveAdvancedFilters(filter: FilterState): number {
 	if (filter.estimatedBucket !== null) count++;
 	if (filter.minRating !== null) count++;
 	if (filter.dlcFilter !== "default") count++;
+	if (filter.collection) count++;
 	return count;
 }
 
@@ -87,6 +88,13 @@ export function matchesNonConsoleFilters(
 	if (filter.tag) {
 		const tagLower = filter.tag.toLowerCase();
 		if (!game.tags.some((t) => t.toLowerCase() === tagLower)) {
+			return false;
+		}
+	}
+
+	if (filter.collection) {
+		const collLower = filter.collection.trim().toLowerCase();
+		if (!game.colecoes.some((c) => c.trim().toLowerCase() === collLower)) {
 			return false;
 		}
 	}
