@@ -88,8 +88,8 @@ Pendências e próximas etapas planejadas para o projeto:
 - [x] **Templates opcionais em 1 clique & Canvas:** menu discreto inserindo de forma idempotente *Diário de Campanha*, *Múltiplas Zeradas (Runs)* e *Setup Técnico / Mods / Emulador*, além do botão **`+ Criar Canvas do jogo`** gerando `<Jogo> - Mapa.canvas` já linkado na nota.
 
 ## 15. Visão de Franquia / Saga & Hierarquia Jogo Base ↔ DLCs
-- [ ] **Cabeçalho de Saga / Franquia:** ao filtrar por uma franquia (ex.: *Metroid*, *Final Fantasy*, *GTA*), exibir barra de progresso (`X/Y zerados · N platinas · Xh totais`) e opção rápida de visualização em **ordem cronológica de lançamento** (`data_lançamento`).
-- [ ] **Vínculo opcional Jogo Base ↔ DLC / Expansão:** suporte a campos opcionais leves (`tipo_entrada: dlc` e `jogo_base`) para listar expansões agrupadas dentro da ficha do jogo principal e opção nas configurações/estatísticas de separar DLCs da contagem total de jogos zerados.
+- [x] **Cabeçalho de Saga / Franquia (`FranchiseBanner`):** ao filtrar por uma franquia (clicando na franquia no topo ou na sidebar do modal), exibe barra de progresso (`X/Y finalizados · %`, período, platinas, horas totais, nota média e contagem de DLCs), atalho 1-clique **Ordem Cronológica** (`release-asc`) e toggle rápido para revelar/ocultar DLCs da saga.
+- [x] **Vínculo opcional Jogo Base ↔ DLC / Expansão / Episódio (`franchiseAndDlc.ts`):** suporte a `tipo_entrada` (`dlc`, `expansao`, `episodio`) e `jogo_base: "[[Nota Base]]"` (omitidos em jogos normais), seletor pesquisável na aba *Plataformas & Dados*, painel **`EXPANSÕES & DLCs`** na ficha do jogo base com troca instantânea entre fichas, faixa clicável **`🧩 DLC de ← Jogo Base`** na DLC, configuração **`hideDlcsFromLibrary`** (padrão `true`) e chips **`🧩 Incluir DLCs` / `🧩 Só DLCs`** nos Filtros Avançados.
 
 ## 16. Listas Curadas / Prateleiras & GOTY (estilo Backloggd)
 - [ ] Criar suporte a **Listas / Prateleiras personalizadas** (ex.: *Top 10 da Vida*, *GOTY 2026*, *Para Zerar num Fim de Semana*, *Co-op*, *Clássicos da Infância*) via campo opcional `colecoes` (com suporte a ordem/ranking), separando curadoria afetiva de `#tags` técnicas.

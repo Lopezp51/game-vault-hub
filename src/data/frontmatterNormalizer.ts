@@ -1,5 +1,6 @@
 import type {
 	GameEditableFields,
+	GameEntryType,
 	GameRecord,
 	GameVaultSettings,
 } from "../types/game";
@@ -113,6 +114,17 @@ export function parseBoolean(value: unknown): boolean {
 	return false;
 }
 
+export function parseEntryType(value: unknown): GameEntryType {
+	const clean = parseCleanString(value)
+		.normalize("NFD")
+		.replace(/[\u0300-\u036f]/g, "")
+		.toLowerCase();
+	if (clean === "dlc") return "dlc";
+	if (clean === "expansao" || clean === "expansion") return "expansao";
+	if (clean === "episodio" || clean === "episode" || clean === "capitulo") return "episodio";
+	return "";
+}
+
 export function parseCleanString(value: unknown): string {
 	if (value === null || value === undefined) return "";
 	return String(value).trim();
@@ -148,6 +160,8 @@ export function normalizeFrontmatterToGame(
 		type: parseCleanString(fm.type) || "jogo",
 		title,
 		franquia: parseCleanString(fm.franquia),
+		tipoEntrada: parseEntryType(fm.tipo_entrada),
+		jogoBase: parseCleanString(fm.jogo_base),
 		generos: parseStringArray(fm.generos),
 		modo: parseCleanString(fm.modo),
 		status: parseCleanString(fm.status),
@@ -209,6 +223,16 @@ export function applyEditableFieldsToFrontmatter(
 
 	if (fields.title !== undefined) fm.title = fields.title.trim();
 	if (fields.franquia !== undefined) fm.franquia = fields.franquia.trim();
+	if (fields.tipoEntrada !== undefined) {
+		const te = parseEntryType(fields.tipoEntrada);
+		if (te) fm.tipo_entrada = te;
+		else delete fm.tipo_entrada;
+	}
+	if (fields.jogoBase !== undefined) {
+		const jb = fields.jogoBase.trim();
+		if (jb) fm.jogo_base = jb;
+		else delete fm.jogo_base;
+	}
 	if (fields.generos !== undefined) fm.generos = fields.generos;
 	if (fields.modo !== undefined) fm.modo = fields.modo.trim();
 	if (fields.status !== undefined) fm.status = fields.status.trim();
@@ -386,6 +410,12 @@ export function buildNewGameMarkdown(fields: GameEditableFields, description?: s
 	lines.push("type: jogo");
 	lines.push(`title: ${yamlScalar(fields.title.trim())}`);
 	lines.push(`franquia: ${fields.franquia.trim() ? yamlScalar(fields.franquia.trim()) : ""}`);
+	if (fields.tipoEntrada) {
+		lines.push(`tipo_entrada: ${yamlScalar(fields.tipoEntrada)}`);
+	}
+	if (fields.jogoBase.trim()) {
+		lines.push(`jogo_base: ${yamlScalar(fields.jogoBase.trim())}`);
+	}
 	lines.push(...yamlList("generos", fields.generos));
 	lines.push(`modo: ${fields.modo.trim() ? yamlScalar(fields.modo.trim()) : ""}`);
 	lines.push(`status: ${fields.status.trim() ? yamlScalar(fields.status.trim()) : ""}`);
@@ -628,6 +658,8 @@ export function createEmptyEditableFields(): GameEditableFields {
 	return {
 		title: "",
 		franquia: "",
+		tipoEntrada: "",
+		jogoBase: "",
 		generos: [],
 		modo: "",
 		status: "Backlog",

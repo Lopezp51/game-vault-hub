@@ -182,6 +182,20 @@ export const GeneralTab: React.FC<GeneralTabProps> = ({
 						/>
 					}
 				/>
+
+				<div className="gvh-st-divider" />
+
+				<SettingsRow
+					title="Ocultar DLCs e expansões da grade principal"
+					description="Mantém DLCs, expansões e episódios vinculados agrupados dentro da ficha do Jogo Base, sem inflar a grade principal, as estatísticas e a Retrospectiva. Você ainda pode revelá-los nos Filtros ou no banner de Franquia."
+					control={
+						<ToggleSwitch
+							checked={settings.hideDlcsFromLibrary}
+							ariaLabel="Ocultar DLCs e expansões da grade principal"
+							onChange={(val) => onUpdate({ hideDlcsFromLibrary: val }, true)}
+						/>
+					}
+				/>
 			</SettingsCard>
 
 			{/* Reset to Defaults Card (Lorebase danger section) */}
