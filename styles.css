@@ -11508,3 +11508,221 @@
 .gvh-an-comp-val small {
 	color: var(--text-muted);
 }
+
+/* ============================================================================
+   SECTION 14: LIVING NOTEBOOK & CAMPAIGN DIARY (.gvh-nb-*)
+   ============================================================================ */
+
+.gvh-nb-panel {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.gvh-nb-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+
+.gvh-nb-head .gvh-panel-label {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.gvh-nb-actions {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	flex-wrap: wrap;
+}
+
+.gvh-nb-primary-btn {
+	border-color: color-mix(in srgb, var(--gvh-accent) 45%, var(--gvh-border)) !important;
+	color: var(--gvh-accent) !important;
+}
+
+.gvh-nb-primary-btn.is-active {
+	background: color-mix(in srgb, var(--gvh-accent) 18%, var(--gvh-surface)) !important;
+	border-color: var(--gvh-accent) !important;
+}
+
+.gvh-nb-composer {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 11px 12px;
+	border-radius: 10px;
+	border: 1px solid color-mix(in srgb, var(--gvh-accent) 36%, var(--gvh-border));
+	background: var(--gvh-surface);
+}
+
+.gvh-nb-tag-row {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex-wrap: wrap;
+}
+
+.gvh-nb-input-row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.gvh-nb-input-row input {
+	flex: 1;
+	min-width: 0;
+}
+
+.gvh-nb-save-btn {
+	height: 32px !important;
+	font-size: 12px !important;
+	flex-shrink: 0;
+}
+
+.gvh-nb-session-check {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 11.5px;
+	color: var(--text-muted);
+	cursor: pointer;
+	user-select: none;
+}
+
+.gvh-nb-templates-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 8px;
+}
+
+@media (max-width: 720px) {
+	.gvh-nb-templates-grid {
+		grid-template-columns: 1fr;
+	}
+}
+
+.gvh-nb-tpl-card {
+	width: 100%;
+	height: auto !important;
+	padding: 9px 11px !important;
+	border-radius: 9px !important;
+	border: 1px solid var(--gvh-border) !important;
+	background: var(--gvh-surface) !important;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start !important;
+	gap: 2px;
+	text-align: left !important;
+	white-space: normal !important;
+	cursor: pointer !important;
+	box-shadow: none !important;
+	transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.gvh-nb-tpl-card:hover:not(:disabled) {
+	border-color: var(--gvh-accent-border) !important;
+	background: color-mix(in srgb, var(--gvh-accent) 8%, var(--gvh-surface)) !important;
+}
+
+.gvh-nb-tpl-card.is-canvas {
+	border-color: color-mix(in srgb, #a78bfa 35%, var(--gvh-border)) !important;
+}
+
+.gvh-nb-tpl-card strong {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	font-size: 12px;
+	color: var(--text-normal);
+}
+
+.gvh-nb-tpl-card span {
+	font-size: 11px;
+	color: var(--text-muted);
+	line-height: 1.35;
+}
+
+.gvh-nb-latest-strip {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+	flex-wrap: wrap;
+	padding: 8px 11px;
+	border-radius: 9px;
+	border-left: 3px solid var(--gvh-accent);
+	background: color-mix(in srgb, var(--gvh-accent) 10%, var(--gvh-surface));
+}
+
+.gvh-nb-latest-badge {
+	font-size: 11px;
+	font-weight: 800;
+	color: var(--gvh-accent);
+	flex-shrink: 0;
+}
+
+.gvh-nb-latest-text {
+	font-size: 12.5px;
+	color: var(--text-normal);
+	line-height: 1.4;
+}
+
+.gvh-nb-preview-wrap {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.gvh-nb-markdown {
+	padding: 10px 12px;
+	border-radius: 9px;
+	border: 1px solid var(--gvh-border);
+	background: var(--gvh-surface);
+	font-size: 12.5px;
+	line-height: 1.55;
+	color: var(--text-normal);
+	max-height: 240px;
+	overflow-y: auto;
+}
+
+.gvh-nb-markdown.is-expanded {
+	max-height: none;
+}
+
+.gvh-nb-markdown h2,
+.gvh-nb-markdown h3 {
+	margin: 10px 0 6px !important;
+	font-size: 13px !important;
+	color: var(--gvh-accent);
+}
+
+.gvh-nb-markdown h2:first-child,
+.gvh-nb-markdown h3:first-child {
+	margin-top: 0 !important;
+}
+
+.gvh-nb-markdown p,
+.gvh-nb-markdown ul,
+.gvh-nb-markdown ol {
+	margin: 0 0 6px !important;
+}
+
+.gvh-nb-markdown table {
+	width: 100%;
+	font-size: 11.5px;
+	border-collapse: collapse;
+}
+
+.gvh-nb-markdown th,
+.gvh-nb-markdown td {
+	padding: 4px 6px;
+	border: 1px solid var(--gvh-border);
+}
+
+.gvh-nb-expand-btn {
+	align-self: flex-start;
+}

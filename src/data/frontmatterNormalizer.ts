@@ -184,6 +184,7 @@ export function normalizeFrontmatterToGame(
 		consoleFamilies,
 		favorito: parseBoolean(fm.favorito),
 		platinado: parseBoolean(fm.platinado),
+		caderno: parseBoolean(fm.caderno),
 		ultimaSessao: parseDateString(fm.ultima_sessao),
 		observacoes: parseCleanString(fm.observacoes),
 		valorJogo: parseNullableNumber(fm.valor_jogo),
@@ -325,6 +326,10 @@ export function applyEditableFieldsToFrontmatter(
 	}
 	if (fields.favorito !== undefined) fm.favorito = fields.favorito;
 	if (fields.platinado !== undefined) fm.platinado = fields.platinado;
+	if (fields.caderno !== undefined) {
+		if (fields.caderno) fm.caderno = true;
+		else delete fm.caderno;
+	}
 	if (fields.ultimaSessao !== undefined) fm.ultima_sessao = fields.ultimaSessao.trim();
 	if (fields.observacoes !== undefined) fm.observacoes = fields.observacoes.trim();
 	if (fields.valorJogo !== undefined) fm.valor_jogo = fields.valorJogo === null ? "" : fields.valorJogo;
@@ -459,6 +464,9 @@ export function buildNewGameMarkdown(fields: GameEditableFields, description?: s
 	}
 	lines.push(`favorito: ${fields.favorito ? "true" : "false"}`);
 	lines.push(`platinado: ${fields.platinado ? "true" : "false"}`);
+	if (fields.caderno) {
+		lines.push("caderno: true");
+	}
 	lines.push(`ultima_sessao: ${fields.ultimaSessao.trim()}`);
 	lines.push(`observacoes: ${fields.observacoes.trim() ? yamlScalar(fields.observacoes.trim()) : ""}`);
 	lines.push(`valor_jogo: ${fields.valorJogo === null ? "" : fields.valorJogo}`);
@@ -652,6 +660,7 @@ export function createEmptyEditableFields(): GameEditableFields {
 		plataformas: [],
 		favorito: false,
 		platinado: false,
+		caderno: false,
 		ultimaSessao: "",
 		observacoes: "",
 		valorJogo: null,

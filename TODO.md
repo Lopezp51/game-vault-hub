@@ -83,9 +83,9 @@ Pendências e próximas etapas planejadas para o projeto:
 - [x] **Taxa de Conclusão vs. Drop & Padrões:** nova aba *Conclusão & Padrões* com taxa global (`Finalizados / (Finalizados + Dropados)`), barras clicáveis por gênero e família de console e histograma da curva das notas pessoais.
 
 ## 14. Caderno Vivo & Ponte com o Corpo `.md` ("Onde Parei", Diário & Templates Leves)
-- [ ] **Preview do corpo Markdown na ficha (`GameDetailModal`):** exibir seção discreta com o conteúdo escrito no corpo da nota `.md` (quando houver texto além do `# Título`), aproximando o Hub visual do ponto forte do Obsidian.
-- [ ] **Atalho `+ Nota de sessão / Onde parei`:** input rápido de 1 linha na ficha (especialmente útil em jogos `Jogando` / `Rejogando`) que anexa `- **YYYY-MM-DD:** ...` sob `## Diário de Campanha` no corpo `.md` sem sair do Hub.
-- [ ] **Templates opcionais em 1 clique no corpo `.md`:** botões leves na edição/nota para inserir blocos estruturados apenas nos jogos desejados (*Diário de Campanha*, *Múltiplas Zeradas / Runs*, *Setup Técnico / Mods / Emulador*) mantendo a Regra dos 10% (zero obrigatoriedade).
+- [x] **Preview do corpo Markdown na ficha (`GameNotebookPanel`):** ativável por nota via switch **`Ativar caderno`** (`caderno: true` no YAML, oculto por padrão para manter fichas comuns limpas), com renderização nativa via `MarkdownRenderer.render()` (omitindo duplicata de `## Minhas Observações` quando idêntica ao YAML, links `[[wikilink]]` clicáveis e botão expandir/recolher).
+- [x] **Atalho `+ Nota de sessão / Onde parei`:** composer inline direto na ficha com marcadores (`📍 Onde parei`, `📝 Sessão`, `🏆 Marco`), anexando `- **YYYY-MM-DD** · ...` sob `## Diário de Campanha` no `.md`, destaque fixo do último registro e opção (marcada por padrão) de atualizar `ultima_sessao` para hoje.
+- [x] **Templates opcionais em 1 clique & Canvas:** menu discreto inserindo de forma idempotente *Diário de Campanha*, *Múltiplas Zeradas (Runs)* e *Setup Técnico / Mods / Emulador*, além do botão **`+ Criar Canvas do jogo`** gerando `<Jogo> - Mapa.canvas` já linkado na nota.
 
 ## 15. Visão de Franquia / Saga & Hierarquia Jogo Base ↔ DLCs
 - [ ] **Cabeçalho de Saga / Franquia:** ao filtrar por uma franquia (ex.: *Metroid*, *Final Fantasy*, *GTA*), exibir barra de progresso (`X/Y zerados · N platinas · Xh totais`) e opção rápida de visualização em **ordem cronológica de lançamento** (`data_lançamento`).

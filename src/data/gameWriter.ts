@@ -15,6 +15,15 @@ import {
 	parseMediaEntry,
 	stripFileExtension,
 } from "./gameMedia";
+import {
+	appendCanvasLinkToMarkdown,
+	appendDiaryEntryToMarkdown,
+	buildInitialGameCanvasJson,
+	insertTemplateSection,
+	resolveGameCanvasPath,
+	type DiaryEntryInput,
+	type NotebookTemplateId,
+} from "./gameNotebook";
 
 export interface SaveLocalAssetOptions {
 	kind: "manual" | "screenshot" | "video";
@@ -295,6 +304,91 @@ export class GameWriterService {
 			await leaf.openFile(file);
 		}
 		return file;
+	}
+
+	async readGameNoteContent(filePath: string): Promise<string> {
+		const file = this.app.vault.getAbstractFileByPath(filePath);
+		if (!(file instanceof TFile)) return "";
+		return await this.app.vault.cachedRead(file);
+	}
+
+	async appendDiaryEntry(
+		filePath: string,
+		entry: DiaryEntryInput,
+		updateLastSession: boolean,
+		currentLastSession?: string
+	): Promise<string> {
+		const file = this.app.vault.getAbstractFileByPath(filePath);
+		if (!(file instanceof TFile)) {
+			throw new Error(`Nota não encontrada: ${filePath}`);
+		}
+		const updated = await this.app.vault.process(file, (content) =>
+			appendDiaryEntryToMarkdown(content, entry)
+		);
+		if (
+			updateLastSession &&
+			entry.date &&
+			(!currentLastSession || entry.date >= currentLastSession)
+		) {
+			await this.updateGame(filePath, { ultimaSessao: entry.date });
+			return await this.app.vault.cachedRead(file);
+		}
+		return updated;
+	}
+
+	async insertNotebookTemplate(
+		filePath: string,
+		templateId: NotebookTemplateId
+	): Promise<{ content: string; inserted: boolean; heading: string }> {
+		const file = this.app.vault.getAbstractFileByPath(filePath);
+		if (!(file instanceof TFile)) {
+			throw new Error(`Nota não encontrada: ${filePath}`);
+		}
+		let inserted = false;
+		let heading = "";
+		const updated = await this.app.vault.process(file, (content) => {
+			const res = insertTemplateSection(content, templateId);
+			inserted = res.inserted;
+			heading = res.heading;
+			return res.content;
+		});
+		return { content: updated, inserted, heading };
+	}
+
+	async createGameCanvas(
+		gameFilePath: string,
+		gameTitle: string
+	): Promise<{ canvasPath: string; content: string; created: boolean }> {
+		const gameFile = this.app.vault.getAbstractFileByPath(gameFilePath);
+		if (!(gameFile instanceof TFile)) {
+			throw new Error(`Nota não encontrada: ${gameFilePath}`);
+		}
+		const canvasPath = normalizePath(resolveGameCanvasPath(gameFilePath, gameTitle));
+		let canvasFile = this.app.vault.getAbstractFileByPath(canvasPath);
+		let created = false;
+
+		if (!(canvasFile instanceof TFile)) {
+			const lastSlash = canvasPath.lastIndexOf("/");
+			if (lastSlash > 0) {
+				await this.ensureFolderExists(canvasPath.slice(0, lastSlash));
+			}
+			canvasFile = await this.app.vault.create(
+				canvasPath,
+				buildInitialGameCanvasJson(gameTitle)
+			);
+			created = true;
+		}
+
+		const updatedNote = await this.app.vault.process(gameFile, (content) =>
+			appendCanvasLinkToMarkdown(content, canvasPath, gameTitle)
+		);
+
+		if (canvasFile instanceof TFile) {
+			const leaf = this.app.workspace.getLeaf("tab");
+			await leaf.openFile(canvasFile);
+		}
+
+		return { canvasPath, content: updatedNote, created };
 	}
 }
 
