@@ -26,7 +26,9 @@ import { GameDetailModal } from "./components/GameDetailModal";
 import { AddGameModal } from "./components/AddGameModal";
 import { QuickTriageModal } from "./components/QuickTriageModal";
 import { AnnualWrappedModal } from "./components/AnnualWrappedModal";
+import { FranchiseBanner } from "./components/FranchiseBanner";
 import type { TriagePresetId } from "../data/quickTriage";
+import { computeFranchiseSummary, isDlcEntry } from "../data/franchiseAndDlc";
 import { ListChecksIcon } from "./icons/ConsoleIcons";
 import { getFamilyDef } from "../data/consoles";
 import type { SteamSingleSyncResult } from "../data/steamSyncService";
@@ -152,22 +154,41 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 		}
 	}, [externalWrappedTrigger]);
 
-	const filteredGames = useMemo(() => applyFiltersAndSort(games, filter), [games, filter]);
-	const familyCounts = useMemo(() => computeFamilyCounts(games, filter), [games, filter]);
-	const subConsoleCounts = useMemo(
-		() => computeSubConsoleCounts(games, filter, filter.family),
-		[games, filter]
+	const hideDlcs = settings.hideDlcsFromLibrary;
+	const filteredGames = useMemo(
+		() => applyFiltersAndSort(games, filter, hideDlcs),
+		[games, filter, hideDlcs]
 	);
-	const decadeCounts = useMemo(() => computeDecadeCounts(games, filter), [games, filter]);
+	const familyCounts = useMemo(
+		() => computeFamilyCounts(games, filter, hideDlcs),
+		[games, filter, hideDlcs]
+	);
+	const subConsoleCounts = useMemo(
+		() => computeSubConsoleCounts(games, filter, filter.family, hideDlcs),
+		[games, filter, hideDlcs]
+	);
+	const decadeCounts = useMemo(
+		() => computeDecadeCounts(games, filter, hideDlcs),
+		[games, filter, hideDlcs]
+	);
 	const finishedYearCounts = useMemo(
-		() => computeFinishedYearCounts(games, filter),
-		[games, filter]
+		() => computeFinishedYearCounts(games, filter, hideDlcs),
+		[games, filter, hideDlcs]
 	);
 	const stats = useMemo(() => computeCollectionStats(filteredGames), [filteredGames]);
 	const analytics = useMemo(
 		() => computeCollectionAnalytics(filteredGames),
 		[filteredGames]
 	);
+	const wrappedGamesPool = useMemo(
+		() => (hideDlcs ? games.filter((g) => !isDlcEntry(g)) : games),
+		[games, hideDlcs]
+	);
+	const activeFranchiseSummary = useMemo(() => {
+		if (!filter.franquia) return null;
+		const excludeDlcs = hideDlcs && filter.dlcFilter === "default";
+		return computeFranchiseSummary(filter.franquia, games, excludeDlcs);
+	}, [filter.franquia, filter.dlcFilter, games, hideDlcs]);
 
 	const availableGenres = useMemo(() => {
 		const set = new Set<string>();
@@ -367,6 +388,29 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 				/>
 			)}
 
+			{activeFranchiseSummary && !showShowcase && (
+				<FranchiseBanner
+					summary={activeFranchiseSummary}
+					isChronological={filter.sort === "release-asc"}
+					includingDlcs={filter.dlcFilter === "include" || !hideDlcs}
+					onToggleChronological={() =>
+						setFilter((prev) => ({
+							...prev,
+							sort: prev.sort === "release-asc" ? "title-asc" : "release-asc",
+						}))
+					}
+					onToggleIncludeDlcs={() =>
+						setFilter((prev) => ({
+							...prev,
+							dlcFilter: prev.dlcFilter === "include" ? "default" : "include",
+						}))
+					}
+					onClearFranchise={() =>
+						setFilter((prev) => ({ ...prev, franquia: null, dlcFilter: "default" }))
+					}
+				/>
+			)}
+
 			{filter.family === "unassigned" && unassignedCount > 0 && (
 				<div className="gvh-triage-banner">
 					<div className="gvh-triage-banner-copy">
@@ -423,9 +467,11 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 				<GameDetailModal
 					key={activeDetailGame.filePath + ":" + detailInitialTab}
 					game={activeDetailGame}
+					allGames={games}
 					initialTab={detailInitialTab}
 					settings={settings}
 					onClose={() => setActiveDetailPath(null)}
+					onSwitchGame={(target) => handleOpenDetail(target, "geral")}
 					onSave={onSaveGame}
 					onDownloadMedia={onDownloadMedia}
 					onOpenNote={onOpenNote}
@@ -468,7 +514,7 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 
 			{showWrappedModal && (
 				<AnnualWrappedModal
-					games={games}
+					games={wrappedGamesPool}
 					onClose={() => setShowWrappedModal(false)}
 					onOpenGame={(g) => {
 						setShowWrappedModal(false);

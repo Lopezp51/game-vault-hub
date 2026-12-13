@@ -3,6 +3,7 @@ import { CONSOLE_FAMILIES, getFamilyDef, isLiveServiceGame } from "./consoles";
 import { UNKNOWN_DECADE } from "./frontmatterNormalizer";
 import { isAlmostPlatinumGame } from "./steamSync";
 import { classifyEstimatedBucket, isShamePileGame } from "./collectionAnalytics";
+import { matchesDlcVisibility } from "./franchiseAndDlc";
 
 function normalizeSearchText(text: string): string {
 	return text
@@ -27,10 +28,19 @@ export function countActiveAdvancedFilters(filter: FilterState): number {
 	if (filter.onlyShamePile) count++;
 	if (filter.estimatedBucket !== null) count++;
 	if (filter.minRating !== null) count++;
+	if (filter.dlcFilter !== "default") count++;
 	return count;
 }
 
-export function matchesNonConsoleFilters(game: GameRecord, filter: FilterState): boolean {
+export function matchesNonConsoleFilters(
+	game: GameRecord,
+	filter: FilterState,
+	hideDlcsFromLibrary = false
+): boolean {
+	if (!matchesDlcVisibility(game, filter.dlcFilter, hideDlcsFromLibrary)) {
+		return false;
+	}
+
 	if (filter.decade && game.decade !== filter.decade) {
 		return false;
 	}
@@ -140,9 +150,15 @@ export function matchesConsoleFilter(game: GameRecord, filter: FilterState): boo
 	return true;
 }
 
-export function applyFiltersAndSort(games: GameRecord[], filter: FilterState): GameRecord[] {
+export function applyFiltersAndSort(
+	games: GameRecord[],
+	filter: FilterState,
+	hideDlcsFromLibrary = false
+): GameRecord[] {
 	const filtered = games.filter(
-		(g) => matchesConsoleFilter(g, filter) && matchesNonConsoleFilters(g, filter)
+		(g) =>
+			matchesConsoleFilter(g, filter) &&
+			matchesNonConsoleFilters(g, filter, hideDlcsFromLibrary)
 	);
 
 	const sorted = [...filtered];
@@ -212,7 +228,8 @@ export function applyFiltersAndSort(games: GameRecord[], filter: FilterState): G
 
 export function computeFamilyCounts(
 	games: GameRecord[],
-	filter: FilterState
+	filter: FilterState,
+	hideDlcsFromLibrary = false
 ): Record<ConsoleFamilyId, number> {
 	const counts: Record<ConsoleFamilyId, number> = {
 		all: 0,
@@ -228,7 +245,7 @@ export function computeFamilyCounts(
 	};
 
 	for (const game of games) {
-		if (!matchesNonConsoleFilters(game, filter)) continue;
+		if (!matchesNonConsoleFilters(game, filter, hideDlcsFromLibrary)) continue;
 		counts.all++;
 		for (const fam of game.consoleFamilies) {
 			counts[fam] = (counts[fam] ?? 0) + 1;
@@ -240,7 +257,8 @@ export function computeFamilyCounts(
 export function computeSubConsoleCounts(
 	games: GameRecord[],
 	filter: FilterState,
-	family: ConsoleFamilyId
+	family: ConsoleFamilyId,
+	hideDlcsFromLibrary = false
 ): Record<string, number> {
 	const counts: Record<string, number> = {};
 	const famDef = getFamilyDef(family);
@@ -248,7 +266,7 @@ export function computeSubConsoleCounts(
 		counts[c] = 0;
 	}
 	for (const game of games) {
-		if (!matchesNonConsoleFilters(game, filter)) continue;
+		if (!matchesNonConsoleFilters(game, filter, hideDlcsFromLibrary)) continue;
 		if (!game.consoleFamilies.includes(family)) continue;
 		for (const p of game.plataformas) {
 			if (famDef.consoles.includes(p)) {
@@ -264,12 +282,19 @@ export interface DecadeCount {
 	count: number;
 }
 
-export function computeDecadeCounts(games: GameRecord[], filter: FilterState): DecadeCount[] {
+export function computeDecadeCounts(
+	games: GameRecord[],
+	filter: FilterState,
+	hideDlcsFromLibrary = false
+): DecadeCount[] {
 	const withoutDecade: FilterState = { ...filter, decade: null };
 	const map = new Map<string, number>();
 
 	for (const g of games) {
-		if (!matchesConsoleFilter(g, withoutDecade) || !matchesNonConsoleFilters(g, withoutDecade)) {
+		if (
+			!matchesConsoleFilter(g, withoutDecade) ||
+			!matchesNonConsoleFilters(g, withoutDecade, hideDlcsFromLibrary)
+		) {
 			continue;
 		}
 		map.set(g.decade, (map.get(g.decade) ?? 0) + 1);
@@ -291,14 +316,18 @@ export interface FinishedYearCount {
 
 export function computeFinishedYearCounts(
 	games: GameRecord[],
-	filter: FilterState
+	filter: FilterState,
+	hideDlcsFromLibrary = false
 ): FinishedYearCount[] {
 	const withoutYear: FilterState = { ...filter, finishedYear: null };
 	const map = new Map<number, number>();
 
 	for (const g of games) {
 		if (g.finishedYear === null) continue;
-		if (!matchesConsoleFilter(g, withoutYear) || !matchesNonConsoleFilters(g, withoutYear)) {
+		if (
+			!matchesConsoleFilter(g, withoutYear) ||
+			!matchesNonConsoleFilters(g, withoutYear, hideDlcsFromLibrary)
+		) {
 			continue;
 		}
 		map.set(g.finishedYear, (map.get(g.finishedYear) ?? 0) + 1);

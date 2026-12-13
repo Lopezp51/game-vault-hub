@@ -274,6 +274,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 													onlyShortGames: false,
 													onlyShamePile: false,
 													estimatedBucket: null,
+													dlcFilter: "default",
 													minRating: null,
 												}))
 											}
@@ -484,6 +485,34 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 												{bucketLabel}
 											</button>
 										))}
+										{settings.hideDlcsFromLibrary && (
+											<button
+												type="button"
+												className={`gvh-chip ${filter.dlcFilter === "include" ? "is-active" : ""}`}
+												onClick={() =>
+													onChangeFilter((prev) => ({
+														...prev,
+														dlcFilter: prev.dlcFilter === "include" ? "default" : "include",
+													}))
+												}
+												title="Mostrar DLCs e expansões junto com os jogos principais"
+											>
+												🧩 Incluir DLCs
+											</button>
+										)}
+										<button
+											type="button"
+											className={`gvh-chip ${filter.dlcFilter === "only" ? "is-active" : ""}`}
+											onClick={() =>
+												onChangeFilter((prev) => ({
+													...prev,
+													dlcFilter: prev.dlcFilter === "only" ? "default" : "only",
+												}))
+											}
+											title="Exibir apenas notas marcadas como DLC, Expansão ou Episódio"
+										>
+											🧩 Só DLCs
+										</button>
 										{[6, 7, 8, 9].map((r) => (
 											<button
 												key={r}
@@ -1100,6 +1129,16 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 								: filter.estimatedBucket === "medium"
 									? "Médios 11–30h"
 									: "Longos >30h"}{" "}
+							<XIcon size={11} />
+						</button>
+					)}
+					{filter.dlcFilter !== "default" && (
+						<button
+							type="button"
+							className="gvh-active-tag-chip"
+							onClick={() => onChangeFilter((prev) => ({ ...prev, dlcFilter: "default" }))}
+						>
+							🧩 {filter.dlcFilter === "only" ? "Só DLCs" : "Incluindo DLCs"}{" "}
 							<XIcon size={11} />
 						</button>
 					)}

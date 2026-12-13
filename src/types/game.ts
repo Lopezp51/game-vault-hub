@@ -19,6 +19,8 @@ export type GridSizingMode = "width" | "columns";
 export type SettingsTabId = "general" | "cards" | "library" | "integrations" | "data" | "about";
 export type MediaCategoryId = "games";
 export type EstimatedBucket = "short" | "medium" | "long";
+export type GameEntryType = "" | "dlc" | "expansao" | "episodio";
+export type DlcFilterMode = "default" | "include" | "only";
 
 export type SortOption =
 	| "title-asc"
@@ -36,6 +38,8 @@ export type SortOption =
 export interface GameEditableFields {
 	title: string;
 	franquia: string;
+	tipoEntrada: GameEntryType;
+	jogoBase: string;
 	generos: string[];
 	modo: string;
 	status: string;
@@ -119,6 +123,7 @@ export interface FilterState {
 	onlyShortGames: boolean;
 	onlyShamePile: boolean;
 	estimatedBucket: EstimatedBucket | null;
+	dlcFilter: DlcFilterMode;
 	minRating: number | null;
 	sort: SortOption;
 }
@@ -146,6 +151,7 @@ export const DEFAULT_FILTER_STATE: FilterState = {
 	onlyShortGames: false,
 	onlyShamePile: false,
 	estimatedBucket: null,
+	dlcFilter: "default",
 	minRating: null,
 	sort: "title-asc",
 };
@@ -181,6 +187,7 @@ export interface GameVaultSettings {
 	cardBorderRadius: number;
 	cardClickAction: CardClickAction;
 	hideEmptySubConsoles: boolean;
+	hideDlcsFromLibrary: boolean;
 	showStatusBadge: boolean;
 	showRatingBadge: boolean;
 	showPlatformBadge: boolean;
@@ -223,6 +230,7 @@ export const DEFAULT_SETTINGS: GameVaultSettings = {
 	cardBorderRadius: 13,
 	cardClickAction: "modal",
 	hideEmptySubConsoles: true,
+	hideDlcsFromLibrary: true,
 	showStatusBadge: true,
 	showRatingBadge: true,
 	showPlatformBadge: true,
