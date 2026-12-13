@@ -11,6 +11,7 @@ import {
 	StatusIcon,
 	ZapIcon,
 } from "../icons/ConsoleIcons";
+import { PlatinumRibbon } from "./PlatinumRibbon";
 
 type StatsTabId = "overview" | "value" | "backlog" | "completion";
 
@@ -119,8 +120,10 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
 							</strong>
 						</div>
 						<div className="gvh-kpi">
-							<span className="gvh-kpi-label">🏆 Platinados</span>
-							<strong className="gvh-kpi-value" style={{ color: "#facc15" }}>
+							<span className="gvh-kpi-label">
+								<PlatinumRibbon size={13} /> Platinados
+							</span>
+							<strong className="gvh-kpi-value" style={{ color: "#38bdf8" }}>
 								{stats.platinumCount}
 							</strong>
 						</div>

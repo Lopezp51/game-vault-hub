@@ -32,6 +32,7 @@ import {
 	TagIcon,
 	XIcon,
 } from "../icons/ConsoleIcons";
+import { PlatinumRibbon } from "./PlatinumRibbon";
 
 interface FilterBarProps {
 	filter: FilterState;
@@ -403,11 +404,12 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 										<button
 											type="button"
 											className={`gvh-chip ${filter.onlyPlatinum ? "is-active" : ""}`}
+											style={filter.onlyPlatinum ? { borderColor: "#38bdf8" } : undefined}
 											onClick={() =>
 												onChangeFilter((prev) => ({ ...prev, onlyPlatinum: !prev.onlyPlatinum }))
 											}
 										>
-											🏆 Platinados
+											<PlatinumRibbon size={14} /> Platinados
 										</button>
 										<button
 											type="button"

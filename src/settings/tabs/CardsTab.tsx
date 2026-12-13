@@ -419,7 +419,7 @@ export const CardsTab: React.FC<CardsTabProps> = ({ settings, games, onUpdate })
 						<div className="gvh-st-divider" />
 						<SettingsRow
 							title="Badge de Platina / 100%"
-							description="Mostra o troféu dourado nos jogos platinados."
+							description="Mostra a medalha azul animada (estilo Steam Replay) nos jogos platinados."
 							control={
 								<ToggleSwitch
 									checked={settings.showPlatinumBadge}

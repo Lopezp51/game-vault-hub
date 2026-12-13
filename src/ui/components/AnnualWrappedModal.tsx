@@ -21,10 +21,10 @@ import {
 	SparklesIcon,
 	StarIcon,
 	StatusIcon,
-	TrophyIcon,
 	XIcon,
 	ZapIcon,
 } from "../icons/ConsoleIcons";
+import { PlatinumRibbon, ribbonStaggerFromKey } from "./PlatinumRibbon";
 
 interface AnnualWrappedModalProps {
 	games: GameRecord[];
@@ -380,8 +380,12 @@ export const AnnualWrappedModal: React.FC<AnnualWrappedModalProps> = ({
 																<StarIcon size={10} /> {game.nota}
 															</span>
 															{game.platinado && (
-																<span className="is-plat">
-																	<TrophyIcon size={10} />
+																<span className="is-plat" title="Platinado">
+																	<PlatinumRibbon
+																		size={15}
+																		animated
+																		stagger={ribbonStaggerFromKey(game.filePath)}
+																	/>
 																</span>
 															)}
 															{game.favorito && (
@@ -408,9 +412,15 @@ export const AnnualWrappedModal: React.FC<AnnualWrappedModalProps> = ({
 								{report.kpis.finishedCount}
 							</strong>
 							<small>
-								{report.kpis.platinumCount > 0
-									? `🏆 ${report.kpis.platinumCount} ${report.kpis.platinumCount === 1 ? "platina" : "platinas"}`
-									: "Sem platinas no período"}
+								{report.kpis.platinumCount > 0 ? (
+									<>
+										<PlatinumRibbon size={13} />{" "}
+										{report.kpis.platinumCount}{" "}
+										{report.kpis.platinumCount === 1 ? "platina" : "platinas"}
+									</>
+								) : (
+									"Sem platinas no período"
+								)}
 							</small>
 						</div>
 
@@ -638,7 +648,11 @@ export const AnnualWrappedModal: React.FC<AnnualWrappedModalProps> = ({
 																				className="gvh-wrap-mini-plat"
 																				title="Platinado"
 																			>
-																				<TrophyIcon size={10} />
+																				<PlatinumRibbon
+																					size={15}
+																					animated
+																					stagger={ribbonStaggerFromKey(g.filePath)}
+																				/>
 																			</span>
 																		)}
 																		{g.nota !== null && (

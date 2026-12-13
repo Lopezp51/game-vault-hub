@@ -7,9 +7,9 @@ import {
 	LayersIcon,
 	StarIcon,
 	TagIcon,
-	TrophyIcon,
 	XIcon,
 } from "../icons/ConsoleIcons";
+import { PlatinumRibbon } from "./PlatinumRibbon";
 
 interface FranchiseBannerProps {
 	summary: FranchiseSummary;
@@ -73,7 +73,7 @@ export const FranchiseBanner: React.FC<FranchiseBannerProps> = ({
 					<div className="gvh-saga-stats">
 						{summary.platinumCount > 0 && (
 							<div className="gvh-saga-stat">
-								<TrophyIcon size={13} className="gvh-saga-ic-plat" />
+								<PlatinumRibbon size={15} />
 								<span>
 									<strong>{summary.platinumCount}</strong>{" "}
 									{summary.platinumCount === 1 ? "platina" : "platinas"}
