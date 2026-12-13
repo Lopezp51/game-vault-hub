@@ -272,6 +272,8 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 													onlyMissingCover: false,
 													onlyMissingRating: false,
 													onlyShortGames: false,
+													onlyShamePile: false,
+													estimatedBucket: null,
 													minRating: null,
 												}))
 											}
@@ -448,6 +450,40 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 										>
 											⏱️ Curtos (≤15h)
 										</button>
+										<button
+											type="button"
+											className={`gvh-chip ${filter.onlyShamePile ? "is-active" : ""}`}
+											onClick={() =>
+												onChangeFilter((prev) => ({
+													...prev,
+													onlyShamePile: !prev.onlyShamePile,
+												}))
+											}
+											title="Jogos com valor pago registrado mas 0h jogadas"
+										>
+											💸 Comprados 0h
+										</button>
+										{(
+											[
+												["short", "⏱️ Curtos ≤10h"],
+												["medium", "⏱️ Médios 11–30h"],
+												["long", "⏱️ Longos >30h"],
+											] as const
+										).map(([bucketId, bucketLabel]) => (
+											<button
+												key={bucketId}
+												type="button"
+												className={`gvh-chip ${filter.estimatedBucket === bucketId ? "is-active" : ""}`}
+												onClick={() =>
+													onChangeFilter((prev) => ({
+														...prev,
+														estimatedBucket: prev.estimatedBucket === bucketId ? null : bucketId,
+													}))
+												}
+											>
+												{bucketLabel}
+											</button>
+										))}
 										{[6, 7, 8, 9].map((r) => (
 											<button
 												key={r}
@@ -1041,6 +1077,30 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 							onClick={() => onChangeFilter((prev) => ({ ...prev, onlyLiveService: false }))}
 						>
 							♾️ Live Service <XIcon size={11} />
+						</button>
+					)}
+					{filter.onlyShamePile && (
+						<button
+							type="button"
+							className="gvh-active-tag-chip"
+							onClick={() => onChangeFilter((prev) => ({ ...prev, onlyShamePile: false }))}
+						>
+							💸 Comprados 0h <XIcon size={11} />
+						</button>
+					)}
+					{filter.estimatedBucket && (
+						<button
+							type="button"
+							className="gvh-active-tag-chip"
+							onClick={() => onChangeFilter((prev) => ({ ...prev, estimatedBucket: null }))}
+						>
+							⏱️{" "}
+							{filter.estimatedBucket === "short"
+								? "Curtos ≤10h"
+								: filter.estimatedBucket === "medium"
+									? "Médios 11–30h"
+									: "Longos >30h"}{" "}
+							<XIcon size={11} />
 						</button>
 					)}
 					{filter.franquia && (

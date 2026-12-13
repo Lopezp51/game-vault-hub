@@ -495,6 +495,14 @@ export const BookmarkIcon: React.FC<IconProps> = ({ size = 13, className }) => (
 	</svg>
 );
 
+export const ArchiveBoxIcon: React.FC<IconProps> = ({ size = 13, className }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" className={className}>
+		<rect x="3" y="4" width="18" height="4" rx="1" />
+		<path d="M5 8v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8" />
+		<line x1="10" y1="13" x2="14" y2="13" />
+	</svg>
+);
+
 export const RepeatIcon: React.FC<IconProps> = ({ size = 13, className }) => (
 	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" className={className}>
 		<polyline points="17 2 21 6 17 10" />
@@ -608,6 +616,9 @@ export const StatusIcon: React.FC<{
 			break;
 		case "backlog":
 			icon = <BookmarkIcon size={size} />;
+			break;
+		case "biblioteca":
+			icon = <ArchiveBoxIcon size={size} />;
 			break;
 		case "live service":
 			icon = <InfinityIcon size={size} />;

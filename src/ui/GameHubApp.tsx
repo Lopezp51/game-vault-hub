@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import type {
 	ConsoleFamilyId,
+	EstimatedBucket,
 	FilterState,
 	GameEditableFields,
 	GameRecord,
@@ -16,6 +17,7 @@ import {
 	computeFinishedYearCounts,
 	computeSubConsoleCounts,
 } from "../data/filterAndSort";
+import { computeCollectionAnalytics } from "../data/collectionAnalytics";
 import { FilterBar } from "./components/FilterBar";
 import { GameGrid } from "./components/GameGrid";
 import { ShowcaseView } from "./components/ShowcaseView";
@@ -136,6 +138,10 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 		[games, filter]
 	);
 	const stats = useMemo(() => computeCollectionStats(filteredGames), [filteredGames]);
+	const analytics = useMemo(
+		() => computeCollectionAnalytics(filteredGames),
+		[filteredGames]
+	);
 
 	const availableGenres = useMemo(() => {
 		const set = new Set<string>();
@@ -286,21 +292,51 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 			{showStats && (
 				<StatsPanel
 					stats={stats}
-					onFilterFamily={(fam: ConsoleFamilyId) =>
-						setFilter((prev) => ({ ...prev, family: fam, subConsole: null }))
-					}
-					onFilterMissingCovers={() =>
-						setFilter((prev) => ({ ...prev, onlyMissingCover: !prev.onlyMissingCover }))
-					}
-					onFilterMissingRatings={() =>
-						setFilter((prev) => ({ ...prev, onlyMissingRating: !prev.onlyMissingRating }))
-					}
-					onFilterStatus={(st) =>
+					analytics={analytics}
+					activeEstimatedBucket={filter.estimatedBucket}
+					activeShamePile={filter.onlyShamePile}
+					onFilterFamily={(fam: ConsoleFamilyId) => {
+						setFilter((prev) => ({ ...prev, family: fam, subConsole: null }));
+						setShowShowcase(false);
+					}}
+					onFilterMissingCovers={() => {
+						setFilter((prev) => ({ ...prev, onlyMissingCover: !prev.onlyMissingCover }));
+						setShowShowcase(false);
+					}}
+					onFilterMissingRatings={() => {
+						setFilter((prev) => ({ ...prev, onlyMissingRating: !prev.onlyMissingRating }));
+						setShowShowcase(false);
+					}}
+					onFilterStatus={(st) => {
 						setFilter((prev) => ({
 							...prev,
 							statuses: prev.statuses.includes(st) ? [] : [st],
-						}))
-					}
+						}));
+						setShowShowcase(false);
+					}}
+					onFilterShamePile={() => {
+						setFilter((prev) => ({
+							...prev,
+							onlyShamePile: !prev.onlyShamePile,
+						}));
+						setShowShowcase(false);
+					}}
+					onFilterBacklogBucket={(bucket: EstimatedBucket | null) => {
+						setFilter((prev) =>
+							bucket === null || prev.estimatedBucket === bucket
+								? { ...prev, estimatedBucket: null, statuses: [] }
+								: { ...prev, statuses: ["Backlog"], estimatedBucket: bucket }
+						);
+						setShowShowcase(false);
+					}}
+					onFilterGenre={(genre: string) => {
+						setFilter((prev) => ({
+							...prev,
+							genres: prev.genres.includes(genre) ? [] : [genre],
+						}));
+						setShowShowcase(false);
+					}}
+					onOpenGame={(g) => handleOpenDetail(g, "geral")}
 					onOpenWrapped={() => setShowWrappedModal(true)}
 				/>
 			)}
