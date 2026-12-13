@@ -86,5 +86,7 @@ test("reconhece Live Service tanto em status quanto em modo", () => {
 	assert.equal(consoles.isLiveServiceGame({ status: "live service", modo: "" }), true);
 	assert.equal(consoles.isLiveServiceGame({ status: "Jogando", modo: "Singleplayer" }), false);
 	assert.equal(consoles.isLiveServiceGame({}), false);
+	assert.ok(consoles.GAME_STATUSES.some((s) => s.value === "Biblioteca"));
+	assert.equal(consoles.getStatusDef("Biblioteca").color, "#94a3b8");
 });
 

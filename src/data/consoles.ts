@@ -101,6 +101,7 @@ export const GAME_STATUSES: StatusDef[] = [
 	{ value: "Jogando", label: "Jogando", color: "#4ade80" },
 	{ value: "Finalizado", label: "Finalizado", color: "#60a5fa" },
 	{ value: "Backlog", label: "Backlog", color: "#e4a47e" },
+	{ value: "Biblioteca", label: "Biblioteca", color: "#94a3b8" },
 	{ value: LIVE_SERVICE_VALUE, label: "Live Service", color: "#2dd4bf" },
 	{ value: "Rejogando", label: "Rejogando", color: "#38bdf8" },
 	{ value: "Rejogar", label: "Rejogar", color: "#a78bfa" },
