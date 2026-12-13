@@ -17,8 +17,8 @@ import {
 	InfinityIcon,
 	StarIcon,
 	StatusIcon,
-	TrophyIcon,
 } from "../icons/ConsoleIcons";
+import { PlatinumRibbon, ribbonStaggerFromKey } from "./PlatinumRibbon";
 
 interface GameCardProps {
 	game: GameRecord;
@@ -104,7 +104,13 @@ export const GameCard: React.FC<GameCardProps> = ({
 							</span>
 						)}
 						{showFavBadge && game.favorito && <HeartIcon size={12} className="gvh-icon-fav" />}
-						{showPlatBadge && game.platinado && <TrophyIcon size={12} className="gvh-icon-plat" />}
+						{showPlatBadge && game.platinado && (
+							<PlatinumRibbon
+								size={16}
+								animated
+								stagger={ribbonStaggerFromKey(game.filePath)}
+							/>
+						)}
 					</div>
 					<div className="gvh-list-sub">
 						{game.franquia && <span>{game.franquia}</span>}
@@ -236,7 +242,12 @@ export const GameCard: React.FC<GameCardProps> = ({
 						)}
 						{showPlatBadge && game.platinado && (
 							<span className="gvh-highlight-pill is-plat" title="Platinado">
-								<TrophyIcon size={11} /> Platinado
+								<PlatinumRibbon
+									size={15}
+									animated
+									stagger={ribbonStaggerFromKey(game.filePath)}
+								/>{" "}
+								Platinado
 							</span>
 						)}
 						{showFavBadge && game.favorito && (
@@ -315,7 +326,11 @@ export const GameCard: React.FC<GameCardProps> = ({
 							<div className="gvh-card-flags-row">
 								{showPlatBadge && game.platinado && (
 									<span className="gvh-card-flag-pill is-plat" title="Platinado">
-										<TrophyIcon size={11} />
+										<PlatinumRibbon
+											size={15}
+											animated
+											stagger={ribbonStaggerFromKey(game.filePath)}
+										/>
 										<span>Platina</span>
 									</span>
 								)}

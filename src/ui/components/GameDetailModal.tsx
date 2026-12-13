@@ -86,6 +86,7 @@ import { GalleryLightbox, type GalleryLightboxItem } from "./GalleryLightbox";
 import { ManualGalleryEditorTab } from "./ManualGalleryEditorTab";
 import { LocalVideoThumb } from "./LocalVideoThumb";
 import { GameNotebookPanel } from "./GameNotebookPanel";
+import { PlatinumRibbon } from "./PlatinumRibbon";
 import {
 	GAME_ENTRY_TYPE_OPTIONS,
 	formatBaseGameWikilink,
@@ -1369,7 +1370,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 							/* LOCKED DISPLAY MODE: Always shows Favorite & Platinum status seals (lit vs muted) */
 							<div className="gvh-studio-panel gvh-display-badges-panel">
 								<div className={`gvh-display-seal ${form.platinado ? "is-plat" : "is-inactive"}`}>
-									<TrophyIcon size={16} />
+									<PlatinumRibbon size={28} animated={form.platinado} muted={!form.platinado} />
 									<div>
 										<strong>{form.platinado ? "Platinado" : "Não platinado"}</strong>
 										<span>{form.platinado ? "100% concluído" : "Conquista pendente"}</span>
@@ -1463,9 +1464,10 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 										onClick={() => setForm((p) => ({ ...p, platinado: !p.platinado }))}
 									>
 										<span className="gvh-switch-label">
-											<TrophyIcon
-												size={14}
-												className={form.platinado ? "gvh-icon-plat" : ""}
+											<PlatinumRibbon
+												size={18}
+												animated={form.platinado}
+												muted={!form.platinado}
 											/>
 											Platinado
 										</span>
@@ -1649,7 +1651,11 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 										<div className={`gvh-studio-panel gvh-ach-progress-panel ${toneClass}`}>
 											<div className="gvh-ach-progress-head">
 												<span className="gvh-ach-progress-title">
-													<TrophyIcon size={13} />
+													{pct >= 100 ? (
+														<PlatinumRibbon size={17} animated />
+													) : (
+														<TrophyIcon size={13} />
+													)}
 													<span>CONQUISTAS STEAM</span>
 													{pct >= 80 && pct < 100 && (
 														<span className="gvh-ach-almost-pill">Quase platinado</span>
