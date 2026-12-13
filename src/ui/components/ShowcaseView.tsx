@@ -29,6 +29,7 @@ import {
 	StatusIcon,
 	TrophyIcon,
 } from "../icons/ConsoleIcons";
+import { PlatinumRibbon, ribbonStaggerFromKey } from "./PlatinumRibbon";
 
 interface ShowcaseViewProps {
 	games: GameRecord[];
@@ -278,7 +279,11 @@ const BentoRankCard: React.FC<BentoRankCardProps> = ({
 					{isNoArt && <MissingCoverCta onClick={() => onOpenDetail(game, "midia")} compact={!isLead} />}
 					{game.platinado && (
 						<span className="gvh-card-flag-pill is-plat" title="Platinado">
-							<TrophyIcon size={10} />
+							<PlatinumRibbon
+								size={15}
+								animated
+								stagger={ribbonStaggerFromKey(game.filePath)}
+							/>
 						</span>
 					)}
 					{game.favorito && (
@@ -377,7 +382,11 @@ const HallOfFameCard: React.FC<HallCardProps> = ({ game, settings, onOpenDetail 
 				<div className="gvh-hall-seals">
 					{game.platinado && (
 						<span className="gvh-hall-seal is-plat" title="Platinado">
-							<TrophyIcon size={10} />
+							<PlatinumRibbon
+								size={16}
+								animated
+								stagger={ribbonStaggerFromKey(game.filePath)}
+							/>
 						</span>
 					)}
 					{game.favorito && (
@@ -687,8 +696,8 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 								onClick={() => onJumpToLibrary({ onlyPlatinum: true })}
 							>
 								<span>Platinas</span>
-								<strong style={{ color: "#facc15" }}>{stats.platinumCount}</strong>
-								<small>🏆 {stats.favoritesCount} favoritos</small>
+								<strong style={{ color: "#38bdf8" }}>{stats.platinumCount}</strong>
+								<small>❤️ {stats.favoritesCount} favoritos</small>
 							</button>
 						</div>
 					</div>
@@ -1007,7 +1016,11 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 													)}
 													{game.platinado && (
 														<span className="gvh-home-timeline-flag is-plat" title="Platinado">
-															<TrophyIcon size={11} />
+															<PlatinumRibbon
+																size={15}
+																animated
+																stagger={ribbonStaggerFromKey(game.filePath)}
+															/>
 														</span>
 													)}
 													{game.favorito && (
@@ -1345,7 +1358,7 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 										setHallExpanded(false);
 									}}
 								>
-									<TrophyIcon size={11} /> Platinas ({stats.platinumCount})
+									<PlatinumRibbon size={14} /> Platinas ({stats.platinumCount})
 								</button>
 							</div>
 							<button
@@ -1379,7 +1392,7 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 							className="gvh-hall-stat"
 							onClick={() => onJumpToLibrary({ onlyPlatinum: true, sort: "rating-desc" })}
 						>
-							<strong style={{ color: "#facc15" }}>{stats.platinumCount}</strong>
+							<strong style={{ color: "#38bdf8" }}>{stats.platinumCount}</strong>
 							<span>Platinas</span>
 						</button>
 						<div className="gvh-hall-stat is-static">

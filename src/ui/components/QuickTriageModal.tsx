@@ -36,10 +36,10 @@ import {
 	SearchIcon,
 	StarIcon,
 	StatusIcon,
-	TrophyIcon,
 	XIcon,
 	ZapIcon,
 } from "../icons/ConsoleIcons";
+import { PlatinumRibbon } from "./PlatinumRibbon";
 
 interface QuickTriageModalProps {
 	allGames: GameRecord[];
@@ -900,7 +900,11 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 														)
 													}
 												>
-													<TrophyIcon size={11} /> Platinado
+													<PlatinumRibbon
+													size={14}
+													muted={!currentGame.platinado}
+												/>{" "}
+												Platinado
 												</button>
 											</div>
 										</div>
