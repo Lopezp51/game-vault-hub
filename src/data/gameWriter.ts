@@ -273,5 +273,28 @@ export class GameWriterService {
 		const leaf = this.app.workspace.getLeaf(newTab ? "tab" : false);
 		await leaf.openFile(file);
 	}
+
+	async saveWrappedNote(filePath: string, content: string, openAfter = true): Promise<TFile> {
+		const normalized = normalizePath(filePath);
+		const lastSlash = normalized.lastIndexOf("/");
+		if (lastSlash > 0) {
+			await this.ensureFolderExists(normalized.slice(0, lastSlash));
+		}
+
+		const existing = this.app.vault.getAbstractFileByPath(normalized);
+		let file: TFile;
+		if (existing instanceof TFile) {
+			await this.app.vault.modify(existing, content);
+			file = existing;
+		} else {
+			file = await this.app.vault.create(normalized, content);
+		}
+
+		if (openAfter) {
+			const leaf = this.app.workspace.getLeaf("tab");
+			await leaf.openFile(file);
+		}
+		return file;
+	}
 }
 

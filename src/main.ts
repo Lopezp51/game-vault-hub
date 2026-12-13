@@ -71,6 +71,15 @@ export default class GameVaultHubPlugin extends Plugin {
 			},
 		});
 
+		this.addCommand({
+			id: "open-annual-wrapped",
+			name: "Abrir Retrospectiva Anual (Gaming Wrapped)",
+			callback: async () => {
+				const view = await this.activateHubView();
+				view?.triggerWrappedModal();
+			},
+		});
+
 		this.addSettingTab(new GameVaultSettingTab(this.app, this));
 
 		// Register reactive Vault & MetadataCache listeners after workspace is ready

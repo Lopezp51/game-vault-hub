@@ -23,6 +23,7 @@ import { StatsPanel } from "./components/StatsPanel";
 import { GameDetailModal } from "./components/GameDetailModal";
 import { AddGameModal } from "./components/AddGameModal";
 import { QuickTriageModal } from "./components/QuickTriageModal";
+import { AnnualWrappedModal } from "./components/AnnualWrappedModal";
 import type { TriagePresetId } from "../data/quickTriage";
 import { ListChecksIcon } from "./icons/ConsoleIcons";
 import { getFamilyDef } from "../data/consoles";
@@ -34,6 +35,7 @@ export interface GameHubAppProps {
 	settings: GameVaultSettings;
 	externalAddTrigger: number;
 	externalTriageTrigger: number;
+	externalWrappedTrigger: number;
 	onSaveGame: (filePath: string, fields: Partial<GameEditableFields>) => Promise<void>;
 	onBatchSaveGames: (
 		updates: Array<{ filePath: string; fields: Partial<GameEditableFields> }>
@@ -60,6 +62,7 @@ export interface GameHubAppProps {
 	resolveMediaUrl: (mediaRef: string, sourcePath: string) => string | null;
 	onSaveLocalAsset: (buffer: ArrayBuffer, options: SaveLocalAssetOptions) => Promise<string>;
 	onOpenVaultFile: (mediaRef: string, sourcePath: string) => Promise<boolean>;
+	onSaveWrappedNote: (filePath: string, content: string) => Promise<void>;
 }
 
 export const GameHubApp: React.FC<GameHubAppProps> = ({
@@ -67,6 +70,7 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 	settings,
 	externalAddTrigger,
 	externalTriageTrigger,
+	externalWrappedTrigger,
 	onSaveGame,
 	onBatchSaveGames,
 	onCreateGame,
@@ -79,6 +83,7 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 	resolveMediaUrl,
 	onSaveLocalAsset,
 	onOpenVaultFile,
+	onSaveWrappedNote,
 }) => {
 	const [filter, setFilter] = useState<FilterState>(DEFAULT_FILTER_STATE);
 	const [viewMode, setViewMode] = useState<ViewMode>(settings.defaultViewMode);
@@ -90,6 +95,7 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 	const [showAddModal, setShowAddModal] = useState(false);
 	const [showTriageModal, setShowTriageModal] = useState(false);
 	const [triageInitialPreset, setTriageInitialPreset] = useState<TriagePresetId>("unassigned");
+	const [showWrappedModal, setShowWrappedModal] = useState(false);
 
 	useEffect(() => {
 		setViewMode(settings.defaultViewMode);
@@ -111,6 +117,12 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 			setShowTriageModal(true);
 		}
 	}, [externalTriageTrigger]);
+
+	useEffect(() => {
+		if (externalWrappedTrigger > 0) {
+			setShowWrappedModal(true);
+		}
+	}, [externalWrappedTrigger]);
 
 	const filteredGames = useMemo(() => applyFiltersAndSort(games, filter), [games, filter]);
 	const familyCounts = useMemo(() => computeFamilyCounts(games, filter), [games, filter]);
@@ -252,6 +264,7 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 				onToggleStats={() => setShowStats((s) => !s)}
 				onOpenAddModal={() => setShowAddModal(true)}
 				onOpenTriage={() => handleOpenTriage()}
+				onOpenWrapped={() => setShowWrappedModal(true)}
 				unassignedCount={unassignedCount}
 				onOpenSettings={onOpenSettings}
 				steamConfigured={steamConfigured}
@@ -288,6 +301,7 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 							statuses: prev.statuses.includes(st) ? [] : [st],
 						}))
 					}
+					onOpenWrapped={() => setShowWrappedModal(true)}
 				/>
 			)}
 
@@ -382,6 +396,18 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 						setShowTriageModal(false);
 						handleOpenDetail(g, "geral");
 					}}
+				/>
+			)}
+
+			{showWrappedModal && (
+				<AnnualWrappedModal
+					games={games}
+					onClose={() => setShowWrappedModal(false)}
+					onOpenGame={(g) => {
+						setShowWrappedModal(false);
+						handleOpenDetail(g, "geral");
+					}}
+					onSaveWrappedNote={onSaveWrappedNote}
 				/>
 			)}
 		</div>
