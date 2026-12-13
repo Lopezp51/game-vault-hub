@@ -18,6 +18,7 @@ export type SettingsLayoutMode = "tabs" | "list";
 export type GridSizingMode = "width" | "columns";
 export type SettingsTabId = "general" | "cards" | "library" | "integrations" | "data" | "about";
 export type MediaCategoryId = "games";
+export type EstimatedBucket = "short" | "medium" | "long";
 
 export type SortOption =
 	| "title-asc"
@@ -115,6 +116,8 @@ export interface FilterState {
 	onlyMissingCover: boolean;
 	onlyMissingRating: boolean;
 	onlyShortGames: boolean;
+	onlyShamePile: boolean;
+	estimatedBucket: EstimatedBucket | null;
 	minRating: number | null;
 	sort: SortOption;
 }
@@ -140,6 +143,8 @@ export const DEFAULT_FILTER_STATE: FilterState = {
 	onlyMissingCover: false,
 	onlyMissingRating: false,
 	onlyShortGames: false,
+	onlyShamePile: false,
+	estimatedBucket: null,
 	minRating: null,
 	sort: "title-asc",
 };

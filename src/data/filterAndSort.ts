@@ -2,6 +2,7 @@ import type { ConsoleFamilyId, FilterState, GameRecord } from "../types/game";
 import { CONSOLE_FAMILIES, getFamilyDef, isLiveServiceGame } from "./consoles";
 import { UNKNOWN_DECADE } from "./frontmatterNormalizer";
 import { isAlmostPlatinumGame } from "./steamSync";
+import { classifyEstimatedBucket, isShamePileGame } from "./collectionAnalytics";
 
 function normalizeSearchText(text: string): string {
 	return text
@@ -23,6 +24,8 @@ export function countActiveAdvancedFilters(filter: FilterState): number {
 	if (filter.onlyMissingCover) count++;
 	if (filter.onlyMissingRating) count++;
 	if (filter.onlyShortGames) count++;
+	if (filter.onlyShamePile) count++;
+	if (filter.estimatedBucket !== null) count++;
 	if (filter.minRating !== null) count++;
 	return count;
 }
@@ -86,6 +89,12 @@ export function matchesNonConsoleFilters(game: GameRecord, filter: FilterState):
 	if (filter.onlyMissingRating && game.nota !== null) return false;
 	if (filter.onlyShortGames) {
 		if (game.tempoEstimadoHoras === null || game.tempoEstimadoHoras <= 0 || game.tempoEstimadoHoras > 15) {
+			return false;
+		}
+	}
+	if (filter.onlyShamePile && !isShamePileGame(game)) return false;
+	if (filter.estimatedBucket !== null) {
+		if (classifyEstimatedBucket(game.tempoEstimadoHoras) !== filter.estimatedBucket) {
 			return false;
 		}
 	}
