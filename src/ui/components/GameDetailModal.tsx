@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Notice } from "obsidian";
 import type {
+	CuratedListRecord,
 	FilterState,
 	GameEditableFields,
 	GameRecord,
@@ -66,8 +67,10 @@ import {
 	HeartIcon,
 	ImageIcon,
 	InfinityIcon,
+	LayersIcon,
 	LinkIcon,
 	PlayIcon,
+	PlusIcon,
 	RefreshIcon,
 	SearchIcon,
 	StarIcon,
@@ -91,14 +94,25 @@ import {
 	isDlcEntry,
 	resolveBaseGame,
 } from "../../data/franchiseAndDlc";
+import { isGameInCuratedList } from "../../data/curatedLists";
 
 interface GameDetailModalProps {
 	game: GameRecord;
 	allGames: GameRecord[];
+	curatedLists: CuratedListRecord[];
 	initialTab?: "geral" | "midia";
 	settings: GameVaultSettings;
 	onClose: () => void;
 	onSwitchGame: (game: GameRecord) => void;
+	onToggleGameInList: (
+		listFilePath: string,
+		game: GameRecord
+	) => Promise<{ list: CuratedListRecord; included: boolean }>;
+	onQuickCreateListWithGame: (
+		title: string,
+		game: GameRecord
+	) => Promise<CuratedListRecord>;
+	onOpenCuratedList: (filePath: string) => void;
 	onSave: (filePath: string, fields: Partial<GameEditableFields>) => Promise<void>;
 	onDownloadMedia: (
 		filePath: string,
@@ -173,6 +187,7 @@ function toEditable(game: GameRecord): GameEditableFields {
 		dataFim: game.dataFim,
 		dataCompra: game.dataCompra,
 		tags: [...game.tags],
+		colecoes: [...game.colecoes],
 		plataformas: [...game.plataformas],
 		favorito: game.favorito,
 		platinado: game.platinado,
@@ -228,10 +243,14 @@ function formatBRL(value: number): string {
 export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 	game,
 	allGames,
+	curatedLists,
 	initialTab = "geral",
 	settings,
 	onClose,
 	onSwitchGame,
+	onToggleGameInList,
+	onQuickCreateListWithGame,
+	onOpenCuratedList,
 	onSave,
 	onDownloadMedia,
 	onOpenNote,
@@ -263,6 +282,9 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 	const [devText, setDevText] = useState(game.dev.join(", "));
 	const [pubText, setPubText] = useState(game.pub.join(", "));
 	const [baseGameQuery, setBaseGameQuery] = useState("");
+	const [showListPopover, setShowListPopover] = useState(false);
+	const [quickListTitle, setQuickListTitle] = useState("");
+	const [listBusy, setListBusy] = useState(false);
 
 	// SteamGridDB media tab state
 	const [sgdbKind, setSgdbKind] = useState<"cover" | "hero">("cover");
@@ -302,6 +324,8 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 	useEffect(() => {
 		setShowAllGallery(false);
 		setBaseGameQuery("");
+		setShowListPopover(false);
+		setQuickListTitle("");
 		setConfirmTrash(false);
 		setShowManualReader(false);
 		setLightboxIndex(null);
@@ -329,6 +353,39 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 		[form.jogoBase, game.filePath, allGames]
 	);
 	const linkedDlcs = useMemo(() => getDlcsForBaseGame(game, allGames), [game, allGames]);
+	const matchingCuratedLists = useMemo(
+		() => curatedLists.filter((list) => isGameInCuratedList(list, game)),
+		[curatedLists, game]
+	);
+	const handleToggleList = async (listFilePath: string) => {
+		setListBusy(true);
+		try {
+			const res = await onToggleGameInList(listFilePath, game);
+			new Notice(
+				res.included
+					? `Adicionado à lista "${res.list.title}".`
+					: `Removido da lista "${res.list.title}".`
+			);
+		} catch (err) {
+			new Notice(err instanceof Error ? err.message : "Erro ao atualizar lista.");
+		} finally {
+			setListBusy(false);
+		}
+	};
+	const handleQuickCreateList = async () => {
+		const clean = quickListTitle.trim();
+		if (!clean) return;
+		setListBusy(true);
+		try {
+			const created = await onQuickCreateListWithGame(clean, game);
+			setQuickListTitle("");
+			new Notice(`Lista "${created.title}" criada com "${game.title}"!`);
+		} catch (err) {
+			new Notice(err instanceof Error ? err.message : "Erro ao criar lista.");
+		} finally {
+			setListBusy(false);
+		}
+	};
 	const finishedDlcsCount = useMemo(
 		() => linkedDlcs.filter((d) => d.status.toLowerCase() === "finalizado").length,
 		[linkedDlcs]
@@ -1062,15 +1119,105 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 
 							<div className="gvh-studio-top-actions">
 								{!isEditing ? (
-									<button
-										type="button"
-										className="gvh-add-btn"
-										onClick={() => enterEditMode("geral")}
-										title="Destrancar campos para editar este jogo"
-									>
-										<EditIcon size={14} />
-										<span>Editar</span>
-									</button>
+									<>
+										<div className="gvh-list-modal-anchor">
+											<button
+												type="button"
+												className={`gvh-secondary-btn gvh-top-glass-btn ${showListPopover || matchingCuratedLists.length > 0 ? "is-active" : ""}`}
+												onClick={() => setShowListPopover((v) => !v)}
+												title="Adicionar ou remover este jogo de suas Listas Curadas"
+											>
+												<LayersIcon size={13} />
+												<span>
+													{matchingCuratedLists.length > 0
+														? `Listas (${matchingCuratedLists.length})`
+														: "+ Lista"}
+												</span>
+											</button>
+
+											{showListPopover && (
+												<div className="gvh-list-quick-popover">
+													<div className="gvh-list-quick-head">
+														<span>Adicionar às Listas</span>
+														<button
+															type="button"
+															className="gvh-list-quick-close"
+															onClick={() => setShowListPopover(false)}
+															aria-label="Fechar"
+														>
+															<XIcon size={12} />
+														</button>
+													</div>
+
+													{curatedLists.length > 0 ? (
+														<div className="gvh-list-quick-items">
+															{curatedLists.map((list) => {
+																const checked = isGameInCuratedList(list, game);
+																return (
+																	<button
+																		key={list.filePath}
+																		type="button"
+																		className={`gvh-list-quick-row ${checked ? "is-checked" : ""}`}
+																		disabled={listBusy}
+																		onClick={() => void handleToggleList(list.filePath)}
+																	>
+																		<span className="gvh-list-quick-check">
+																			{checked ? "✓" : ""}
+																		</span>
+																		<span className="gvh-list-quick-name">
+																			{list.icone || "🏆"} {list.title}
+																		</span>
+																		<span className="gvh-list-quick-cnt">
+																			{list.items.length}
+																		</span>
+																	</button>
+																);
+															})}
+														</div>
+													) : (
+														<div className="gvh-list-quick-empty">
+															Nenhuma lista criada ainda. Crie a primeira abaixo!
+														</div>
+													)}
+
+													<div className="gvh-list-quick-create">
+														<input
+															type="text"
+															placeholder="Nova lista (ex.: Top 10)..."
+															value={quickListTitle}
+															disabled={listBusy}
+															onChange={(e) => setQuickListTitle(e.target.value)}
+															onKeyDown={(e) => {
+																if (e.key === "Enter") {
+																	e.preventDefault();
+																	void handleQuickCreateList();
+																}
+															}}
+														/>
+														<button
+															type="button"
+															className="gvh-add-btn gvh-list-quick-create-btn"
+															disabled={listBusy || !quickListTitle.trim()}
+															onClick={() => void handleQuickCreateList()}
+															title="Criar lista já contendo este jogo"
+														>
+															<PlusIcon size={12} />
+														</button>
+													</div>
+												</div>
+											)}
+										</div>
+
+										<button
+											type="button"
+											className="gvh-add-btn"
+											onClick={() => enterEditMode("geral")}
+											title="Destrancar campos para editar este jogo"
+										>
+											<EditIcon size={14} />
+											<span>Editar</span>
+										</button>
+									</>
 								) : (
 									<>
 										<button
@@ -2061,7 +2208,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 													</div>
 
 													<div className="gvh-chip-group">
-														{[5, 6, 7, 7.5, 8, 8.5, 9, 9.5, 10].map((v) => (
+														{[1, 2, 3, 4, 5, 6, 7, 7.5, 8, 8.5, 9, 9.5, 10].map((v) => (
 															<button
 																key={v}
 																type="button"
@@ -2887,6 +3034,44 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 										Preencha franquia ou estúdios em <em>Plataformas & Dados</em>.
 									</span>
 								)}
+							</div>
+						)}
+
+						{/* Curated Lists Panel (clickable chips linking straight to the List) */}
+						{(matchingCuratedLists.length > 0 || form.colecoes.length > 0) && (
+							<div className="gvh-studio-panel">
+								<div className="gvh-panel-label">LISTAS CURADAS</div>
+								<div className="gvh-chip-group">
+									{matchingCuratedLists.map((list) => (
+										<button
+											key={list.filePath}
+											type="button"
+											className="gvh-chip gvh-filter-link-chip"
+											onClick={() => onOpenCuratedList(list.filePath)}
+											title={`Abrir lista "${list.title}"`}
+										>
+											{list.icone || "🏆"} {list.title}
+										</button>
+									))}
+									{form.colecoes
+										.filter(
+											(c) =>
+												!matchingCuratedLists.some(
+													(l) => l.title.trim().toLowerCase() === c.trim().toLowerCase()
+												)
+										)
+										.map((c) => (
+											<button
+												key={c}
+												type="button"
+												className="gvh-chip gvh-filter-link-chip"
+												onClick={() => onQuickFilter({ collection: c })}
+												title={`Filtrar jogos na coleção "${c}"`}
+											>
+												📚 {c}
+											</button>
+										))}
+								</div>
 							</div>
 						)}
 

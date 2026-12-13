@@ -1,7 +1,13 @@
 import React, { useEffect, useMemo, useState } from "react";
-import type { FilterState, GameRecord, GameVaultSettings } from "../../types/game";
+import type {
+	CuratedListRecord,
+	FilterState,
+	GameRecord,
+	GameVaultSettings,
+} from "../../types/game";
 import type { CollectionStats } from "../../data/filterAndSort";
 import { buildShowcaseData } from "../../data/showcase";
+import { computeCuratedListStats, resolveCuratedListEntries } from "../../data/curatedLists";
 import {
 	getFamilyDef,
 	getMetacriticColor,
@@ -26,11 +32,15 @@ import {
 
 interface ShowcaseViewProps {
 	games: GameRecord[];
+	allGames: GameRecord[];
+	lists: CuratedListRecord[];
 	stats: CollectionStats;
 	settings: GameVaultSettings;
 	activeScopeLabel: string | null;
 	onOpenDetail: (game: GameRecord, initialTab?: "geral" | "midia") => void;
 	onJumpToLibrary: (patch?: Partial<FilterState>) => void;
+	onOpenList: (filePath: string) => void;
+	onOpenListsTab: () => void;
 }
 
 function formatShortIsoPt(iso: string): string {
@@ -433,8 +443,12 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 	stats,
 	settings,
 	activeScopeLabel,
+	allGames,
+	lists,
 	onOpenDetail,
 	onJumpToLibrary,
+	onOpenList,
+	onOpenListsTab,
 }) => {
 	const showcase = useMemo(() => buildShowcaseData(games, 18), [games]);
 	const [spotlightIndex, setSpotlightIndex] = useState(0);
@@ -477,6 +491,14 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 			return b.tempoJogadoHoras - a.tempoJogadoHoras;
 		});
 	}, [games, hallFilter]);
+
+	const showcaseLists = useMemo(() => {
+		if (!lists || lists.length === 0) return [];
+		return lists.slice(0, 4).map((list) => {
+			const entries = resolveCuratedListEntries(list.items, allGames);
+			return { list, stats: computeCuratedListStats(entries) };
+		});
+	}, [lists, allGames]);
 
 	if (games.length === 0) {
 		return (
@@ -1202,6 +1224,77 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 							</div>
 						</div>
 					)}
+				</section>
+			)}
+
+			{/* 5b. Minhas Listas & Rankings (rendered only when at least 1 curated list exists) */}
+			{showcaseLists.length > 0 && (
+				<section className="gvh-home-section">
+					<div className="gvh-shelf-header">
+						<div className="gvh-shelf-title-wrap">
+							<span className="gvh-section-icon is-gold">
+								<SparklesIcon size={15} />
+							</span>
+							<h3>Minhas Listas &amp; Rankings</h3>
+							<span className="gvh-shelf-sub">
+								Prateleiras curadas e rankings pessoais
+							</span>
+						</div>
+						<button
+							type="button"
+							className="gvh-link-btn"
+							onClick={onOpenListsTab}
+						>
+							Ver todas ({lists.length}) →
+						</button>
+					</div>
+
+					<div className="gvh-list-showcase-grid">
+						{showcaseLists.map(({ list, stats: lStats }) => (
+							<button
+								key={list.filePath}
+								type="button"
+								className="gvh-list-showcase-card"
+								onClick={() => onOpenList(list.filePath)}
+							>
+								<div className="gvh-list-showcase-mosaic">
+									{lStats.mosaicCovers.length > 0 ? (
+										<div
+											className={`gvh-list-mosaic-grid is-count-${Math.min(4, lStats.mosaicCovers.length)}`}
+										>
+											{lStats.mosaicCovers.map((url, idx) => (
+												<img key={idx} src={url} alt="" loading="lazy" />
+											))}
+										</div>
+									) : (
+										<div className="gvh-list-mosaic-empty">
+											<span>{list.icone || "🏆"}</span>
+										</div>
+									)}
+									<div className="gvh-list-card-mosaic-scrim" />
+									<span className={`gvh-list-mode-badge gvh-list-showcase-badge ${list.ranked ? "is-ranked" : ""}`}>
+										{list.ranked ? "🏆 Ranking" : "📚 Prateleira"}
+									</span>
+								</div>
+								<div className="gvh-list-showcase-body">
+									<strong className="gvh-list-showcase-title">
+										<span>{list.icone || "🏆"}</span> {list.title}
+									</strong>
+									<div className="gvh-list-showcase-meta">
+										<span>
+											{lStats.totalItems}{" "}
+											{lStats.totalItems === 1 ? "jogo" : "jogos"}
+										</span>
+										{lStats.averageRating !== null && (
+											<span style={{ color: getRatingColor(lStats.averageRating) }}>
+												★ {lStats.averageRating}
+											</span>
+										)}
+									</div>
+								</div>
+							</button>
+						))}
+					</div>
 				</section>
 			)}
 

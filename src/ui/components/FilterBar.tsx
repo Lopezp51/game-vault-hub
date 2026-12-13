@@ -3,6 +3,7 @@ import type {
 	ConsoleFamilyId,
 	FilterState,
 	GameVaultSettings,
+	HubTabId,
 	SortOption,
 	ViewMode,
 } from "../../types/game";
@@ -17,6 +18,7 @@ import {
 	GridIcon,
 	HomeIcon,
 	HorizontalCardsIcon,
+	LayersIcon,
 	ListChecksIcon,
 	ListIcon,
 	PlusIcon,
@@ -37,8 +39,9 @@ interface FilterBarProps {
 	onResetAll: () => void;
 	viewMode: ViewMode;
 	onChangeViewMode: (mode: ViewMode) => void;
-	showShowcase: boolean;
-	onChangeShowShowcase: (show: boolean) => void;
+	activeTab: HubTabId;
+	onChangeActiveTab: (tab: HubTabId) => void;
+	listsCount: number;
 	showStats: boolean;
 	onToggleStats: () => void;
 	onOpenAddModal: () => void;
@@ -83,8 +86,9 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 	onResetAll,
 	viewMode,
 	onChangeViewMode,
-	showShowcase,
-	onChangeShowShowcase,
+	activeTab,
+	onChangeActiveTab,
+	listsCount,
 	showStats,
 	onToggleStats,
 	onOpenAddModal,
@@ -207,14 +211,14 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 			{/* Row 1: Top Navigation, Filters & Utility Toolbar */}
 			<div className="gvh-toolbar">
 				<div className="gvh-toolbar-left">
-					{/* Primary Navigation: Vitrine | Biblioteca */}
+					{/* Primary Navigation: Vitrine | Biblioteca | Listas */}
 					<div className="gvh-nav-segmented" role="tablist" aria-label="Modo principal do Hub">
 						<button
 							type="button"
 							role="tab"
-							aria-selected={showShowcase}
-							className={`gvh-nav-tab ${showShowcase ? "is-active" : ""}`}
-							onClick={() => onChangeShowShowcase(true)}
+							aria-selected={activeTab === "showcase"}
+							className={`gvh-nav-tab ${activeTab === "showcase" ? "is-active" : ""}`}
+							onClick={() => onChangeActiveTab("showcase")}
 							title="Abrir Vitrine inicial (estilo Steam)"
 						>
 							<HomeIcon size={15} />
@@ -223,20 +227,36 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 						<button
 							type="button"
 							role="tab"
-							aria-selected={!showShowcase}
-							className={`gvh-nav-tab ${!showShowcase ? "is-active" : ""}`}
-							onClick={() => onChangeShowShowcase(false)}
+							aria-selected={activeTab === "library"}
+							className={`gvh-nav-tab ${activeTab === "library" ? "is-active" : ""}`}
+							onClick={() => onChangeActiveTab("library")}
 							title="Abrir Biblioteca completa"
 						>
 							<GridIcon size={15} />
 							<span>Biblioteca</span>
 						</button>
+						<button
+							type="button"
+							role="tab"
+							aria-selected={activeTab === "lists"}
+							className={`gvh-nav-tab ${activeTab === "lists" ? "is-active" : ""}`}
+							onClick={() => onChangeActiveTab("lists")}
+							title="Abrir Listas Curadas, Prateleiras e Rankings (GOTY / Top 10)"
+						>
+							<LayersIcon size={15} />
+							<span>Listas</span>
+							{listsCount > 0 && (
+								<span className="gvh-list-nav-count">{listsCount}</span>
+							)}
+						</button>
 					</div>
 
-					<span className="gvh-toolbar-divider" aria-hidden="true" />
+					{activeTab !== "lists" && (
+						<>
+							<span className="gvh-toolbar-divider" aria-hidden="true" />
 
-					{/* Advanced Filters Button with Count Badge */}
-					<div className="gvh-popover-anchor">
+							{/* Advanced Filters Button with Count Badge */}
+							<div className="gvh-popover-anchor">
 						<button
 							type="button"
 							className={`gvh-icon-btn ${openPopover === "filters" || activeAdvancedCount > 0 ? "is-active" : ""}`}
@@ -275,6 +295,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 													onlyShamePile: false,
 													estimatedBucket: null,
 													dlcFilter: "default",
+													collection: null,
 													minRating: null,
 												}))
 											}
@@ -787,7 +808,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 					</div>
 
 					{/* View Mode Switcher (relevant in Library mode) */}
-					{!showShowcase && (
+					{activeTab === "library" && (
 						<button
 							type="button"
 							className="gvh-icon-btn"
@@ -804,36 +825,40 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 							)}
 						</button>
 					)}
+						</>
+					)}
 				</div>
 
 				<div className="gvh-toolbar-right">
-					{/* Search Input */}
-					<div className="gvh-search-box">
-						<SearchIcon className="gvh-search-icon" />
-						<input
-							type="text"
-							className="gvh-search-input"
-							placeholder="Buscar jogos, franquias, estúdios..."
-							value={filter.search}
-							onChange={(e) => {
-								const val = e.target.value;
-								onChangeFilter((prev) => ({ ...prev, search: val }));
-							}}
-						/>
-						{filter.search && (
-							<button
-								type="button"
-								className="gvh-search-clear"
-								onClick={() => onChangeFilter((prev) => ({ ...prev, search: "" }))}
-								aria-label="Limpar busca"
-							>
-								<XIcon size={13} />
-							</button>
-						)}
-					</div>
+					{/* Search Input (Showcase & Library) */}
+					{activeTab !== "lists" && (
+						<div className="gvh-search-box">
+							<SearchIcon className="gvh-search-icon" />
+							<input
+								type="text"
+								className="gvh-search-input"
+								placeholder="Buscar jogos, franquias, estúdios..."
+								value={filter.search}
+								onChange={(e) => {
+									const val = e.target.value;
+									onChangeFilter((prev) => ({ ...prev, search: val }));
+								}}
+							/>
+							{filter.search && (
+								<button
+									type="button"
+									className="gvh-search-clear"
+									onClick={() => onChangeFilter((prev) => ({ ...prev, search: "" }))}
+									aria-label="Limpar busca"
+								>
+									<XIcon size={13} />
+								</button>
+							)}
+						</div>
+					)}
 
 					{/* Sort Select (Library mode) */}
-					{!showShowcase && (
+					{activeTab === "library" && (
 						<select
 							className="gvh-sort-select"
 							value={filter.sort}
@@ -857,7 +882,9 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 						</select>
 					)}
 
-					<span className="gvh-toolbar-divider" aria-hidden="true" />
+					{activeTab !== "lists" && (
+						<span className="gvh-toolbar-divider" aria-hidden="true" />
+					)}
 
 					{/* Utility Group: Wrapped | Triage | Stats | Safe Sync Popover | Settings */}
 					<div className="gvh-utility-group">
@@ -1009,8 +1036,9 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 				</div>
 			</div>
 
-			{/* Row 2: Lorebase-style Console Family Pill Dock */}
-			<div className="gvh-console-bar-row">
+			{/* Row 2: Lorebase-style Console Family Pill Dock (hidden on Lists tab) */}
+			{activeTab !== "lists" && (
+				<div className="gvh-console-bar-row">
 				<div className="gvh-family-dock" role="tablist" aria-label="Famílias de consoles">
 					{visibleFamilies.map((fam) => {
 						const isActive = filter.family === fam.id;
@@ -1142,6 +1170,15 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 							<XIcon size={11} />
 						</button>
 					)}
+					{filter.collection && (
+						<button
+							type="button"
+							className="gvh-active-tag-chip"
+							onClick={() => onChangeFilter((prev) => ({ ...prev, collection: null }))}
+						>
+							📚 {filter.collection} <XIcon size={11} />
+						</button>
+					)}
 					{filter.franquia && (
 						<button
 							type="button"
@@ -1197,9 +1234,10 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 					))}
 				</div>
 			</div>
+			)}
 
 			{/* Row 3 (Level 2): Sub-consoles when a family is active */}
-			{showSubConsoleRow && (
+			{activeTab !== "lists" && showSubConsoleRow && (
 				<div
 					className="gvh-subconsole-bar"
 					style={{ "--gvh-pill-color": activeFamilyDef.color } as React.CSSProperties}

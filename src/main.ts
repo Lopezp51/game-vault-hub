@@ -80,6 +80,15 @@ export default class GameVaultHubPlugin extends Plugin {
 			},
 		});
 
+		this.addCommand({
+			id: "open-curated-lists",
+			name: "Abrir Listas Curadas / Prateleiras & GOTY",
+			callback: async () => {
+				const view = await this.activateHubView();
+				view?.triggerListsTab();
+			},
+		});
+
 		this.addSettingTab(new GameVaultSettingTab(this.app, this));
 
 		// Register reactive Vault & MetadataCache listeners after workspace is ready

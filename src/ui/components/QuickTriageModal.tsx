@@ -53,7 +53,7 @@ interface QuickTriageModalProps {
 	onOpenFullModal: (game: GameRecord) => void;
 }
 
-const QUICK_RATINGS = [5, 6, 7, 7.5, 8, 8.5, 9, 9.5, 10];
+const QUICK_RATINGS = [1, 2, 3, 4, 5, 6, 7, 7.5, 8, 8.5, 9, 9.5, 10];
 
 export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 	allGames,
