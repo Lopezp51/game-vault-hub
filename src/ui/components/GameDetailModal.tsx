@@ -43,6 +43,7 @@ import {
 } from "../../providers/steamProvider";
 import type { SteamSingleSyncResult } from "../../data/steamSyncService";
 import type { SaveLocalAssetOptions } from "../../data/gameWriter";
+import type { DiaryEntryInput, NotebookTemplateId } from "../../data/gameNotebook";
 import {
 	classifyManualEntry,
 	classifyScreenshotEntry,
@@ -81,6 +82,7 @@ import { ManualReaderOverlay } from "./ManualReaderOverlay";
 import { GalleryLightbox, type GalleryLightboxItem } from "./GalleryLightbox";
 import { ManualGalleryEditorTab } from "./ManualGalleryEditorTab";
 import { LocalVideoThumb } from "./LocalVideoThumb";
+import { GameNotebookPanel } from "./GameNotebookPanel";
 
 interface GameDetailModalProps {
 	game: GameRecord;
@@ -104,6 +106,26 @@ interface GameDetailModalProps {
 	resolveMediaUrl: (mediaRef: string, sourcePath: string) => string | null;
 	onSaveLocalAsset: (buffer: ArrayBuffer, options: SaveLocalAssetOptions) => Promise<string>;
 	onOpenVaultFile: (mediaRef: string, sourcePath: string) => Promise<boolean>;
+	onReadNoteContent: (filePath: string) => Promise<string>;
+	onAppendDiaryEntry: (
+		filePath: string,
+		entry: DiaryEntryInput,
+		updateLastSession: boolean,
+		currentLastSession?: string
+	) => Promise<string>;
+	onInsertNotebookTemplate: (
+		filePath: string,
+		templateId: NotebookTemplateId
+	) => Promise<{ content: string; inserted: boolean; heading: string }>;
+	onCreateGameCanvas: (
+		gameFilePath: string,
+		gameTitle: string
+	) => Promise<{ canvasPath: string; content: string; created: boolean }>;
+	onRenderMarkdown: (
+		markdown: string,
+		containerEl: HTMLElement,
+		sourcePath: string
+	) => Promise<void>;
 }
 
 type DetailTab = "geral" | "plataformas" | "colecao" | "midia" | "galeria";
@@ -144,6 +166,7 @@ function toEditable(game: GameRecord): GameEditableFields {
 		plataformas: [...game.plataformas],
 		favorito: game.favorito,
 		platinado: game.platinado,
+		caderno: game.caderno,
 		ultimaSessao: game.ultimaSessao,
 		observacoes: game.observacoes,
 		valorJogo: game.valorJogo,
@@ -204,6 +227,11 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 	resolveMediaUrl,
 	onSaveLocalAsset,
 	onOpenVaultFile,
+	onReadNoteContent,
+	onAppendDiaryEntry,
+	onInsertNotebookTemplate,
+	onCreateGameCanvas,
+	onRenderMarkdown,
 }) => {
 	// Starts LOCKED in Display Mode unless opened via the "Trocar capa" shortcut!
 	const [isEditing, setIsEditing] = useState<boolean>(initialTab === "midia");
@@ -1199,6 +1227,21 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 										</span>
 									</button>
 
+									<button
+										type="button"
+										className="gvh-switch-row"
+										onClick={() => setForm((p) => ({ ...p, caderno: !p.caderno }))}
+										title="Exibir o bloco Caderno & Diário (.md) no Modo Visualização desta ficha"
+									>
+										<span className="gvh-switch-label">
+											<BookOpenIcon size={14} />
+											Ativar caderno
+										</span>
+										<span className={`gvh-switch ${form.caderno ? "is-on" : ""}`}>
+											<span className="gvh-switch-thumb" />
+										</span>
+									</button>
+
 									<div className="gvh-quick-media-row">
 										<span className="gvh-muted-note">Mídia</span>
 										<div className="gvh-chip-group">
@@ -1440,6 +1483,25 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 										</div>
 									)}
 								</div>
+
+								{/* 4b. Living Notebook & Campaign Diary (.md bridge — opt-in per note via `caderno: true`) */}
+								{form.caderno && (
+									<GameNotebookPanel
+										game={game}
+										frontmatterObservacoes={form.observacoes}
+										currentLastSession={form.ultimaSessao}
+										onReadNoteContent={onReadNoteContent}
+										onAppendDiaryEntry={onAppendDiaryEntry}
+										onInsertNotebookTemplate={onInsertNotebookTemplate}
+										onCreateGameCanvas={onCreateGameCanvas}
+										onRenderMarkdown={onRenderMarkdown}
+										onOpenNote={onOpenNote}
+										onOpenVaultFile={onOpenVaultFile}
+										onLastSessionUpdated={(isoDate) =>
+											setForm((p) => ({ ...p, ultimaSessao: isoDate }))
+										}
+									/>
+								)}
 
 								{/* 5. Collection & Financial Summary */}
 								{hasCollectionInfo && (

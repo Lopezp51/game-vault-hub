@@ -1,9 +1,10 @@
-import { ItemView, WorkspaceLeaf } from "obsidian";
+import { ItemView, MarkdownRenderer, WorkspaceLeaf } from "obsidian";
 import React from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type GameVaultHubPlugin from "../main";
 import type { GameEditableFields, GameRecord } from "../types/game";
 import type { SaveLocalAssetOptions } from "../data/gameWriter";
+import type { DiaryEntryInput, NotebookTemplateId } from "../data/gameNotebook";
 import { GameHubApp } from "./GameHubApp";
 
 export const VIEW_TYPE_GAME_HUB = "game-vault-hub-view";
@@ -176,6 +177,43 @@ export class GameHubView extends ItemView {
 				},
 				onSaveWrappedNote: async (filePath: string, content: string) => {
 					await this.plugin.writerService.saveWrappedNote(filePath, content, true);
+				},
+				onReadNoteContent: async (filePath: string) => {
+					return await this.plugin.writerService.readGameNoteContent(filePath);
+				},
+				onAppendDiaryEntry: async (
+					filePath: string,
+					entry: DiaryEntryInput,
+					updateLastSession: boolean,
+					currentLastSession?: string
+				) => {
+					const updated = await this.plugin.writerService.appendDiaryEntry(
+						filePath,
+						entry,
+						updateLastSession,
+						currentLastSession
+					);
+					if (updateLastSession) {
+						this.plugin.scheduleRefreshAllViews();
+					}
+					return updated;
+				},
+				onInsertNotebookTemplate: async (
+					filePath: string,
+					templateId: NotebookTemplateId
+				) => {
+					return await this.plugin.writerService.insertNotebookTemplate(filePath, templateId);
+				},
+				onCreateGameCanvas: async (gameFilePath: string, gameTitle: string) => {
+					return await this.plugin.writerService.createGameCanvas(gameFilePath, gameTitle);
+				},
+				onRenderMarkdown: async (
+					markdown: string,
+					containerEl: HTMLElement,
+					sourcePath: string
+				) => {
+					containerEl.empty();
+					await MarkdownRenderer.render(this.app, markdown, containerEl, sourcePath, this);
 				},
 			})
 		);

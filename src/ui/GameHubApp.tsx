@@ -31,6 +31,7 @@ import { ListChecksIcon } from "./icons/ConsoleIcons";
 import { getFamilyDef } from "../data/consoles";
 import type { SteamSingleSyncResult } from "../data/steamSyncService";
 import type { SaveLocalAssetOptions } from "../data/gameWriter";
+import type { DiaryEntryInput, NotebookTemplateId } from "../data/gameNotebook";
 
 export interface GameHubAppProps {
 	games: GameRecord[];
@@ -65,6 +66,26 @@ export interface GameHubAppProps {
 	onSaveLocalAsset: (buffer: ArrayBuffer, options: SaveLocalAssetOptions) => Promise<string>;
 	onOpenVaultFile: (mediaRef: string, sourcePath: string) => Promise<boolean>;
 	onSaveWrappedNote: (filePath: string, content: string) => Promise<void>;
+	onReadNoteContent: (filePath: string) => Promise<string>;
+	onAppendDiaryEntry: (
+		filePath: string,
+		entry: DiaryEntryInput,
+		updateLastSession: boolean,
+		currentLastSession?: string
+	) => Promise<string>;
+	onInsertNotebookTemplate: (
+		filePath: string,
+		templateId: NotebookTemplateId
+	) => Promise<{ content: string; inserted: boolean; heading: string }>;
+	onCreateGameCanvas: (
+		gameFilePath: string,
+		gameTitle: string
+	) => Promise<{ canvasPath: string; content: string; created: boolean }>;
+	onRenderMarkdown: (
+		markdown: string,
+		containerEl: HTMLElement,
+		sourcePath: string
+	) => Promise<void>;
 }
 
 export const GameHubApp: React.FC<GameHubAppProps> = ({
@@ -86,6 +107,11 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 	onSaveLocalAsset,
 	onOpenVaultFile,
 	onSaveWrappedNote,
+	onReadNoteContent,
+	onAppendDiaryEntry,
+	onInsertNotebookTemplate,
+	onCreateGameCanvas,
+	onRenderMarkdown,
 }) => {
 	const [filter, setFilter] = useState<FilterState>(DEFAULT_FILTER_STATE);
 	const [viewMode, setViewMode] = useState<ViewMode>(settings.defaultViewMode);
@@ -409,6 +435,11 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 					resolveMediaUrl={resolveMediaUrl}
 					onSaveLocalAsset={onSaveLocalAsset}
 					onOpenVaultFile={onOpenVaultFile}
+					onReadNoteContent={onReadNoteContent}
+					onAppendDiaryEntry={onAppendDiaryEntry}
+					onInsertNotebookTemplate={onInsertNotebookTemplate}
+					onCreateGameCanvas={onCreateGameCanvas}
+					onRenderMarkdown={onRenderMarkdown}
 				/>
 			)}
 
