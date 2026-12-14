@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import type { CardClickAction, GameVaultSettings, ViewMode } from "../../types/game";
 import { DEFAULT_SETTINGS } from "../../types/game";
 import { ACCENT_PRESETS } from "../../data/settingsHelpers";
+import { PLATFORM_THEME_PREVIEW_ITEMS } from "../../data/platformTheme";
 import {
 	AlertTriangleIcon,
 	CheckIcon,
@@ -101,6 +102,43 @@ export const GeneralTab: React.FC<GeneralTabProps> = ({
 							</button>
 						)}
 					</div>
+				</div>
+
+				<div className="gvh-st-divider" />
+
+				<SettingsRow
+					icon={<SparklesIcon size={15} />}
+					title="Tema dinâmico por plataforma"
+					description="Adapta o destaque e o brilho sutil do Hub e da ficha do jogo às cores da família ou console icônico selecionado (mantém sua cor padrão em Todos e Listas)."
+					control={
+						<ToggleSwitch
+							checked={settings.dynamicPlatformTheme}
+							ariaLabel="Tema dinâmico por plataforma"
+							onChange={(val) => onUpdate({ dynamicPlatformTheme: val }, true)}
+						/>
+					}
+				/>
+
+				<div
+					className={`gvh-st-platform-preview ${settings.dynamicPlatformTheme ? "is-enabled" : "is-disabled"}`}
+					aria-label="Prévia das cores do tema dinâmico por plataforma"
+				>
+					{PLATFORM_THEME_PREVIEW_ITEMS.map((item) => (
+						<span
+							key={item.id}
+							className="gvh-st-platform-chip"
+							style={
+								{
+									"--gvh-chip-accent": item.accent,
+									"--gvh-chip-secondary": item.secondary,
+								} as React.CSSProperties
+							}
+							title={`${item.label} (${item.accent.toUpperCase()})`}
+						>
+							<span className="gvh-st-platform-chip-dot" />
+							<span>{item.label}</span>
+						</span>
+					))}
 				</div>
 			</SettingsCard>
 

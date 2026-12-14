@@ -96,6 +96,7 @@ import {
 	resolveBaseGame,
 } from "../../data/franchiseAndDlc";
 import { isGameInCuratedList } from "../../data/curatedLists";
+import { resolveGamePlatformTheme } from "../../data/platformTheme";
 
 interface GameDetailModalProps {
 	game: GameRecord;
@@ -1002,6 +1003,23 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 	};
 
 	const primaryFamily = getFamilyDef(game.consoleFamilies[0] ?? "unassigned");
+	const modalTheme = useMemo(
+		() =>
+			resolveGamePlatformTheme({
+				enabled: settings.dynamicPlatformTheme,
+				defaultAccent: settings.accentColor || "#e4a47e",
+				game: {
+					plataformas: form.plataformas,
+					consoleFamilies: game.consoleFamilies,
+				},
+			}),
+		[
+			settings.dynamicPlatformTheme,
+			settings.accentColor,
+			form.plataformas,
+			game.consoleFamilies,
+		]
+	);
 	const statusDef = getStatusDef(form.status);
 	const isLiveService = isLiveServiceGame(form);
 	const statusIsLiveService =
@@ -1078,12 +1096,27 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 		<div className="gvh-modal-backdrop" onClick={onClose}>
 			<div
 				className="gvh-modal gvh-detail-modal gvh-studio-modal"
+				data-platform-theme={modalTheme.active ? "active" : "default"}
+				style={
+					{
+						"--gvh-accent": modalTheme.accent,
+						"--gvh-accent-fg": modalTheme.accentFg,
+						"--gvh-platform-accent": modalTheme.accent,
+						"--gvh-platform-secondary": modalTheme.secondary,
+					} as React.CSSProperties
+				}
 				onClick={(e) => e.stopPropagation()}
 			>
 				{/* Atmospheric Top Banner */}
 				<div
 					className={`gvh-studio-topbar ${game.heroUrl ? "has-hero" : game.coverUrl ? "has-cover" : ""}`}
-					style={{ "--gvh-fallback-color": primaryFamily.color } as React.CSSProperties}
+					style={
+						{
+							"--gvh-fallback-color": modalTheme.active
+								? modalTheme.accent
+								: primaryFamily.color,
+						} as React.CSSProperties
+					}
 				>
 					{game.heroUrl ? (
 						<img src={game.heroUrl} alt="" className="gvh-detail-hero-img" />
@@ -1097,7 +1130,12 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 					<div className="gvh-studio-topbar-inner">
 						<div className="gvh-studio-top-row">
 							<div className="gvh-studio-breadcrumb">
-								<span className="gvh-studio-crumb-family" style={{ color: primaryFamily.color }}>
+								<span
+									className="gvh-studio-crumb-family"
+									style={{
+										color: modalTheme.active ? modalTheme.accent : primaryFamily.color,
+									}}
+								>
 									<ConsoleFamilyIcon family={primaryFamily.id} size={14} />
 									{primaryFamily.label}
 								</span>

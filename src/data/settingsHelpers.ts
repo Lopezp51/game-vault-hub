@@ -186,6 +186,7 @@ export function normalizeSettings(raw: unknown): GameVaultSettings {
 		listsFolder: asNonEmptyFolder(src.listsFolder, DEFAULT_SETTINGS.listsFolder),
 		indexAllTypeJogo: asBoolean(src.indexAllTypeJogo, DEFAULT_SETTINGS.indexAllTypeJogo),
 		accentColor: isValidHexColor(src.accentColor) ? src.accentColor.trim().toLowerCase() : DEFAULT_SETTINGS.accentColor,
+		dynamicPlatformTheme: asBoolean(src.dynamicPlatformTheme, DEFAULT_SETTINGS.dynamicPlatformTheme),
 		openInShowcase: asBoolean(src.openInShowcase, DEFAULT_SETTINGS.openInShowcase),
 		defaultViewMode: asViewMode(src.defaultViewMode),
 		cardSize: cardSizeFromWidth(inferredWidth),
