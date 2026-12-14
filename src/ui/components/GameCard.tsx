@@ -29,7 +29,7 @@ interface GameCardProps {
 	isPreview?: boolean;
 }
 
-export const GameCard: React.FC<GameCardProps> = ({
+export const GameCard: React.FC<GameCardProps> = React.memo(({
 	game,
 	viewMode,
 	settings,
@@ -90,7 +90,7 @@ export const GameCard: React.FC<GameCardProps> = ({
 			>
 				<div className="gvh-list-thumb">
 					{game.coverUrl ? (
-						<img src={game.coverUrl} alt={game.title} loading="lazy" />
+						<img src={game.coverUrl} alt={game.title} loading="lazy" decoding="async" />
 					) : (
 						renderFallbackCover(true)
 					)}
@@ -199,7 +199,7 @@ export const GameCard: React.FC<GameCardProps> = ({
 			>
 				<div className="gvh-hcard-poster">
 					{game.coverUrl ? (
-						<img src={game.coverUrl} alt={game.title} loading="lazy" />
+						<img src={game.coverUrl} alt={game.title} loading="lazy" decoding="async" />
 					) : (
 						renderFallbackCover()
 					)}
@@ -303,7 +303,7 @@ export const GameCard: React.FC<GameCardProps> = ({
 		>
 			<div className="gvh-card-poster">
 				{game.coverUrl ? (
-					<img src={game.coverUrl} alt={game.title} loading="lazy" />
+					<img src={game.coverUrl} alt={game.title} loading="lazy" decoding="async" />
 				) : (
 					renderFallbackCover()
 				)}
@@ -412,5 +412,5 @@ export const GameCard: React.FC<GameCardProps> = ({
 			</div>
 		</div>
 	);
-};
+});
 
