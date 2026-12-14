@@ -36,6 +36,7 @@ import { computeFranchiseSummary, isDlcEntry } from "../data/franchiseAndDlc";
 import { getGameLinkStem } from "../data/curatedLists";
 import { ListChecksIcon } from "./icons/ConsoleIcons";
 import { getFamilyDef } from "../data/consoles";
+import { resolveHubPlatformTheme } from "../data/platformTheme";
 import type { SteamSingleSyncResult } from "../data/steamSyncService";
 import type { SaveLocalAssetOptions } from "../data/gameWriter";
 import type { DiaryEntryInput, NotebookTemplateId } from "../data/gameNotebook";
@@ -405,12 +406,35 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 		activeDetailGame || showAddModal || showTriageModal || showWrappedModal
 	);
 
+	const hubTheme = useMemo(
+		() =>
+			resolveHubPlatformTheme({
+				enabled: settings.dynamicPlatformTheme,
+				defaultAccent: settings.accentColor || "#e4a47e",
+				activeTab,
+				family: filter.family,
+				subConsole: filter.subConsole,
+			}),
+		[
+			settings.dynamicPlatformTheme,
+			settings.accentColor,
+			activeTab,
+			filter.family,
+			filter.subConsole,
+		]
+	);
+
 	return (
 		<div
 			className={`gvh-root ${hasAnyModalOpen ? "has-modal-open" : ""}`}
+			data-platform-theme={hubTheme.active ? "active" : "default"}
+			data-platform-family={hubTheme.active ? hubTheme.familyId : "default"}
 			style={
 				{
-					"--gvh-accent": settings.accentColor || "#e4a47e",
+					"--gvh-accent": hubTheme.accent,
+					"--gvh-accent-fg": hubTheme.accentFg,
+					"--gvh-platform-accent": hubTheme.accent,
+					"--gvh-platform-secondary": hubTheme.secondary,
 					"--gvh-card-radius": `${settings.cardBorderRadius ?? 13}px`,
 				} as React.CSSProperties
 			}

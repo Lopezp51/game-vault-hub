@@ -11,6 +11,9 @@
 
 .gvh-root {
 	--gvh-accent: #e4a47e;
+	--gvh-accent-fg: #161412;
+	--gvh-platform-accent: var(--gvh-accent);
+	--gvh-platform-secondary: var(--gvh-accent);
 	--gvh-surface: var(--background-primary);
 	--gvh-surface-2: var(--background-secondary);
 	--gvh-surface-elevated: color-mix(in srgb, var(--background-secondary) 88%, var(--text-normal) 4%);
@@ -107,7 +110,7 @@
 	padding: 0 4px;
 	border-radius: 999px;
 	background: var(--gvh-accent);
-	color: #161412;
+	color: var(--gvh-accent-fg, #161412);
 	font-size: 10.5px;
 	font-weight: 800;
 	display: inline-flex;
@@ -199,7 +202,7 @@
 	border-radius: 10px !important;
 	border: 1px solid var(--gvh-accent-border) !important;
 	background: color-mix(in srgb, var(--gvh-accent) 85%, #000 10%) !important;
-	color: #161412 !important;
+	color: var(--gvh-accent-fg, #161412) !important;
 	font-weight: 700 !important;
 	font-size: 13px !important;
 	display: inline-flex;
@@ -1226,7 +1229,7 @@
 .gvh-corner-icon-btn:hover {
 	background: var(--gvh-accent) !important;
 	border-color: var(--gvh-accent) !important;
-	color: #161412 !important;
+	color: var(--gvh-accent-fg, #161412) !important;
 }
 
 /* Horizontal Card Mode */
@@ -13843,4 +13846,126 @@
 	.gvh-rib-sparkles {
 		display: none;
 	}
+}
+
+/* ============================================================================
+   Dynamic Platform Theme (Subtle Atmospheric Accents — Hub, Showcase & Modal)
+   ============================================================================ */
+
+.gvh-header {
+	transition: background 0.24s ease, border-color 0.24s ease;
+}
+
+.gvh-header::before {
+	content: "";
+	position: absolute;
+	top: 0;
+	left: 0;
+	right: 0;
+	height: 2px;
+	opacity: 0;
+	pointer-events: none;
+	background: linear-gradient(
+		90deg,
+		var(--gvh-platform-accent, var(--gvh-accent)) 0%,
+		var(--gvh-platform-secondary, var(--gvh-accent)) 42%,
+		transparent 86%
+	);
+	transition: opacity 0.24s ease;
+}
+
+.gvh-root[data-platform-theme="active"] .gvh-header::before {
+	opacity: 0.92;
+}
+
+.gvh-root[data-platform-theme="active"] .gvh-header {
+	background:
+		radial-gradient(
+			520px 150px at 8% -15%,
+			color-mix(in srgb, var(--gvh-platform-accent) 12%, transparent),
+			transparent 72%
+		),
+		radial-gradient(
+			420px 130px at 56% -30%,
+			color-mix(in srgb, var(--gvh-platform-secondary) 7%, transparent),
+			transparent 74%
+		),
+		var(--gvh-surface);
+	border-bottom-color: color-mix(in srgb, var(--gvh-platform-accent) 26%, var(--gvh-border));
+}
+
+/* Subtle top ambient wash in Showcase when filtered by a platform */
+.gvh-root[data-platform-theme="active"] .gvh-showcase {
+	background-image: radial-gradient(
+		760px 230px at 14% 0%,
+		color-mix(in srgb, var(--gvh-platform-accent) 7.5%, transparent),
+		transparent 70%
+	);
+	background-repeat: no-repeat;
+}
+
+/* Scoped derived accent tokens inside GameDetailModal so the modal cleanly
+   overrides the Hub's inherited color-mix() values with the game's platform */
+.gvh-studio-modal[data-platform-theme] {
+	--gvh-accent-soft: color-mix(in srgb, var(--gvh-accent) 18%, var(--gvh-surface-2));
+	--gvh-accent-border: color-mix(in srgb, var(--gvh-accent) 62%, transparent);
+	--gvh-accent-glow: color-mix(in srgb, var(--gvh-accent) 26%, transparent);
+}
+
+.gvh-studio-modal[data-platform-theme="active"] {
+	border-color: color-mix(in srgb, var(--gvh-platform-accent) 32%, var(--gvh-border));
+}
+
+.gvh-studio-modal[data-platform-theme="active"] .gvh-studio-topbar::before {
+	content: "";
+	position: absolute;
+	top: 0;
+	left: 0;
+	right: 0;
+	height: 2px;
+	z-index: 3;
+	pointer-events: none;
+	background: linear-gradient(
+		90deg,
+		var(--gvh-platform-accent, var(--gvh-accent)) 0%,
+		var(--gvh-platform-secondary, var(--gvh-accent)) 52%,
+		transparent 92%
+	);
+}
+
+/* Settings → General: Dynamic Platform Theme Preview Strip */
+.gvh-st-platform-preview {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	padding-top: 8px;
+	transition: opacity 0.18s ease, filter 0.18s ease;
+}
+
+.gvh-st-platform-preview.is-disabled {
+	opacity: 0.42;
+	filter: grayscale(0.45);
+}
+
+.gvh-st-platform-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 4px 9px;
+	border-radius: 999px;
+	font-size: 11.5px;
+	font-weight: 600;
+	color: var(--text-muted);
+	background: color-mix(in srgb, var(--gvh-chip-accent) 11%, var(--gvh-surface-2));
+	border: 1px solid color-mix(in srgb, var(--gvh-chip-accent) 34%, var(--gvh-border));
+	user-select: none;
+}
+
+.gvh-st-platform-chip-dot {
+	width: 8px;
+	height: 8px;
+	border-radius: 999px;
+	flex-shrink: 0;
+	background: linear-gradient(135deg, var(--gvh-chip-accent), var(--gvh-chip-secondary));
+	box-shadow: 0 0 0 1px color-mix(in srgb, var(--gvh-chip-accent) 45%, transparent);
 }
