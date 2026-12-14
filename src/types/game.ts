@@ -203,6 +203,7 @@ export interface GameVaultSettings {
 	listsFolder: string;
 	indexAllTypeJogo: boolean;
 	accentColor: string;
+	dynamicPlatformTheme: boolean;
 	openInShowcase: boolean;
 	defaultViewMode: ViewMode;
 	cardSize: CardSize;
@@ -247,6 +248,7 @@ export const DEFAULT_SETTINGS: GameVaultSettings = {
 	listsFolder: "Listas",
 	indexAllTypeJogo: true,
 	accentColor: "#e4a47e",
+	dynamicPlatformTheme: true,
 	openInShowcase: true,
 	defaultViewMode: "grid",
 	cardSize: "medium",
