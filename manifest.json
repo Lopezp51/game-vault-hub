@@ -1,7 +1,7 @@
 {
 	"id": "game-vault-hub",
 	"name": "Game Vault Hub",
-	"version": "0.15.1",
+	"version": "1.0.0",
 	"minAppVersion": "1.7.0",
 	"description": "Markdown-first visual game collection hub for Obsidian with Steam-style Showcase, 2-level console dock, Curated Lists, Annual Wrapped, Analytics v2, Manuals & Gallery, and RAWG, IGDB, SteamGridDB & Steam Web API integrations.",
 	"author": "Game Vault",
