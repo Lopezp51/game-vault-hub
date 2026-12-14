@@ -139,6 +139,38 @@ export interface FileMetaInput {
 	heroUrl: string | null;
 }
 
+const BILINGUAL_STATUS_ALIASES: Record<string, string> = {
+	playing: "Jogando",
+	completed: "Finalizado",
+	finished: "Finalizado",
+	beaten: "Finalizado",
+	backlog: "Backlog",
+	library: "Biblioteca",
+	"live service": "Live Service",
+	replaying: "Rejogando",
+	replay: "Rejogar",
+	"childhood | incomplete": "Infância| Incompleto",
+	"childhood| incomplete": "Infância| Incompleto",
+	"infância | incompleto": "Infância| Incompleto",
+	dropped: "Dropado",
+	wishlist: "Wishlist",
+};
+
+export function normalizeBilingualStatus(raw: unknown): string {
+	const cleaned = parseCleanString(raw);
+	if (!cleaned) return "";
+	return BILINGUAL_STATUS_ALIASES[cleaned.toLowerCase()] ?? cleaned;
+}
+
+export function normalizeBilingualMedia(raw: unknown): string {
+	const cleaned = parseCleanString(raw);
+	if (!cleaned) return "";
+	const lower = cleaned.toLowerCase();
+	if (lower === "physical" || lower === "fisica") return "Física";
+	if (lower === "digital") return "Digital";
+	return cleaned;
+}
+
 export function normalizeFrontmatterToGame(
 	fm: Record<string, unknown>,
 	meta: FileMetaInput
@@ -164,7 +196,7 @@ export function normalizeFrontmatterToGame(
 		jogoBase: parseCleanString(fm.jogo_base),
 		generos: parseStringArray(fm.generos),
 		modo: parseCleanString(fm.modo),
-		status: parseCleanString(fm.status),
+		status: normalizeBilingualStatus(fm.status),
 		nota: parseNullableNumber(fm.nota),
 		metacritic: parseNullableNumber(fm.metacritic),
 		tempoEstimadoHoras: parseNullableNumber(fm.tempo_estimado_horas),
@@ -205,7 +237,7 @@ export function normalizeFrontmatterToGame(
 		valorJogo: parseNullableNumber(fm.valor_jogo),
 		valorPago: parseNullableNumber(fm.valor_pago),
 		vezesQueZerei: Math.max(0, Math.round(parseNumberOrZero(fm.vezes_que_zerei))),
-		midiaJogo: parseCleanString(fm.midia_jogo),
+		midiaJogo: normalizeBilingualMedia(fm.midia_jogo),
 		cover: parseCleanString(fm.cover),
 		coverUrl: meta.coverUrl,
 		hero: parseCleanString(fm.hero),

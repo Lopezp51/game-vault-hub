@@ -1,3 +1,5 @@
+import type { CurrencyPreference, LanguagePreference } from "../i18n/types";
+
 export type ConsoleFamilyId =
 	| "all"
 	| "pc"
@@ -202,6 +204,8 @@ export interface GameVaultSettings {
 	galleryFolder: string;
 	listsFolder: string;
 	indexAllTypeJogo: boolean;
+	language: LanguagePreference;
+	currency: CurrencyPreference;
 	accentColor: string;
 	dynamicPlatformTheme: boolean;
 	openInShowcase: boolean;
@@ -247,6 +251,8 @@ export const DEFAULT_SETTINGS: GameVaultSettings = {
 	galleryFolder: "assets/gallery",
 	listsFolder: "Listas",
 	indexAllTypeJogo: true,
+	language: "auto",
+	currency: "auto",
 	accentColor: "#e4a47e",
 	dynamicPlatformTheme: true,
 	openInShowcase: true,
