@@ -17,6 +17,7 @@ import {
 	hasMultipleMediaCategories,
 } from "../../data/settingsHelpers";
 import { isLiveServiceGame } from "../../data/consoles";
+import { useI18n } from "../../i18n/react";
 import { GameCard } from "../../ui/components/GameCard";
 import {
 	ColumnsIcon,
@@ -43,15 +44,16 @@ interface CardsTabProps {
 	onUpdate: (patch: Partial<GameVaultSettings>, immediate?: boolean) => void;
 }
 
-const WIDTH_PRESETS = [
-	{ label: "Compacto", px: 145 },
-	{ label: "Médio", px: 180 },
-	{ label: "Grande", px: 225 },
-];
-
 export const CardsTab: React.FC<CardsTabProps> = ({ settings, games, onUpdate }) => {
+	const { L } = useI18n();
 	const [previewMode, setPreviewMode] = useState<"grid" | "horizontal">("grid");
 	const [sampleIndex, setSampleIndex] = useState(0);
+
+	const widthPresets = [
+		{ label: L("Compacto", "Compact"), px: 145 },
+		{ label: L("Médio", "Medium"), px: 180 },
+		{ label: L("Grande", "Large"), px: 225 },
+	];
 
 	// Prioritize real vault games with cover + favorite + platinum + rating + hours so every badge toggle is immediately visible!
 	const previewPool = useMemo(() => {
@@ -132,7 +134,7 @@ export const CardsTab: React.FC<CardsTabProps> = ({ settings, games, onUpdate })
 					{MEDIA_CATEGORIES.map((cat) => (
 						<button key={cat.id} type="button" className="gvh-st-media-pill is-active">
 							<GamepadIcon size={14} />
-							<span>{cat.pluralLabel}</span>
+							<span>{cat.id === "games" ? L("Jogos", "Games") : cat.pluralLabel}</span>
 						</button>
 					))}
 				</div>
@@ -143,20 +145,27 @@ export const CardsTab: React.FC<CardsTabProps> = ({ settings, games, onUpdate })
 				<div className="gvh-st-preview-panel">
 					<div className="gvh-st-preview-top">
 						<div className="gvh-st-preview-title-wrap">
-							<span className="gvh-st-preview-heading">Preview ao vivo</span>
+							<span className="gvh-st-preview-heading">
+								{L("Preview ao vivo", "Live preview")}
+							</span>
 							<span className="gvh-st-preview-source" title={activePreviewGame.title}>
-								{isRealGame ? activePreviewGame.title : "Jogo demonstrativo"}
+								{isRealGame
+									? activePreviewGame.title
+									: L("Jogo demonstrativo", "Sample game")}
 							</span>
 						</div>
 						{previewPool.length > 1 && (
 							<button
 								type="button"
 								className="gvh-st-mini-icon-btn"
-								title="Trocar jogo de exemplo do seu cofre"
+								title={L(
+									"Trocar jogo de exemplo do seu cofre",
+									"Switch sample game from your vault"
+								)}
 								onClick={handleCycleSample}
 							>
 								<ShuffleIcon size={13} />
-								<span>Trocar</span>
+								<span>{L("Trocar", "Shuffle")}</span>
 							</button>
 						)}
 					</div>
@@ -167,10 +176,10 @@ export const CardsTab: React.FC<CardsTabProps> = ({ settings, games, onUpdate })
 						value={previewMode}
 						onChange={setPreviewMode}
 						options={[
-							{ value: "grid", label: "Pôster 2:3", icon: <GridIcon size={13} /> },
+							{ value: "grid", label: L("Pôster 2:3", "2:3 Poster"), icon: <GridIcon size={13} /> },
 							{
 								value: "horizontal",
-								label: "Horizontal",
+								label: L("Horizontal", "Horizontal"),
 								icon: <HorizontalCardsIcon size={13} />,
 							},
 						]}
@@ -200,8 +209,11 @@ export const CardsTab: React.FC<CardsTabProps> = ({ settings, games, onUpdate })
 					<div className="gvh-st-preview-footer">
 						<span className="gvh-st-preview-hint">
 							{isRealGame
-								? "Usando um card real da sua coleção"
-								: "Adicione jogos para visualizar suas capas reais"}
+								? L("Usando um card real da sua coleção", "Using a real card from your collection")
+								: L(
+										"Adicione jogos para visualizar suas capas reais",
+										"Add games to preview your real covers"
+									)}
 						</span>
 						<button
 							type="button"
@@ -209,7 +221,7 @@ export const CardsTab: React.FC<CardsTabProps> = ({ settings, games, onUpdate })
 							onClick={handleResetAppearance}
 						>
 							<RotateCcwIcon size={13} />
-							<span>Resetar card</span>
+							<span>{L("Resetar card", "Reset card")}</span>
 						</button>
 					</div>
 				</div>
@@ -218,11 +230,17 @@ export const CardsTab: React.FC<CardsTabProps> = ({ settings, games, onUpdate })
 				<div className="gvh-st-accordions-col">
 					<SettingsAccordion
 						icon={<GridIcon size={16} />}
-						title="Tamanho e grid"
+						title={L("Tamanho e grid", "Size & grid")}
 						subtitle={
 							settings.gridSizingMode === "columns"
-								? `${settings.gridColumns} colunas fixas · ${settings.gridGapPx}px de espaço`
-								: `${settings.cardWidthPx}px por card · ${settings.gridGapPx}px de espaço`
+								? L(
+										`${settings.gridColumns} colunas fixas · ${settings.gridGapPx}px de espaço`,
+										`${settings.gridColumns} fixed columns · ${settings.gridGapPx}px gap`
+									)
+								: L(
+										`${settings.cardWidthPx}px por card · ${settings.gridGapPx}px de espaço`,
+										`${settings.cardWidthPx}px per card · ${settings.gridGapPx}px gap`
+									)
 						}
 						defaultOpen
 					>
@@ -233,12 +251,12 @@ export const CardsTab: React.FC<CardsTabProps> = ({ settings, games, onUpdate })
 							options={[
 								{
 									value: "width",
-									label: "Largura do card",
+									label: L("Largura do card", "Card width"),
 									icon: <GridIcon size={14} />,
 								},
 								{
 									value: "columns",
-									label: "Colunas fixas",
+									label: L("Colunas fixas", "Fixed columns"),
 									icon: <ColumnsIcon size={14} />,
 								},
 							]}
@@ -247,7 +265,7 @@ export const CardsTab: React.FC<CardsTabProps> = ({ settings, games, onUpdate })
 						{settings.gridSizingMode === "width" ? (
 							<>
 								<SliderControl
-									label="Largura mínima do card"
+									label={L("Largura mínima do card", "Minimum card width")}
 									value={settings.cardWidthPx}
 									min={CARD_WIDTH_MIN}
 									max={CARD_WIDTH_MAX}
@@ -264,7 +282,7 @@ export const CardsTab: React.FC<CardsTabProps> = ({ settings, games, onUpdate })
 									}
 								/>
 								<div className="gvh-st-preset-chips">
-									{WIDTH_PRESETS.map((p) => (
+									{widthPresets.map((p) => (
 										<button
 											key={p.px}
 											type="button"
@@ -286,7 +304,7 @@ export const CardsTab: React.FC<CardsTabProps> = ({ settings, games, onUpdate })
 							</>
 						) : (
 							<SliderControl
-								label="Colunas por linha"
+								label={L("Colunas por linha", "Columns per row")}
 								value={settings.gridColumns}
 								min={GRID_COLUMNS_MIN}
 								max={GRID_COLUMNS_MAX}
@@ -319,18 +337,22 @@ export const CardsTab: React.FC<CardsTabProps> = ({ settings, games, onUpdate })
 							<div className="gvh-st-wireframe-meta">
 								<strong>
 									{gridMetrics.columns}{" "}
-									{gridMetrics.columns === 1 ? "coluna" : "colunas"} · ~
-									{gridMetrics.cardWidth} × {gridMetrics.cardHeight} px
+									{gridMetrics.columns === 1
+										? L("coluna", "column")
+										: L("colunas", "columns")}{" "}
+									· ~{gridMetrics.cardWidth} × {gridMetrics.cardHeight} px
 								</strong>
 								<span>
-									Simulação em janela de 1200 px. Em painéis menores ou mobile, o
-									grid se adapta automaticamente.
+									{L(
+										"Simulação em janela de 1200 px. Em painéis menores ou mobile, o grid se adapta automaticamente.",
+										"Simulated at 1200 px viewport. On smaller panes or mobile, the grid adapts automatically."
+									)}
 								</span>
 							</div>
 						</div>
 
 						<SliderControl
-							label="Espaçamento entre cards (gap)"
+							label={L("Espaçamento entre cards (gap)", "Card spacing (gap)")}
 							value={settings.gridGapPx}
 							min={GRID_GAP_MIN}
 							max={GRID_GAP_MAX}
@@ -346,96 +368,117 @@ export const CardsTab: React.FC<CardsTabProps> = ({ settings, games, onUpdate })
 								onClick={handleResetGrid}
 							>
 								<RotateCcwIcon size={13} />
-								<span>Resetar grid</span>
+								<span>{L("Resetar grid", "Reset grid")}</span>
 							</button>
 						</div>
 					</SettingsAccordion>
 
 					<SettingsAccordion
 						icon={<TagIcon size={15} />}
-						title="Badges visíveis"
-						badge={`${activeBadgesCount}/7 ativos`}
+						title={L("Badges visíveis", "Visible badges")}
+						badge={L(`${activeBadgesCount}/7 ativos`, `${activeBadgesCount}/7 active`)}
 						defaultOpen
 					>
 						<SettingsRow
-							title="Badge de Status"
-							description="Exibe a pílula colorida de progresso (Jogando, Finalizado, Backlog...)."
+							title={L("Badge de Status", "Status badge")}
+							description={L(
+								"Exibe a pílula colorida de progresso (Jogando, Finalizado, Backlog...).",
+								"Displays the colored progress pill (Playing, Completed, Backlog...)."
+							)}
 							control={
 								<ToggleSwitch
 									checked={settings.showStatusBadge}
-									ariaLabel="Exibir badge de Status"
+									ariaLabel={L("Exibir badge de Status", "Show Status badge")}
 									onChange={(val) => onUpdate({ showStatusBadge: val }, true)}
 								/>
 							}
 						/>
 						<div className="gvh-st-divider" />
 						<SettingsRow
-							title="Badge de Nota"
-							description="Mostra a estrela com sua nota 0–10 no canto superior direito."
+							title={L("Badge de Nota", "Rating badge")}
+							description={L(
+								"Mostra a estrela com sua nota 0–10 no canto superior direito.",
+								"Shows the star with your 0–10 rating in the top-right corner."
+							)}
 							control={
 								<ToggleSwitch
 									checked={settings.showRatingBadge}
-									ariaLabel="Exibir badge de Nota"
+									ariaLabel={L("Exibir badge de Nota", "Show Rating badge")}
 									onChange={(val) => onUpdate({ showRatingBadge: val }, true)}
 								/>
 							}
 						/>
 						<div className="gvh-st-divider" />
 						<SettingsRow
-							title="Badges de Plataforma"
-							description="Exibe os consoles/plataformas do jogo acima do título."
+							title={L("Badges de Plataforma", "Platform badges")}
+							description={L(
+								"Exibe os consoles/plataformas do jogo acima do título.",
+								"Displays the game's consoles/platforms above the title."
+							)}
 							control={
 								<ToggleSwitch
 									checked={settings.showPlatformBadge}
-									ariaLabel="Exibir badge de Plataforma"
+									ariaLabel={L("Exibir badge de Plataforma", "Show Platform badges")}
 									onChange={(val) => onUpdate({ showPlatformBadge: val }, true)}
 								/>
 							}
 						/>
 						<div className="gvh-st-divider" />
 						<SettingsRow
-							title="Horas jogadas"
-							description="Exibe o relógio e tempo total jogado no rodapé do card."
+							title={L("Horas jogadas", "Hours played")}
+							description={L(
+								"Exibe o relógio e tempo total jogado no rodapé do card.",
+								"Displays the clock icon and total playtime in the card footer."
+							)}
 							control={
 								<ToggleSwitch
 									checked={settings.showHoursBadge}
-									ariaLabel="Exibir Horas jogadas"
+									ariaLabel={L("Exibir Horas jogadas", "Show Hours played")}
 									onChange={(val) => onUpdate({ showHoursBadge: val }, true)}
 								/>
 							}
 						/>
 						<div className="gvh-st-divider" />
 						<SettingsRow
-							title="Badge de Favorito"
-							description="Mostra o selo de coração nos jogos marcados como favorito."
+							title={L("Badge de Favorito", "Favorite badge")}
+							description={L(
+								"Mostra o selo de coração nos jogos marcados como favorito.",
+								"Shows the heart badge on games marked as favorite."
+							)}
 							control={
 								<ToggleSwitch
 									checked={settings.showFavoriteBadge}
-									ariaLabel="Exibir badge de Favorito"
+									ariaLabel={L("Exibir badge de Favorito", "Show Favorite badge")}
 									onChange={(val) => onUpdate({ showFavoriteBadge: val }, true)}
 								/>
 							}
 						/>
 						<div className="gvh-st-divider" />
 						<SettingsRow
-							title="Badge de Platina / 100%"
-							description="Mostra a medalha azul animada (estilo Steam Replay) nos jogos platinados."
+							title={L("Badge de Platina / 100%", "Platinum / 100% badge")}
+							description={L(
+								"Mostra a medalha azul animada (estilo Steam Replay) nos jogos platinados.",
+								"Shows the animated blue medal (Steam Replay style) on platinumed games."
+							)}
 							control={
 								<ToggleSwitch
 									checked={settings.showPlatinumBadge}
-									ariaLabel="Exibir badge de Platina"
+									ariaLabel={L("Exibir badge de Platina", "Show Platinum badge")}
 									onChange={(val) => onUpdate({ showPlatinumBadge: val }, true)}
 								/>
 							}
 						/>
 						<div className="gvh-st-divider" />
 						<SettingsRow
-							title="Badge de Live Service"
-							description="Exibe o selo discreto (♾️) em jogos marcados como Live Service no status ou modo."
+							title={L("Badge de Live Service", "Live Service badge")}
+							description={L(
+								"Exibe o selo discreto (♾️) em jogos marcados como Live Service no status ou modo.",
+								"Shows a subtle badge (♾️) on games marked as Live Service in status or mode."
+							)}
 							control={
 								<ToggleSwitch
 									checked={settings.showLiveServiceBadge}
-									ariaLabel="Exibir badge de Live Service"
+									ariaLabel={L("Exibir badge de Live Service", "Show Live Service badge")}
 									onChange={(val) => onUpdate({ showLiveServiceBadge: val }, true)}
 								/>
 							}
@@ -444,11 +487,14 @@ export const CardsTab: React.FC<CardsTabProps> = ({ settings, games, onUpdate })
 
 					<SettingsAccordion
 						icon={<PaletteIcon size={15} />}
-						title="Aparência do card"
-						subtitle={`Cantos ${settings.cardBorderRadius}px`}
+						title={L("Aparência do card", "Card appearance")}
+						subtitle={L(
+							`Cantos ${settings.cardBorderRadius}px`,
+							`Corners ${settings.cardBorderRadius}px`
+						)}
 					>
 						<SliderControl
-							label="Arredondamento dos cantos"
+							label={L("Arredondamento dos cantos", "Corner radius")}
 							value={settings.cardBorderRadius}
 							min={CARD_RADIUS_MIN}
 							max={CARD_RADIUS_MAX}
@@ -461,12 +507,21 @@ export const CardsTab: React.FC<CardsTabProps> = ({ settings, games, onUpdate })
 
 						<SettingsRow
 							icon={<SparklesIcon size={15} />}
-							title="Destaque visual em Favoritos e Platinas"
-							description="Aplica borda luminosa, faixa superior colorida e brilho metálico suave no hover."
+							title={L(
+								"Destaque visual em Favoritos e Platinas",
+								"Visual highlight for Favorites & Platinums"
+							)}
+							description={L(
+								"Aplica borda luminosa, faixa superior colorida e brilho metálico suave no hover.",
+								"Applies a glowing border, colored top stripe, and subtle metallic sheen on hover."
+							)}
 							control={
 								<ToggleSwitch
 									checked={settings.highlightFavoritePlatinum}
-									ariaLabel="Destaque visual em Favoritos e Platinas"
+									ariaLabel={L(
+										"Destaque visual em Favoritos e Platinas",
+										"Visual highlight for Favorites & Platinums"
+									)}
 									onChange={(val) =>
 										onUpdate({ highlightFavoritePlatinum: val }, true)
 									}

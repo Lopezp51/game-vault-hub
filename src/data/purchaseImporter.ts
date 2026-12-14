@@ -1,4 +1,5 @@
 import type { GameEditableFields, GameRecord } from "../types/game";
+import { bi, formatCurrency } from "../i18n";
 import { isSteamEligibleNote, normalizeTitleForMatch } from "./steamSync";
 
 export type PurchaseSourceKind = "steam-history" | "steam-receipt" | "generic-json";
@@ -327,7 +328,12 @@ export function parsePurchaseJsonFiles(
 	try {
 		primaryData = JSON.parse(primaryJsonText);
 	} catch {
-		throw new Error("Arquivo principal inválido: o conteúdo não é um JSON válido.");
+		throw new Error(
+			bi(
+				"Arquivo principal inválido: o conteúdo não é um JSON válido.",
+				"Invalid primary file: content is not valid JSON."
+			)
+		);
 	}
 
 	const primaryArray = Array.isArray(primaryData)
@@ -340,7 +346,10 @@ export function parsePurchaseJsonFiles(
 
 	if (!primaryArray) {
 		throw new Error(
-			"JSON não reconhecido: envie um array de transações (steam_purchase_history.json, steam_receipts.json ou lista JSON genérica)."
+			bi(
+				"JSON não reconhecido: envie um array de transações (steam_purchase_history.json, steam_receipts.json ou lista JSON genérica).",
+				"Unrecognized JSON: upload a transaction array (steam_purchase_history.json, steam_receipts.json, or a generic JSON list)."
+			)
 		);
 	}
 
@@ -351,11 +360,19 @@ export function parsePurchaseJsonFiles(
 		try {
 			secData = JSON.parse(receiptsJsonText);
 		} catch {
-			throw new Error("Arquivo de recibos inválido: o conteúdo não é um JSON válido.");
+			throw new Error(
+				bi(
+					"Arquivo de recibos inválido: o conteúdo não é um JSON válido.",
+					"Invalid receipts file: content is not valid JSON."
+				)
+			);
 		}
 		if (!Array.isArray(secData) || !isSteamReceiptArray(secData)) {
 			throw new Error(
-				"Arquivo de recibos não reconhecido: esperado o formato steam_receipts.json ([{ transid, lines }])."
+				bi(
+					"Arquivo de recibos não reconhecido: esperado o formato steam_receipts.json ([{ transid, lines }]).",
+					"Unrecognized receipts file: expected steam_receipts.json format ([{ transid, lines }])."
+				)
 			);
 		}
 		for (const row of secData) {
@@ -371,7 +388,7 @@ export function parsePurchaseJsonFiles(
 		for (const row of primaryArray) {
 			const tid = String(row.transid ?? "");
 			if (row.error) {
-				warnings.push(`Recibo ${tid}: ${row.error}`);
+				warnings.push(bi(`Recibo ${tid}: ${row.error}`, `Receipt ${tid}: ${row.error}`));
 				continue;
 			}
 			entries.push(...parseSteamReceiptLines(row.lines ?? [], tid));
@@ -525,8 +542,8 @@ function computeTitleSimilarity(normA: string, normB: string): number {
 	return Math.max(jaccard, containment);
 }
 
-function formatBRLShort(val: number): string {
-	return `R$ ${val.toFixed(2).replace(".", ",")}`;
+function formatMoneyShort(val: number): string {
+	return formatCurrency(val);
 }
 
 export function computePurchasePatch(
@@ -543,11 +560,11 @@ export function computePurchasePatch(
 	if (entry.amount !== null) {
 		if (!hasPrice) {
 			patch.valorPago = entry.amount;
-			changes.push(`valor_pago: — → ${formatBRLShort(entry.amount)}`);
+			changes.push(`valor_pago: — → ${formatMoneyShort(entry.amount)}`);
 		} else if (overwriteExisting && Math.abs((game.valorPago ?? 0) - entry.amount) >= 0.01) {
 			patch.valorPago = entry.amount;
 			changes.push(
-				`valor_pago: ${formatBRLShort(game.valorPago ?? 0)} → ${formatBRLShort(entry.amount)}`
+				`valor_pago: ${formatMoneyShort(game.valorPago ?? 0)} → ${formatMoneyShort(entry.amount)}`
 			);
 		}
 	}
@@ -686,7 +703,9 @@ export function planPurchaseImport(
 /**
  * Built-in Console snippets (matching docs/steam-purchase-history.md) for 1-click copy in Settings UI.
  */
-export const STEAM_HISTORY_SNIPPET_STEP1 = `(async () => {
+export function getSteamHistorySnippetStep1(): string {
+	const logLabel = bi("Carrinhos múltiplos", "Multi-game carts");
+	return `(async () => {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   while (true) {
     const btn = document.getElementById("load_more_button");
@@ -709,26 +728,33 @@ export const STEAM_HISTORY_SNIPPET_STEP1 = `(async () => {
   const multiCartIds = data.filter((tx) => {
     const t = tx.type.toLowerCase(), j = tx.items.join(" ").toLowerCase();
     if (/reembolso|refund|mercado|market|compra no jogo|in-game/.test(t)) return false;
-    if (/mercado da comunidade|vale-presente|crédito p\\/ carteira|presente digital/.test(j)) return false;
-    if (tx.items.some((i) => /^presente enviado a\\b/i.test(i))) return false;
+    if (/mercado da comunidade|community market|vale-presente|crédito p\\/ carteira|presente digital|steam wallet|gift card/.test(j)) return false;
+    if (tx.items.some((i) => /^(presente enviado a|gift sent to)\\b/i.test(i))) return false;
     return tx.items.length > 1 && tx.transid;
   }).map((tx) => tx.transid);
-  console.log("Carrinhos múltiplos (" + multiCartIds.length + "):", JSON.stringify(multiCartIds));
+  console.log("${logLabel} (" + multiCartIds.length + "):", JSON.stringify(multiCartIds));
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
   a.download = "steam_purchase_history.json";
   a.click();
 })();`;
+}
 
-export const STEAM_RECEIPTS_SNIPPET_STEP2 = `(async () => {
-  const transIds = [ /* Cole aqui os IDs impressos no Passo 1 */ ];
+export function getSteamReceiptsSnippetStep2(): string {
+	const placeholderComment = bi(
+		"Cole aqui os IDs impressos no Passo 1",
+		"Paste the IDs printed in Step 1 here"
+	);
+	const helpLang = bi("pt-br", "en");
+	return `(async () => {
+  const transIds = [ /* ${placeholderComment} */ ];
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const parser = new DOMParser();
   const results = [];
   for (let i = 0; i < transIds.length; i++) {
     const transid = transIds[i];
     try {
-      const res = await fetch("/pt-br/wizard/HelpWithTransaction?transid=" + transid, { credentials: "include" });
+      const res = await fetch("/${helpLang}/wizard/HelpWithTransaction?transid=" + transid, { credentials: "include" });
       if (!res.ok) throw new Error("HTTP " + res.status);
       const doc = parser.parseFromString(await res.text(), "text/html");
       const root = doc.querySelector("#wizard_contents") || doc.body;
@@ -744,3 +770,7 @@ export const STEAM_RECEIPTS_SNIPPET_STEP2 = `(async () => {
   a.download = "steam_receipts.json";
   a.click();
 })();`;
+}
+
+export const STEAM_HISTORY_SNIPPET_STEP1 = getSteamHistorySnippetStep1();
+export const STEAM_RECEIPTS_SNIPPET_STEP2 = getSteamReceiptsSnippetStep2();

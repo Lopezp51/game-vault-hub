@@ -12,14 +12,16 @@ import type {
 	SteamSyncService,
 } from "../../data/steamSyncService";
 import {
-	STEAM_HISTORY_SNIPPET_STEP1,
-	STEAM_RECEIPTS_SNIPPET_STEP2,
+	getSteamHistorySnippetStep1,
+	getSteamReceiptsSnippetStep2,
 	parsePurchaseJsonFiles,
 	planPurchaseImport,
 	type PurchaseImportCandidate,
 	type PurchaseImportPlan,
 	type PurchaseParseSummary,
 } from "../../data/purchaseImporter";
+import { bi, getIntlLocale, type ResolvedLocale } from "../../i18n";
+import { useI18n } from "../../i18n/react";
 import {
 	CheckIcon,
 	ClockIcon,
@@ -53,11 +55,11 @@ interface TestResultState {
 	message: string;
 }
 
-function formatSyncTimestamp(iso: string): string {
-	if (!iso) return "Nunca sincronizado";
+function formatSyncTimestamp(iso: string, locale: ResolvedLocale): string {
+	if (!iso) return bi("Nunca sincronizado", "Never synced", locale);
 	const d = new Date(iso);
 	if (Number.isNaN(d.getTime())) return iso;
-	return d.toLocaleString("pt-BR", {
+	return d.toLocaleString(getIntlLocale(locale), {
 		day: "2-digit",
 		month: "2-digit",
 		year: "numeric",
@@ -72,6 +74,7 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 	onUpdate,
 	onAfterVaultChange,
 }) => {
+	const { locale, isPt, t, L, formatCurrency, getSteamReviewLabel } = useI18n();
 	const [subTab, setSubTab] = useState<IntegrationSubTab>("providers");
 	const [selectedProvider, setSelectedProvider] = useState<ProviderId>("rawg");
 	const [revealRawg, setRevealRawg] = useState(false);
@@ -161,7 +164,10 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 			// Pre-select exact matches only; leave fuzzy review matches unchecked by default
 			setSelectedPurchaseKeys(new Set(nextPlan.exactMatches.map(purchaseCandidateKey)));
 		} catch (err) {
-			const msg = err instanceof Error ? err.message : "Erro ao interpretar arquivo JSON.";
+			const msg =
+				err instanceof Error
+					? err.message
+					: L("Erro ao interpretar arquivo JSON.", "Failed to parse JSON file.");
 			setPurchaseError(msg);
 			setPurchaseSummary(null);
 			setPurchasePlan(null);
@@ -212,10 +218,21 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 		try {
 			const count = await steamSyncService.applyPurchaseCandidates(chosen);
 			onAfterVaultChange();
-			new Notice(`Compras aplicadas em ${count} nota(s) com sucesso!`, 4500);
+			new Notice(
+				L(
+					`Compras aplicadas em ${count} nota(s) com sucesso!`,
+					`Purchases applied to ${count} note(s) successfully!`
+				),
+				4500
+			);
 			runPurchaseAnalysis(primaryJsonText, receiptsJsonText, overwritePurchases);
 		} catch (err) {
-			new Notice(err instanceof Error ? err.message : "Erro ao gravar compras nas notas.", 5000);
+			new Notice(
+				err instanceof Error
+					? err.message
+					: L("Erro ao gravar compras nas notas.", "Failed to write purchases to notes."),
+				5000
+			);
 		} finally {
 			setApplyingPurchases(false);
 		}
@@ -224,9 +241,21 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 	const handleCopySnippet = async (label: string, code: string) => {
 		try {
 			await navigator.clipboard.writeText(code);
-			new Notice(`Snippet "${label}" copiado para a área de transferência!`, 3500);
+			new Notice(
+				L(
+					`Snippet "${label}" copiado para a área de transferência!`,
+					`Snippet "${label}" copied to clipboard!`
+				),
+				3500
+			);
 		} catch {
-			new Notice("Não foi possível copiar automaticamente. Consulte docs/steam-purchase-history.md.", 4500);
+			new Notice(
+				L(
+					"Não foi possível copiar automaticamente. Consulte docs/steam-purchase-history.md.",
+					"Could not copy automatically. See docs/steam-purchase-history.md."
+				),
+				4500
+			);
 		}
 	};
 
@@ -265,21 +294,33 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 	};
 
 	const handleTestRawg = async () => {
-		setRawgTest({ status: "testing", message: "Testando conexão com a RAWG..." });
+		setRawgTest({
+			status: "testing",
+			message: L("Testando conexão com a RAWG...", "Testing RAWG connection..."),
+		});
 		const res = await testRawgConnection(settings.rawgApiKey);
 		setRawgTest({ status: res.ok ? "ok" : "error", message: res.message });
 		new Notice(res.message, 4500);
 	};
 
 	const handleTestSgdb = async () => {
-		setSgdbTest({ status: "testing", message: "Testando conexão com o SteamGridDB..." });
+		setSgdbTest({
+			status: "testing",
+			message: L("Testando conexão com o SteamGridDB...", "Testing SteamGridDB connection..."),
+		});
 		const res = await testSteamGridDbConnection(settings.steamGridDbApiKey);
 		setSgdbTest({ status: res.ok ? "ok" : "error", message: res.message });
 		new Notice(res.message, 4500);
 	};
 
 	const handleTestIgdb = async () => {
-		setIgdbTest({ status: "testing", message: "Autenticando via Twitch OAuth2 e testando IGDB..." });
+		setIgdbTest({
+			status: "testing",
+			message: L(
+				"Autenticando via Twitch OAuth2 e testando IGDB...",
+				"Authenticating via Twitch OAuth2 and testing IGDB..."
+			),
+		});
 		const res = await testIgdbConnection(settings.igdbClientId, settings.igdbClientSecret);
 		setIgdbTest({ status: res.ok ? "ok" : "error", message: res.message });
 		if (res.ok && res.accessToken && res.expiresAt) {
@@ -312,12 +353,23 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 			setSelectedIgdbPaths(new Set(res.candidates.map((c) => c.game.filePath)));
 			new Notice(
 				res.candidates.length > 0
-					? `IGDB: ${res.candidates.length} jogo(s) com tempos oficiais prontos para atualizar (${res.checked} consultados)!`
-					: `IGDB: nenhum novo tempo encontrado (${res.checked} consultados).`,
+					? L(
+							`IGDB: ${res.candidates.length} jogo(s) com tempos oficiais prontos para atualizar (${res.checked} consultados)!`,
+							`IGDB: ${res.candidates.length} game(s) with official time-to-beat ready to update (${res.checked} checked)!`
+						)
+					: L(
+							`IGDB: nenhum novo tempo encontrado (${res.checked} consultados).`,
+							`IGDB: no new time-to-beat data found (${res.checked} checked).`
+						),
 				5000
 			);
 		} catch (err) {
-			new Notice(err instanceof Error ? err.message : "Erro ao consultar IGDB.", 5000);
+			new Notice(
+				err instanceof Error
+					? err.message
+					: L("Erro ao consultar IGDB.", "Failed to query IGDB."),
+				5000
+			);
 		} finally {
 			setCheckingIgdb(false);
 		}
@@ -333,16 +385,30 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 			onAfterVaultChange();
 			setIgdbCandidates((prev) => prev.filter((c) => !selectedIgdbPaths.has(c.game.filePath)));
 			setSelectedIgdbPaths(new Set());
-			new Notice(`IGDB: tempos estimados salvos em ${count} nota(s)!`, 4500);
+			new Notice(
+				L(
+					`IGDB: tempos estimados salvos em ${count} nota(s)!`,
+					`IGDB: estimated playtimes saved to ${count} note(s)!`
+				),
+				4500
+			);
 		} catch (err) {
-			new Notice(err instanceof Error ? err.message : "Erro ao aplicar tempos da IGDB.", 5000);
+			new Notice(
+				err instanceof Error
+					? err.message
+					: L("Erro ao aplicar tempos da IGDB.", "Failed to apply IGDB playtimes."),
+				5000
+			);
 		} finally {
 			setApplyingIgdb(false);
 		}
 	};
 
 	const handleTestSteam = async () => {
-		setSteamTest({ status: "testing", message: "Validando chave e perfil na Steam..." });
+		setSteamTest({
+			status: "testing",
+			message: L("Validando chave e perfil na Steam...", "Validating Steam API key and profile..."),
+		});
 		const res = await testSteamConnection(settings.steamApiKey, settings.steamId);
 		setSteamTest({ status: res.ok ? "ok" : "error", message: res.message });
 		if (res.steamId64) {
@@ -377,11 +443,17 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 			setSelectedSyncKeys(defaults);
 			setSelectedImportIds(new Set());
 			new Notice(
-				`Biblioteca Steam analisada: ${res.plan.totalOwnedGames} jogos encontrados.`,
+				L(
+					`Biblioteca Steam analisada: ${res.plan.totalOwnedGames} jogos encontrados.`,
+					`Steam library analyzed: ${res.plan.totalOwnedGames} games found.`
+				),
 				3500
 			);
 		} catch (err) {
-			const msg = err instanceof Error ? err.message : "Erro ao analisar biblioteca Steam.";
+			const msg =
+				err instanceof Error
+					? err.message
+					: L("Erro ao analisar biblioteca Steam.", "Failed to analyze Steam library.");
 			setSyncError(msg);
 			new Notice(msg, 5000);
 		} finally {
@@ -406,10 +478,21 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 		try {
 			const count = await steamSyncService.applySyncCandidates(chosen);
 			onAfterVaultChange();
-			new Notice(`Steam: ${count} nota(s) atualizada(s) com sucesso!`, 4500);
+			new Notice(
+				L(
+					`Steam: ${count} nota(s) atualizada(s) com sucesso!`,
+					`Steam: ${count} note(s) updated successfully!`
+				),
+				4500
+			);
 			await handleAnalyzeSteam();
 		} catch (err) {
-			new Notice(err instanceof Error ? err.message : "Erro ao aplicar atualizações.", 5000);
+			new Notice(
+				err instanceof Error
+					? err.message
+					: L("Erro ao aplicar atualizações.", "Failed to apply updates."),
+				5000
+			);
 		} finally {
 			setApplyingSync(false);
 		}
@@ -432,12 +515,23 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 			setSelectedAchPaths(new Set(res.candidates.map((c) => c.game.filePath)));
 			new Notice(
 				res.candidates.length > 0
-					? `${res.candidates.length} jogo(s) com novidades de conquistas/comunidade (${res.checked} verificados)!`
-					: `Tudo em dia — nenhuma novidade em conquistas ou notas (${res.checked} verificados).`,
+					? L(
+							`${res.candidates.length} jogo(s) com novidades de conquistas/comunidade (${res.checked} verificados)!`,
+							`${res.candidates.length} game(s) with achievement/community updates (${res.checked} checked)!`
+						)
+					: L(
+							`Tudo em dia — nenhuma novidade em conquistas ou notas (${res.checked} verificados).`,
+							`All up to date — no new achievement or review updates (${res.checked} checked).`
+						),
 				4500
 			);
 		} catch (err) {
-			new Notice(err instanceof Error ? err.message : "Erro ao verificar conquistas.", 5000);
+			new Notice(
+				err instanceof Error
+					? err.message
+					: L("Erro ao verificar conquistas.", "Failed to check achievements."),
+				5000
+			);
 		} finally {
 			setCheckingAch(false);
 		}
@@ -453,9 +547,20 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 			onAfterVaultChange();
 			setAchCandidates((prev) => prev.filter((c) => !selectedAchPaths.has(c.game.filePath)));
 			setSelectedAchPaths(new Set());
-			new Notice(`${count} nota(s) atualizadas com conquistas e notas da Steam!`, 4500);
+			new Notice(
+				L(
+					`${count} nota(s) atualizadas com conquistas e notas da Steam!`,
+					`${count} note(s) updated with Steam achievements and reviews!`
+				),
+				4500
+			);
 		} catch (err) {
-			new Notice(err instanceof Error ? err.message : "Erro ao aplicar platinas.", 5000);
+			new Notice(
+				err instanceof Error
+					? err.message
+					: L("Erro ao aplicar platinas.", "Failed to apply achievement updates."),
+				5000
+			);
 		} finally {
 			setApplyingAch(false);
 		}
@@ -534,15 +639,25 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 			const failCount = results.length - okCount;
 			onAfterVaultChange();
 			new Notice(
-				`Importação concluída: ${okCount} jogo(s) criados no Vault${
-					failCount > 0 ? ` (${failCount} falha(s))` : ""
-				}.`,
+				L(
+					`Importação concluída: ${okCount} jogo(s) criados no Vault${
+						failCount > 0 ? ` (${failCount} falha(s))` : ""
+					}.`,
+					`Import complete: ${okCount} game(s) created in Vault${
+						failCount > 0 ? ` (${failCount} failed)` : ""
+					}.`
+				),
 				5000
 			);
 			setSelectedImportIds(new Set());
 			await handleAnalyzeSteam();
 		} catch (err) {
-			new Notice(err instanceof Error ? err.message : "Erro durante importação.", 5000);
+			new Notice(
+				err instanceof Error
+					? err.message
+					: L("Erro durante importação.", "Error during import."),
+				5000
+			);
 		} finally {
 			setImporting(false);
 		}
@@ -554,9 +669,19 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 			<div className="gvh-st-callout">
 				<ShieldIcon size={16} className="gvh-st-callout-icon" />
 				<div className="gvh-st-callout-text">
-					Suas chaves de API ficam salvas localmente em{" "}
-					<code>.obsidian/plugins/game-vault-hub/data.json</code> (já ignorado no Git).
-					Evite compartilhar esse arquivo publicamente.
+					{isPt ? (
+						<>
+							Suas chaves de API ficam salvas localmente em{" "}
+							<code>.obsidian/plugins/game-vault-hub/data.json</code> (já ignorado no Git).
+							Evite compartilhar esse arquivo publicamente.
+						</>
+					) : (
+						<>
+							Your API keys are stored locally in{" "}
+							<code>.obsidian/plugins/game-vault-hub/data.json</code> (already Git-ignored).
+							Avoid sharing this file publicly.
+						</>
+					)}
 				</div>
 			</div>
 
@@ -567,9 +692,21 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 					value={subTab}
 					onChange={setSubTab}
 					options={[
-						{ value: "providers", label: "Provedores", icon: <PlugIcon size={14} /> },
-						{ value: "sync", label: "Sincronização", icon: <RefreshIcon size={14} /> },
-						{ value: "purchases", label: "Compras & Recibos", icon: <UploadIcon size={14} /> },
+						{
+							value: "providers",
+							label: L("Provedores", "Providers"),
+							icon: <PlugIcon size={14} />,
+						},
+						{
+							value: "sync",
+							label: L("Sincronização", "Sync"),
+							icon: <RefreshIcon size={14} />,
+						},
+						{
+							value: "purchases",
+							label: L("Compras & Recibos", "Purchases & Receipts"),
+							icon: <UploadIcon size={14} />,
+						},
 					]}
 				/>
 			</div>
@@ -579,15 +716,25 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 					{/* Provider Status Matrix Card */}
 					<SettingsCard
 						icon={<PlugIcon size={16} />}
-						title="Provedores de metadados, arte e bibliotecas"
-						description="Clique em um provedor abaixo para configurar a chave de API e testar a conexão."
-						right={<span className="gvh-st-pill-badge">{configuredCount}/4 configurados</span>}
+						title={L(
+							"Provedores de metadados, arte e bibliotecas",
+							"Metadata, artwork & library providers"
+						)}
+						description={L(
+							"Clique em um provedor abaixo para configurar a chave de API e testar a conexão.",
+							"Click a provider below to configure its API key and test the connection."
+						)}
+						right={
+							<span className="gvh-st-pill-badge">
+								{L(`${configuredCount}/4 configurados`, `${configuredCount}/4 configured`)}
+							</span>
+						}
 					>
 						<div className="gvh-st-provider-matrix">
 							<div className="gvh-st-provider-row">
 								<span className="gvh-st-provider-cat">
 									<GamepadIcon size={15} />
-									<span>Jogos</span>
+									<span>{L("Jogos", "Games")}</span>
 								</span>
 								<div className="gvh-st-provider-pills">
 									<button
@@ -638,13 +785,14 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 
 							<div className="gvh-st-status-legend">
 								<span>
-									<span className="gvh-st-status-dot is-green" /> Validado
+									<span className="gvh-st-status-dot is-green" /> {L("Validado", "Verified")}
 								</span>
 								<span>
-									<span className="gvh-st-status-dot is-yellow" /> Chave salva
+									<span className="gvh-st-status-dot is-yellow" /> {L("Chave salva", "Key saved")}
 								</span>
 								<span>
-									<span className="gvh-st-status-dot is-red" /> Não configurado / erro
+									<span className="gvh-st-status-dot is-red" />{" "}
+									{L("Não configurado / erro", "Not configured / error")}
 								</span>
 							</div>
 						</div>
@@ -655,7 +803,10 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 						<SettingsCard
 							icon={<PlugIcon size={16} />}
 							title="RAWG Video Games Database"
-							description="Busca automática de metadados: título, lançamento, gêneros (EN), Metacritic, tempo estimado, desenvolvedora, publicadora e plataformas."
+							description={L(
+								"Busca automática de metadados: título, lançamento, gêneros (EN), Metacritic, tempo estimado, desenvolvedora, publicadora e plataformas.",
+								"Automatic metadata lookup: title, release date, genres, Metacritic, estimated playtime, developer, publisher, and platforms."
+							)}
 							right={
 								<a
 									className="gvh-st-ext-link"
@@ -663,7 +814,7 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 									target="_blank"
 									rel="noopener noreferrer"
 								>
-									<span>Obter chave</span>
+									<span>{L("Obter chave", "Get API key")}</span>
 									<ExternalLinkIcon size={13} />
 								</a>
 							}
@@ -673,7 +824,7 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 									<input
 										type={revealRawg ? "text" : "password"}
 										className="gvh-st-secret-input"
-										placeholder="Cole sua RAWG API key..."
+										placeholder={L("Cole sua RAWG API key...", "Paste your RAWG API key...")}
 										value={settings.rawgApiKey}
 										onChange={(e) => {
 											setRawgTest({ status: "idle", message: "" });
@@ -683,8 +834,8 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 									<button
 										type="button"
 										className="gvh-st-eye-btn"
-										title={revealRawg ? "Ocultar chave" : "Mostrar chave"}
-										aria-label={revealRawg ? "Ocultar chave" : "Mostrar chave"}
+										title={revealRawg ? L("Ocultar chave", "Hide key") : L("Mostrar chave", "Show key")}
+										aria-label={revealRawg ? L("Ocultar chave", "Hide key") : L("Mostrar chave", "Show key")}
 										onClick={() => setRevealRawg((v) => !v)}
 									>
 										{revealRawg ? <EyeOffIcon size={15} /> : <EyeIcon size={15} />}
@@ -697,7 +848,9 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 									disabled={rawgTest.status === "testing"}
 									onClick={() => void handleTestRawg()}
 								>
-									{rawgTest.status === "testing" ? "Testando..." : "Testar conexão"}
+									{rawgTest.status === "testing"
+										? L("Testando...", "Testing...")
+										: L("Testar conexão", "Test connection")}
 								</button>
 							</div>
 
@@ -714,7 +867,10 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 						<SettingsCard
 							icon={<PlugIcon size={16} />}
 							title="SteamGridDB"
-							description="Busca capas verticais 600×900 (pôsteres sem texto cortado) e banners horizontais (heroes) salvos localmente no seu cofre."
+							description={L(
+								"Busca capas verticais 600×900 (pôsteres sem texto cortado) e banners horizontais (heroes) salvos localmente no seu cofre.",
+								"Fetches vertical 600×900 covers (clean posters) and horizontal hero banners saved locally in your vault."
+							)}
 							right={
 								<a
 									className="gvh-st-ext-link"
@@ -722,7 +878,7 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 									target="_blank"
 									rel="noopener noreferrer"
 								>
-									<span>Obter chave</span>
+									<span>{L("Obter chave", "Get API key")}</span>
 									<ExternalLinkIcon size={13} />
 								</a>
 							}
@@ -732,7 +888,10 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 									<input
 										type={revealSgdb ? "text" : "password"}
 										className="gvh-st-secret-input"
-										placeholder="Cole sua SteamGridDB API key..."
+										placeholder={L(
+											"Cole sua SteamGridDB API key...",
+											"Paste your SteamGridDB API key..."
+										)}
 										value={settings.steamGridDbApiKey}
 										onChange={(e) => {
 											setSgdbTest({ status: "idle", message: "" });
@@ -742,8 +901,8 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 									<button
 										type="button"
 										className="gvh-st-eye-btn"
-										title={revealSgdb ? "Ocultar chave" : "Mostrar chave"}
-										aria-label={revealSgdb ? "Ocultar chave" : "Mostrar chave"}
+										title={revealSgdb ? L("Ocultar chave", "Hide key") : L("Mostrar chave", "Show key")}
+										aria-label={revealSgdb ? L("Ocultar chave", "Hide key") : L("Mostrar chave", "Show key")}
 										onClick={() => setRevealSgdb((v) => !v)}
 									>
 										{revealSgdb ? <EyeOffIcon size={15} /> : <EyeIcon size={15} />}
@@ -756,7 +915,9 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 									disabled={sgdbTest.status === "testing"}
 									onClick={() => void handleTestSgdb()}
 								>
-									{sgdbTest.status === "testing" ? "Testando..." : "Testar conexão"}
+									{sgdbTest.status === "testing"
+										? L("Testando...", "Testing...")
+										: L("Testar conexão", "Test connection")}
 								</button>
 							</div>
 
@@ -772,8 +933,14 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 					{selectedProvider === "igdb" && (
 						<SettingsCard
 							icon={<ClockIcon size={16} />}
-							title="IGDB API (Tempo estimado oficial via Twitch OAuth2)"
-							description="Consulta game_time_to_beats (Rápido, Normal e 100%) com fallback automático para a RAWG quando um jogo não tiver registro na IGDB."
+							title={L(
+								"IGDB API (Tempo estimado oficial via Twitch OAuth2)",
+								"IGDB API (Official Time-to-Beat via Twitch OAuth2)"
+							)}
+							description={L(
+								"Consulta game_time_to_beats (Rápido, Normal e 100%) com fallback automático para a RAWG quando um jogo não tiver registro na IGDB.",
+								"Queries game_time_to_beats (Hastily, Normally, and 100%) with automatic RAWG fallback when a game has no IGDB record."
+							)}
 							right={
 								<a
 									className="gvh-st-ext-link"
@@ -781,7 +948,7 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 									target="_blank"
 									rel="noopener noreferrer"
 								>
-									<span>Portal Twitch Dev</span>
+									<span>{L("Portal Twitch Dev", "Twitch Dev Portal")}</span>
 									<ExternalLinkIcon size={12} />
 								</a>
 							}
@@ -792,7 +959,10 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 									<input
 										type="text"
 										className="gvh-st-text-input"
-										placeholder="Cole seu Client ID do app Confidential na Twitch..."
+										placeholder={L(
+											"Cole seu Client ID do app Confidential na Twitch...",
+											"Paste your Twitch Confidential app Client ID..."
+										)}
 										value={settings.igdbClientId}
 										onChange={(e) => {
 											setIgdbTest({ status: "idle", message: "" });
@@ -815,7 +985,10 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 											<input
 												type={revealIgdbSecret ? "text" : "password"}
 												className="gvh-st-secret-input"
-												placeholder="Cole seu Client Secret..."
+												placeholder={L(
+													"Cole seu Client Secret...",
+													"Paste your Client Secret..."
+												)}
 												value={settings.igdbClientSecret}
 												onChange={(e) => {
 													setIgdbTest({ status: "idle", message: "" });
@@ -832,8 +1005,16 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 											<button
 												type="button"
 												className="gvh-st-eye-btn"
-												title={revealIgdbSecret ? "Ocultar secret" : "Mostrar secret"}
-												aria-label={revealIgdbSecret ? "Ocultar secret" : "Mostrar secret"}
+												title={
+													revealIgdbSecret
+														? L("Ocultar secret", "Hide secret")
+														: L("Mostrar secret", "Show secret")
+												}
+												aria-label={
+													revealIgdbSecret
+														? L("Ocultar secret", "Hide secret")
+														: L("Mostrar secret", "Show secret")
+												}
 												onClick={() => setRevealIgdbSecret((v) => !v)}
 											>
 												{revealIgdbSecret ? <EyeOffIcon size={15} /> : <EyeIcon size={15} />}
@@ -846,7 +1027,9 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 											disabled={igdbTest.status === "testing"}
 											onClick={() => void handleTestIgdb()}
 										>
-											{igdbTest.status === "testing" ? "Testando..." : "Testar conexão"}
+											{igdbTest.status === "testing"
+												? L("Testando...", "Testing...")
+												: L("Testar conexão", "Test connection")}
 										</button>
 									</div>
 								</label>
@@ -865,7 +1048,10 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 						<SettingsCard
 							icon={<SteamIcon size={16} />}
 							title="Steam Web API"
-							description="Sincronize horas jogadas, última sessão, conquistas 100% (platina) e importe jogos faltantes diretamente da sua conta Steam."
+							description={L(
+								"Sincronize horas jogadas, última sessão, conquistas 100% (platina) e importe jogos faltantes diretamente da sua conta Steam.",
+								"Sync playtime, last session, 100% achievements (platinum), and import missing games directly from your Steam account."
+							)}
 							right={
 								<a
 									className="gvh-st-ext-link"
@@ -873,7 +1059,7 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 									target="_blank"
 									rel="noopener noreferrer"
 								>
-									<span>Obter API Key</span>
+									<span>{L("Obter API Key", "Get API Key")}</span>
 									<ExternalLinkIcon size={13} />
 								</a>
 							}
@@ -885,7 +1071,10 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 										<input
 											type={revealSteam ? "text" : "password"}
 											className="gvh-st-secret-input"
-											placeholder="Cole sua Steam Web API key..."
+											placeholder={L(
+												"Cole sua Steam Web API key...",
+												"Paste your Steam Web API key..."
+											)}
 											value={settings.steamApiKey}
 											onChange={(e) => {
 												setSteamTest({ status: "idle", message: "" });
@@ -895,8 +1084,8 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 										<button
 											type="button"
 											className="gvh-st-eye-btn"
-											title={revealSteam ? "Ocultar chave" : "Mostrar chave"}
-											aria-label={revealSteam ? "Ocultar chave" : "Mostrar chave"}
+											title={revealSteam ? L("Ocultar chave", "Hide key") : L("Mostrar chave", "Show key")}
+											aria-label={revealSteam ? L("Ocultar chave", "Hide key") : L("Mostrar chave", "Show key")}
 											onClick={() => setRevealSteam((v) => !v)}
 										>
 											{revealSteam ? <EyeOffIcon size={15} /> : <EyeIcon size={15} />}
@@ -906,13 +1095,19 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 
 								<label className="gvh-st-field-block">
 									<span className="gvh-st-field-label">
-										SteamID64, Vanity Name ou URL do Perfil
+										{L(
+											"SteamID64, Vanity Name ou URL do Perfil",
+											"SteamID64, Vanity Name, or Profile URL"
+										)}
 									</span>
 									<div className="gvh-st-key-row">
 										<input
 											type="text"
 											className="gvh-st-text-input"
-											placeholder="Ex.: 76561198... ou https://steamcommunity.com/id/seu_perfil"
+											placeholder={L(
+												"Ex.: 76561198... ou https://steamcommunity.com/id/seu_perfil",
+												"e.g., 76561198... or https://steamcommunity.com/id/your_profile"
+											)}
 											value={settings.steamId}
 											onChange={(e) => {
 												setSteamTest({ status: "idle", message: "" });
@@ -931,7 +1126,9 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 											disabled={steamTest.status === "testing"}
 											onClick={() => void handleTestSteam()}
 										>
-											{steamTest.status === "testing" ? "Testando..." : "Testar conexão"}
+											{steamTest.status === "testing"
+												? L("Testando...", "Testing...")
+												: L("Testar conexão", "Test connection")}
 										</button>
 									</div>
 								</label>
@@ -939,7 +1136,7 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 								{settings.steamResolvedId64 && (
 									<div className="gvh-st-steam-resolved">
 										<span>
-											Perfil:{" "}
+											{L("Perfil:", "Profile:")}{" "}
 											<strong>{settings.steamProfileName || settings.steamResolvedId64}</strong>
 										</span>
 										<code>ID64: {settings.steamResolvedId64}</code>
@@ -948,7 +1145,7 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 											className="gvh-link-btn"
 											onClick={() => setSubTab("sync")}
 										>
-											Ir para Sincronização →
+											{L("Ir para Sincronização →", "Go to Sync →")}
 										</button>
 									</div>
 								)}
@@ -968,11 +1165,17 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 				<div className="gvh-st-stack">
 					<SettingsCard
 						icon={<SteamIcon size={16} />}
-						title="Sincronização Steam Web API"
+						title={L("Sincronização Steam Web API", "Steam Web API Sync")}
 						description={
 							steamConfigured
-								? `Conta: ${settings.steamProfileName || settings.steamId} · Último sync: ${formatSyncTimestamp(settings.steamLastSyncAt)}`
-								: "Configure sua Steam Web API Key e SteamID na aba Provedores para habilitar a sincronização."
+								? L(
+										`Conta: ${settings.steamProfileName || settings.steamId} · Último sync: ${formatSyncTimestamp(settings.steamLastSyncAt, locale)}`,
+										`Account: ${settings.steamProfileName || settings.steamId} · Last sync: ${formatSyncTimestamp(settings.steamLastSyncAt, locale)}`
+									)
+								: L(
+										"Configure sua Steam Web API Key e SteamID na aba Provedores para habilitar a sincronização.",
+										"Configure your Steam Web API Key and SteamID in the Providers tab to enable syncing."
+									)
 						}
 						right={
 							steamConfigured ? (
@@ -983,7 +1186,11 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 									onClick={() => void handleAnalyzeSteam()}
 								>
 									<RefreshIcon size={13} />
-									<span>{analyzing ? "Analisando..." : "Analisar biblioteca"}</span>
+									<span>
+										{analyzing
+											? L("Analisando...", "Analyzing...")
+											: L("Analisar biblioteca", "Analyze library")}
+									</span>
 								</button>
 							) : (
 								<button
@@ -994,7 +1201,7 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 										setSubTab("providers");
 									}}
 								>
-									Configurar Steam →
+									{L("Configurar Steam →", "Configure Steam →")}
 								</button>
 							)
 						}
@@ -1007,51 +1214,77 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 
 						{!plan ? (
 							<div className="gvh-st-upcoming-body">
-								<p>
-									Clique em <strong>Analisar biblioteca</strong> para cruzar seus jogos da
-									Steam com o Vault sem modificar nada ainda. Você revisa o preview antes de
-									gravar:
-								</p>
-								<ul>
-									<li>
-										<strong>Horas e última sessão:</strong> 1 casa decimal, nunca diminui horas
-										existentes nem retrocede <code>ultima_sessao</code>.
-									</li>
-									<li>
-										<strong>Auto-vínculo seguro:</strong> vincula <code>steam_appid</code>{" "}
-										apenas em notas PC/Steam ou sem plataforma (notas de console nunca são
-										tocadas).
-									</li>
-									<li>
-										<strong>Importação híbrida:</strong> cria notas faltantes com metadados
-										RAWG + capa vertical 600×900 e hero direto do CDN da Steam.
-									</li>
-								</ul>
+								{isPt ? (
+									<>
+										<p>
+											Clique em <strong>Analisar biblioteca</strong> para cruzar seus jogos da
+											Steam com o Vault sem modificar nada ainda. Você revisa o preview antes de
+											gravar:
+										</p>
+										<ul>
+											<li>
+												<strong>Horas e última sessão:</strong> 1 casa decimal, nunca diminui horas
+												existentes nem retrocede <code>ultima_sessao</code>.
+											</li>
+											<li>
+												<strong>Auto-vínculo seguro:</strong> vincula <code>steam_appid</code>{" "}
+												apenas em notas PC/Steam ou sem plataforma (notas de console nunca são
+												tocadas).
+											</li>
+											<li>
+												<strong>Importação híbrida:</strong> cria notas faltantes com metadados
+												RAWG + capa vertical 600×900 e hero direto do CDN da Steam.
+											</li>
+										</ul>
+									</>
+								) : (
+									<>
+										<p>
+											Click <strong>Analyze library</strong> to match your Steam games against
+											your Vault without changing anything yet. You review the preview before
+											saving:
+										</p>
+										<ul>
+											<li>
+												<strong>Playtime &amp; last session:</strong> 1 decimal place, never
+												decreases existing hours or moves <code>ultima_sessao</code> backwards.
+											</li>
+											<li>
+												<strong>Safe auto-linking:</strong> links <code>steam_appid</code> only on
+												PC/Steam or unassigned notes (console-only notes are never touched).
+											</li>
+											<li>
+												<strong>Hybrid import:</strong> creates missing notes with RAWG metadata +
+												vertical 600×900 cover and hero straight from Steam CDN.
+											</li>
+										</ul>
+									</>
+								)}
 							</div>
 						) : (
 							<div className="gvh-st-sync-kpis">
 								<div className="gvh-st-sync-kpi">
-									<span>Na Steam</span>
+									<span>{L("Na Steam", "On Steam")}</span>
 									<strong>{plan.totalOwnedGames}</strong>
 								</div>
 								<div className="gvh-st-sync-kpi">
-									<span>Vinculados</span>
+									<span>{L("Vinculados", "Linked")}</span>
 									<strong>{plan.alreadyLinkedCount}</strong>
 								</div>
 								<div className="gvh-st-sync-kpi is-accent">
-									<span>Atualizações</span>
+									<span>{L("Atualizações", "Updates")}</span>
 									<strong>{plan.linkedUpdates.length}</strong>
 								</div>
 								<div className="gvh-st-sync-kpi is-green">
-									<span>Auto-match</span>
+									<span>{L("Auto-match", "Auto-match")}</span>
 									<strong>{plan.autoMatches.length}</strong>
 								</div>
 								<div className="gvh-st-sync-kpi is-amber">
-									<span>Revisar</span>
+									<span>{L("Revisar", "Review")}</span>
 									<strong>{plan.reviewMatches.length}</strong>
 								</div>
 								<div className="gvh-st-sync-kpi">
-									<span>Fora do Vault</span>
+									<span>{L("Fora do Vault", "Not in Vault")}</span>
 									<strong>{plan.missingFromVault.length}</strong>
 								</div>
 							</div>
@@ -1062,8 +1295,14 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 					{plan && allSyncCandidates.length > 0 && (
 						<SettingsCard
 							icon={<RefreshIcon size={16} />}
-							title="Vínculos & Atualizações (Horas / Última Sessão)"
-							description={`${selectedSyncKeys.size} de ${allSyncCandidates.length} selecionado(s) para gravar no frontmatter.`}
+							title={L(
+								"Vínculos & Atualizações (Horas / Última Sessão)",
+								"Links & Updates (Playtime / Last Session)"
+							)}
+							description={L(
+								`${selectedSyncKeys.size} de ${allSyncCandidates.length} selecionado(s) para gravar no frontmatter.`,
+								`${selectedSyncKeys.size} of ${allSyncCandidates.length} selected to write to frontmatter.`
+							)}
 							right={
 								<div className="gvh-st-sync-actions">
 									<button
@@ -1076,14 +1315,14 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 											setSelectedSyncKeys(safe);
 										}}
 									>
-										Seguros
+										{L("Seguros", "Safe")}
 									</button>
 									<button
 										type="button"
 										className="gvh-st-ghost-btn"
 										onClick={() => setSelectedSyncKeys(new Set())}
 									>
-										Nenhum
+										{t("common.none")}
 									</button>
 									<button
 										type="button"
@@ -1092,8 +1331,11 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 										onClick={() => void handleApplySelectedSync()}
 									>
 										{applyingSync
-											? "Gravando..."
-											: `Aplicar (${selectedSyncKeys.size})`}
+											? L("Gravando...", "Saving...")
+											: L(
+													`Aplicar (${selectedSyncKeys.size})`,
+													`Apply (${selectedSyncKeys.size})`
+												)}
 									</button>
 								</div>
 							}
@@ -1116,14 +1358,18 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 												<div className="gvh-st-sync-row-title">
 													<strong>{item.game.title}</strong>
 													{item.kind === "linked-update" && (
-														<span className="gvh-st-sync-tag is-update">Atualização</span>
+														<span className="gvh-st-sync-tag is-update">
+															{L("Atualização", "Update")}
+														</span>
 													)}
 													{item.kind === "auto-match" && (
-														<span className="gvh-st-sync-tag is-auto">Match exato</span>
+														<span className="gvh-st-sync-tag is-auto">
+															{L("Match exato", "Exact match")}
+														</span>
 													)}
 													{item.kind === "review-match" && (
 														<span className="gvh-st-sync-tag is-review">
-															Revisar ({Math.round(item.confidence * 100)}%)
+															{L("Revisar", "Review")} ({Math.round(item.confidence * 100)}%)
 														</span>
 													)}
 													{item.owned.playtime2WeeksHours > 0 && (
@@ -1152,8 +1398,11 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 					{steamConfigured && (
 						<SettingsCard
 							icon={<TrophyIcon size={16} />}
-							title="Conquistas & Comunidade Steam"
-							description="Sincroniza progresso de conquistas (X/Y · %), marca 100% como platinado, preenche data_inicio vazia pela 1ª conquista e busca a nota da comunidade Steam em PT-BR."
+							title={L("Conquistas & Comunidade Steam", "Steam Achievements & Community")}
+							description={L(
+								"Sincroniza progresso de conquistas (X/Y · %), marca 100% como platinado, preenche data_inicio vazia pela 1ª conquista e busca a nota da comunidade Steam.",
+								"Syncs achievement progress (X/Y · %), marks 100% as platinum, fills empty data_inicio from the 1st achievement, and fetches Steam community reviews."
+							)}
 							right={
 								checkingAch ? (
 									<button
@@ -1163,7 +1412,7 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 											cancelAchRef.current = true;
 										}}
 									>
-										Cancelar
+										{t("common.cancel")}
 									</button>
 								) : (
 									<button
@@ -1173,7 +1422,9 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 										onClick={() => void handleCheckAchievements()}
 									>
 										<TrophyIcon size={13} />
-										<span>Atualizar conquistas e notas</span>
+										<span>
+											{L("Atualizar conquistas e notas", "Update achievements & reviews")}
+										</span>
 									</button>
 								)
 							}
@@ -1182,7 +1433,7 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 								<div className="gvh-st-progress-box">
 									<div className="gvh-st-progress-head">
 										<span>
-											Verificando {achProgress.cur}/{achProgress.total}:{" "}
+											{L("Verificando", "Checking")} {achProgress.cur}/{achProgress.total}:{" "}
 											<strong>{achProgress.title}</strong>
 										</span>
 										<span>
@@ -1209,7 +1460,10 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 								<div className="gvh-st-inline-status is-ok">
 									<CheckIcon size={14} />
 									<span>
-										{achCheckedTotal} jogo(s) verificados — conquistas e notas da comunidade já estão em dia.
+										{L(
+											`${achCheckedTotal} jogo(s) verificados — conquistas e notas da comunidade já estão em dia.`,
+											`${achCheckedTotal} game(s) checked — achievements and community reviews are already up to date.`
+										)}
 									</span>
 								</div>
 							)}
@@ -1258,7 +1512,8 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 															)}
 															{rev && (
 																<span className="gvh-st-sync-tag is-auto">
-																	Steam {rev.percent}% · {rev.descriptionPt}
+																	Steam {rev.percent}% ·{" "}
+																	{getSteamReviewLabel(rev.descriptionPt)}
 																</span>
 															)}
 														</div>
@@ -1279,8 +1534,11 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 											onClick={() => void handleApplyAchievements()}
 										>
 											{applyingAch
-												? "Salvando..."
-												: `Aplicar selecionados (${selectedAchPaths.size})`}
+												? L("Salvando...", "Saving...")
+												: L(
+														`Aplicar selecionados (${selectedAchPaths.size})`,
+														`Apply selected (${selectedAchPaths.size})`
+													)}
 										</button>
 									</div>
 								</div>
@@ -1292,8 +1550,11 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 					{plan && (plan.missingFromVault.length > 0 || plan.ignoredFromVault.length > 0) && (
 						<SettingsCard
 							icon={<GamepadIcon size={16} />}
-							title="Jogos da Steam fora do Vault"
-							description="Importação híbrida: metadados via RAWG + capa vertical 600×900 e hero direto do CDN da Steam (fallback SteamGridDB)."
+							title={L("Jogos da Steam fora do Vault", "Steam games not in Vault")}
+							description={L(
+								"Importação híbrida: metadados via RAWG + capa vertical 600×900 e hero direto do CDN da Steam (fallback SteamGridDB).",
+								"Hybrid import: RAWG metadata + vertical 600×900 cover and hero straight from Steam CDN (with SteamGridDB fallback)."
+							)}
 							right={
 								importing ? (
 									<button
@@ -1303,7 +1564,7 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 											cancelImportRef.current = true;
 										}}
 									>
-										Cancelar
+										{t("common.cancel")}
 									</button>
 								) : (
 									<button
@@ -1312,7 +1573,10 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 										disabled={selectedImportIds.size === 0}
 										onClick={() => void handleImportSelected()}
 									>
-										Importar ({selectedImportIds.size})
+										{L(
+											`Importar (${selectedImportIds.size})`,
+											`Import (${selectedImportIds.size})`
+										)}
 									</button>
 								)
 							}
@@ -1321,7 +1585,7 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 								<div className="gvh-st-progress-box">
 									<div className="gvh-st-progress-head">
 										<span>
-											Importando {importProgress.cur}/{importProgress.total}:{" "}
+											{L("Importando", "Importing")} {importProgress.cur}/{importProgress.total}:{" "}
 											<strong>{importProgress.title}</strong>
 										</span>
 										<span>
@@ -1349,7 +1613,10 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 									<SearchIcon size={13} />
 									<input
 										type="text"
-										placeholder="Filtrar jogos fora do Vault..."
+										placeholder={L(
+											"Filtrar jogos fora do Vault...",
+											"Filter games not in Vault..."
+										)}
 										value={missingSearch}
 										onChange={(e) => setMissingSearch(e.target.value)}
 									/>
@@ -1359,7 +1626,7 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 									className={`gvh-chip ${missingOnlyPlayed ? "is-active" : ""}`}
 									onClick={() => setMissingOnlyPlayed((v) => !v)}
 								>
-									Só jogados (&gt;0h)
+									{L("Só jogados (>0h)", "Played only (>0h)")}
 								</button>
 								<button
 									type="button"
@@ -1369,9 +1636,9 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 											new Set(visibleMissingGames.slice(0, 25).map((g) => g.appId))
 										)
 									}
-									title="Seleciona até 25 jogos visíveis"
+									title={L("Seleciona até 25 jogos visíveis", "Select up to 25 visible games")}
 								>
-									Selecionar 25
+									{L("Selecionar 25", "Select 25")}
 								</button>
 								{selectedImportIds.size > 0 && (
 									<button
@@ -1379,15 +1646,17 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 										className="gvh-st-ghost-btn"
 										onClick={() => setSelectedImportIds(new Set())}
 									>
-										Limpar
+										{t("common.clear")}
 									</button>
 								)}
 							</div>
 
 							{visibleMissingGames.length === 0 ? (
 								<div className="gvh-muted-note">
-									Nenhum jogo encontrado neste filtro ({plan.missingFromVault.length} no total fora do
-									Vault).
+									{L(
+										`Nenhum jogo encontrado neste filtro (${plan.missingFromVault.length} no total fora do Vault).`,
+										`No games match this filter (${plan.missingFromVault.length} total not in Vault).`
+									)}
 								</div>
 							) : (
 								<div className="gvh-st-sync-list">
@@ -1411,7 +1680,7 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 														</span>
 														{og.lastPlayedIso && (
 															<span className="gvh-st-sync-sub-pill">
-																Últ. {og.lastPlayedIso}
+																{L("Últ.", "Last")} {og.lastPlayedIso}
 															</span>
 														)}
 													</div>
@@ -1423,7 +1692,7 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 														href={getSteamStoreUrl(og.appId)}
 														target="_blank"
 														rel="noopener noreferrer"
-														title="Abrir na loja Steam"
+														title={L("Abrir na loja Steam", "Open on Steam Store")}
 													>
 														<ExternalLinkIcon size={12} />
 													</a>
@@ -1431,9 +1700,12 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 														type="button"
 														className="gvh-st-ghost-btn"
 														onClick={() => handleIgnoreApp(og.appId)}
-														title="Ocultar este AppID de futuras sincronizações"
+														title={L(
+															"Ocultar este AppID de futuras sincronizações",
+															"Hide this AppID from future syncs"
+														)}
 													>
-														Ignorar
+														{L("Ignorar", "Ignore")}
 													</button>
 												</div>
 											</div>
@@ -1441,8 +1713,10 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 									})}
 									{visibleMissingGames.length > 120 && (
 										<div className="gvh-muted-note">
-											Exibindo os primeiros 120 de {visibleMissingGames.length} jogos. Use a busca
-											acima para filtrar.
+											{L(
+												`Exibindo os primeiros 120 de ${visibleMissingGames.length} jogos. Use a busca acima para filtrar.`,
+												`Showing the first 120 of ${visibleMissingGames.length} games. Use the search bar above to filter.`
+											)}
 										</div>
 									)}
 								</div>
@@ -1451,7 +1725,10 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 							{plan.ignoredFromVault.length > 0 && (
 								<details className="gvh-st-ignored-details">
 									<summary>
-										Jogos ignorados ({plan.ignoredFromVault.length}) — clique para gerenciar
+										{L(
+											`Jogos ignorados (${plan.ignoredFromVault.length}) — clique para gerenciar`,
+											`Ignored games (${plan.ignoredFromVault.length}) — click to manage`
+										)}
 									</summary>
 									<div className="gvh-st-sync-list is-compact">
 										{plan.ignoredFromVault.map((ig) => (
@@ -1465,7 +1742,7 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 													className="gvh-st-ghost-btn"
 													onClick={() => handleRestoreIgnoredApp(ig.appId)}
 												>
-													Restaurar
+													{L("Restaurar", "Restore")}
 												</button>
 											</div>
 										))}
@@ -1479,8 +1756,11 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 					{igdbConfigured && (
 						<SettingsCard
 							icon={<ClockIcon size={16} />}
-							title="Tempos Estimados Oficiais (IGDB)"
-							description="Consulta game_time_to_beats (Rápido / Normal / 100%) na IGDB para atualizar durações com muito mais precisão que a RAWG."
+							title={L("Tempos Estimados Oficiais (IGDB)", "Official Time-to-Beat (IGDB)")}
+							description={L(
+								"Consulta game_time_to_beats (Rápido / Normal / 100%) na IGDB para atualizar durações com muito mais precisão que a RAWG.",
+								"Queries IGDB game_time_to_beats (Hastily / Normally / 100%) to update playtimes with much higher accuracy than RAWG."
+							)}
 							right={
 								checkingIgdb ? (
 									<button
@@ -1490,7 +1770,7 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 											cancelIgdbRef.current = true;
 										}}
 									>
-										Cancelar
+										{t("common.cancel")}
 									</button>
 								) : (
 									<button
@@ -1500,7 +1780,7 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 										onClick={() => void handleCheckIgdbBatch()}
 									>
 										<ClockIcon size={13} />
-										<span>Buscar tempos da IGDB</span>
+										<span>{L("Buscar tempos da IGDB", "Fetch IGDB playtimes")}</span>
 									</button>
 								)
 							}
@@ -1511,14 +1791,19 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 									checked={igdbOnlyMissing}
 									onChange={(e) => setIgdbOnlyMissing(e.target.checked)}
 								/>
-								<span>Consultar apenas jogos ainda sem tempos da IGDB (mais rápido)</span>
+								<span>
+									{L(
+										"Consultar apenas jogos ainda sem tempos da IGDB (mais rápido)",
+										"Only query games missing IGDB times (faster)"
+									)}
+								</span>
 							</label>
 
 							{checkingIgdb && (
 								<div className="gvh-st-progress-box">
 									<div className="gvh-st-progress-head">
 										<span>
-											Consultando {igdbProgress.cur}/{igdbProgress.total}:{" "}
+											{L("Consultando", "Querying")} {igdbProgress.cur}/{igdbProgress.total}:{" "}
 											<strong>{igdbProgress.title}</strong>
 										</span>
 										<span>
@@ -1545,7 +1830,10 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 								<div className="gvh-st-inline-status is-ok">
 									<CheckIcon size={14} />
 									<span>
-										{igdbCheckedTotal} jogo(s) consultados — nenhum novo tempo estimado disponível.
+										{L(
+											`${igdbCheckedTotal} jogo(s) consultados — nenhum novo tempo estimado disponível.`,
+											`${igdbCheckedTotal} game(s) checked — no new estimated playtimes available.`
+										)}
 									</span>
 								</div>
 							)}
@@ -1597,8 +1885,11 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 											onClick={() => void handleApplyIgdbBatch()}
 										>
 											{applyingIgdb
-												? "Salvando..."
-												: `Aplicar tempos selecionados (${selectedIgdbPaths.size})`}
+												? L("Salvando...", "Saving...")
+												: L(
+														`Aplicar tempos selecionados (${selectedIgdbPaths.size})`,
+														`Apply selected times (${selectedIgdbPaths.size})`
+													)}
 										</button>
 									</div>
 								</div>
@@ -1611,8 +1902,14 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 				<div className="gvh-st-stack">
 					<SettingsCard
 						icon={<UploadIcon size={16} />}
-						title="Importador assistido de compras (valor_pago e data_compra)"
-						description="Carregue JSON do histórico/recibos da Steam (sem expor senha) ou uma lista JSON genérica (PSN, Nuuvem, Epic, GOG) para preencher gastos reais com preview antes de salvar."
+						title={L(
+							"Importador assistido de compras (valor_pago e data_compra)",
+							"Assisted purchase importer (valor_pago & data_compra)"
+						)}
+						description={L(
+							"Carregue JSON do histórico/recibos da Steam (sem expor senha) ou uma lista JSON genérica (PSN, Nuuvem, Epic, GOG) para preencher gastos reais com preview antes de salvar.",
+							"Upload Steam purchase history/receipts JSON (no password required) or a generic JSON list (PSN, Nuuvem, Epic, GOG) to populate real purchase prices with a preview before saving."
+						)}
 						right={
 							primaryJsonText ? (
 								<button
@@ -1629,7 +1926,7 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 										setPurchaseError(null);
 									}}
 								>
-									Limpar arquivos
+									{L("Limpar arquivos", "Clear files")}
 								</button>
 							) : undefined
 						}
@@ -1666,12 +1963,26 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 								<UploadIcon size={18} />
 								<div className="gvh-st-upload-copy">
 									<strong>
-										{primaryFileName || "1. Selecionar histórico ou lista JSON"}
+										{primaryFileName ||
+											L(
+												"1. Selecionar histórico ou lista JSON",
+												"1. Select history or JSON list"
+											)}
 									</strong>
 									<span>
-										Aceita <code>steam_purchase_history.json</code>,{" "}
-										<code>steam_receipts.json</code> ou lista genérica{" "}
-										<code>[{`{ title, valor_pago, data_compra }`}]</code>
+										{isPt ? (
+											<>
+												Aceita <code>steam_purchase_history.json</code>,{" "}
+												<code>steam_receipts.json</code> ou lista genérica{" "}
+												<code>[{`{ title, valor_pago, data_compra }`}]</code>
+											</>
+										) : (
+											<>
+												Accepts <code>steam_purchase_history.json</code>,{" "}
+												<code>steam_receipts.json</code>, or a generic list{" "}
+												<code>[{`{ title, valor_pago, data_compra }`}]</code>
+											</>
+										)}
 									</span>
 								</div>
 							</button>
@@ -1684,11 +1995,23 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 								<FileTextIcon size={18} />
 								<div className="gvh-st-upload-copy">
 									<strong>
-										{receiptsFileName || "2. Recibos individuais (opcional)"}
+										{receiptsFileName ||
+											L(
+												"2. Recibos individuais (opcional)",
+												"2. Individual receipts (optional)"
+											)}
 									</strong>
 									<span>
-										Carregue <code>steam_receipts.json</code> para desmembrar carrinhos com
-										vários jogos
+										{isPt ? (
+											<>
+												Carregue <code>steam_receipts.json</code> para desmembrar carrinhos com
+												vários jogos
+											</>
+										) : (
+											<>
+												Upload <code>steam_receipts.json</code> to itemize multi-game carts
+											</>
+										)}
 									</span>
 								</div>
 							</button>
@@ -1701,8 +2024,17 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 								onChange={(e) => handleToggleOverwritePurchases(e.target.checked)}
 							/>
 							<span>
-								Sobrescrever <code>valor_pago</code> / <code>data_compra</code> que já estejam
-								preenchidos (desligado = preenche apenas campos vazios)
+								{isPt ? (
+									<>
+										Sobrescrever <code>valor_pago</code> / <code>data_compra</code> que já estejam
+										preenchidos (desligado = preenche apenas campos vazios)
+									</>
+								) : (
+									<>
+										Overwrite existing <code>valor_pago</code> / <code>data_compra</code> values
+										(off = fills empty fields only)
+									</>
+								)}
 							</span>
 						</label>
 
@@ -1712,20 +2044,40 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 
 						<details className="gvh-st-ignored-details">
 							<summary>
-								Como exportar seu histórico da Steam sem expor senha (Guia 2 passos + Snippets)
+								{L(
+									"Como exportar seu histórico da Steam sem expor senha (Guia 2 passos + Snippets)",
+									"How to export your Steam purchase history without sharing your password (2-Step Guide + Snippets)"
+								)}
 							</summary>
 							<div className="gvh-st-purchase-guide">
 								<p>
-									<strong>Passo 1:</strong> acesse{" "}
-									<a
-										href="https://store.steampowered.com/account/history/"
-										target="_blank"
-										rel="noopener noreferrer"
-									>
-										store.steampowered.com/account/history/
-									</a>{" "}
-									logado na sua conta, abra o Console (<code>F12</code>), cole o snippet e baixe{" "}
-									<code>steam_purchase_history.json</code>.
+									{isPt ? (
+										<>
+											<strong>Passo 1:</strong> acesse{" "}
+											<a
+												href="https://store.steampowered.com/account/history/"
+												target="_blank"
+												rel="noopener noreferrer"
+											>
+												store.steampowered.com/account/history/
+											</a>{" "}
+											logado na sua conta, abra o Console (<code>F12</code>), cole o snippet e
+											baixe <code>steam_purchase_history.json</code>.
+										</>
+									) : (
+										<>
+											<strong>Step 1:</strong> open{" "}
+											<a
+												href="https://store.steampowered.com/account/history/"
+												target="_blank"
+												rel="noopener noreferrer"
+											>
+												store.steampowered.com/account/history/
+											</a>{" "}
+											while signed in, open the browser Console (<code>F12</code>), paste the
+											snippet, and download <code>steam_purchase_history.json</code>.
+										</>
+									)}
 								</p>
 								<div className="gvh-st-snippet-actions">
 									<button
@@ -1733,44 +2085,76 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 										className="gvh-st-ghost-btn"
 										onClick={() =>
 											void handleCopySnippet(
-												"Passo 1 — Histórico Steam",
-												STEAM_HISTORY_SNIPPET_STEP1
+												L("Passo 1 — Histórico Steam", "Step 1 — Steam History"),
+												getSteamHistorySnippetStep1()
 											)
 										}
 									>
-										Copiar snippet Passo 1 (Histórico)
+										{L("Copiar snippet Passo 1 (Histórico)", "Copy Step 1 snippet (History)")}
 									</button>
 									<button
 										type="button"
 										className="gvh-st-ghost-btn"
 										onClick={() =>
 											void handleCopySnippet(
-												"Passo 2 — Recibos Steam",
-												STEAM_RECEIPTS_SNIPPET_STEP2
+												L("Passo 2 — Recibos Steam", "Step 2 — Steam Receipts"),
+												getSteamReceiptsSnippetStep2()
 											)
 										}
 									>
-										Copiar snippet Passo 2 (Recibos)
+										{L("Copiar snippet Passo 2 (Recibos)", "Copy Step 2 snippet (Receipts)")}
 									</button>
 								</div>
 								<p>
-									<strong>Passo 2 (para carrinhos múltiplos):</strong> copie o array{" "}
-									<code>multiCartIds</code> impresso no Console no Passo 1, acesse{" "}
-									<a
-										href="https://help.steampowered.com/pt-br/"
-										target="_blank"
-										rel="noopener noreferrer"
-									>
-										help.steampowered.com/pt-br/
-									</a>
-									, cole no snippet do Passo 2 e baixe <code>steam_receipts.json</code>.
+									{isPt ? (
+										<>
+											<strong>Passo 2 (para carrinhos múltiplos):</strong> copie o array{" "}
+											<code>multiCartIds</code> impresso no Console no Passo 1, acesse{" "}
+											<a
+												href="https://help.steampowered.com/pt-br/"
+												target="_blank"
+												rel="noopener noreferrer"
+											>
+												help.steampowered.com/pt-br/
+											</a>
+											, cole no snippet do Passo 2 e baixe <code>steam_receipts.json</code>.
+										</>
+									) : (
+										<>
+											<strong>Step 2 (for multi-game carts):</strong> copy the{" "}
+											<code>multiCartIds</code> array printed in the Console in Step 1, open{" "}
+											<a
+												href="https://help.steampowered.com/en/"
+												target="_blank"
+												rel="noopener noreferrer"
+											>
+												help.steampowered.com/en/
+											</a>
+											, paste it into the Step 2 snippet, and download{" "}
+											<code>steam_receipts.json</code>.
+										</>
+									)}
 								</p>
 								<p>
-									<strong>Outras lojas (PSN, Nuuvem, Epic, GOG):</strong> envie um JSON no formato{" "}
-									<code>
-										[{`{"title": "Alan Wake 2", "valor_pago": 129.9, "data_compra": "2025-11-28", "plataforma": "PS5"}`}]
-									</code>
-									.
+									{isPt ? (
+										<>
+											<strong>Outras lojas (PSN, Nuuvem, Epic, GOG):</strong> envie um JSON no
+											formato{" "}
+											<code>
+												[{`{"title": "Alan Wake 2", "valor_pago": 129.9, "data_compra": "2025-11-28", "plataforma": "PS5"}`}]
+											</code>
+											.
+										</>
+									) : (
+										<>
+											<strong>Other stores (PSN, Nuuvem, Epic, GOG):</strong> upload a JSON file in
+											the format{" "}
+											<code>
+												[{`{"title": "Alan Wake 2", "valor_pago": 129.9, "data_compra": "2025-11-28", "plataforma": "PS5"}`}]
+											</code>
+											.
+										</>
+									)}
 								</p>
 							</div>
 						</details>
@@ -1780,65 +2164,83 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 						<>
 							<SettingsCard
 								icon={<CheckIcon size={16} />}
-								title="Resumo da Análise de Compras"
-								description={`Formato detectado: ${
-									purchaseSummary.formatDetected === "steam-combined"
-										? "Steam (Histórico + Recibos)"
-										: purchaseSummary.formatDetected === "steam-history"
-											? "Histórico Steam"
-											: purchaseSummary.formatDetected === "steam-receipts"
-												? "Recibos Steam"
-												: "JSON Genérico"
-								} · Proteção ativa: compras Steam nunca alteram notas exclusivas de console.`}
+								title={L("Resumo da Análise de Compras", "Purchase Analysis Summary")}
+								description={L(
+									`Formato detectado: ${
+										purchaseSummary.formatDetected === "steam-combined"
+											? "Steam (Histórico + Recibos)"
+											: purchaseSummary.formatDetected === "steam-history"
+												? "Histórico Steam"
+												: purchaseSummary.formatDetected === "steam-receipts"
+													? "Recibos Steam"
+													: "JSON Genérico"
+									} · Proteção ativa: compras Steam nunca alteram notas exclusivas de console.`,
+									`Detected format: ${
+										purchaseSummary.formatDetected === "steam-combined"
+											? "Steam (History + Receipts)"
+											: purchaseSummary.formatDetected === "steam-history"
+												? "Steam History"
+												: purchaseSummary.formatDetected === "steam-receipts"
+													? "Steam Receipts"
+													: "Generic JSON"
+									} · Safety active: Steam purchases never modify console-only notes.`
+								)}
 							>
 								<div className="gvh-st-sync-kpis">
 									<div className="gvh-st-sync-kpi">
-										<span>Itens válidos</span>
+										<span>{L("Itens válidos", "Valid items")}</span>
 										<strong>{purchaseSummary.entries.length}</strong>
 									</div>
 									<div className="gvh-st-sync-kpi is-green">
-										<span>Prontos (exatos)</span>
+										<span>{L("Prontos (exatos)", "Ready (exact)")}</span>
 										<strong>{purchasePlan.exactMatches.length}</strong>
 									</div>
 									<div className="gvh-st-sync-kpi is-amber">
-										<span>Revisar</span>
+										<span>{L("Revisar", "Review")}</span>
 										<strong>{purchasePlan.reviewMatches.length}</strong>
 									</div>
 									<div className="gvh-st-sync-kpi">
-										<span>Já preenchidos</span>
+										<span>{L("Já preenchidos", "Already filled")}</span>
 										<strong>{purchasePlan.alreadyFilledCount}</strong>
 									</div>
 									<div className="gvh-st-sync-kpi">
-										<span>Sem nota</span>
+										<span>{L("Sem nota", "Unmatched")}</span>
 										<strong>{purchasePlan.unmatched.length}</strong>
 									</div>
 									<div className="gvh-st-sync-kpi is-accent">
-										<span>Total a aplicar</span>
-										<strong>
-											{purchasePlan.totalMatchedValue.toLocaleString("pt-BR", {
-												style: "currency",
-												currency: "BRL",
-											})}
-										</strong>
+										<span>{L("Total a aplicar", "Total to apply")}</span>
+										<strong>{formatCurrency(purchasePlan.totalMatchedValue)}</strong>
 									</div>
 								</div>
 
 								{purchaseSummary.skippedMultiCartCount > 0 && (
 									<div className="gvh-st-inline-status is-warn">
 										<span>
-											{purchaseSummary.skippedMultiCartCount} carrinho(s) com múltiplos jogos
-											foram ignorados porque <code>steam_receipts.json</code> não foi carregado
-											(ou não continha esses IDs). Carregue o arquivo de recibos acima para
-											desmembrar os preços individuais.
+											{isPt ? (
+												<>
+													{purchaseSummary.skippedMultiCartCount} carrinho(s) com múltiplos jogos
+													foram ignorados porque <code>steam_receipts.json</code> não foi
+													carregado (ou não continha esses IDs). Carregue o arquivo de recibos
+													acima para desmembrar os preços individuais.
+												</>
+											) : (
+												<>
+													{purchaseSummary.skippedMultiCartCount} multi-game cart(s) were skipped
+													because <code>steam_receipts.json</code> was not uploaded (or did not
+													contain those IDs). Upload the receipts file above to itemize
+													individual prices.
+												</>
+											)}
 										</span>
 									</div>
 								)}
 
 								{purchaseSummary.ignoredTransactionsCount > 0 && (
 									<div className="gvh-muted-note">
-										{purchaseSummary.ignoredTransactionsCount} transação(ões) ignorada(s)
-										automaticamente (reembolsos, presentes enviados, Mercado da Comunidade ou
-										créditos de carteira).
+										{L(
+											`${purchaseSummary.ignoredTransactionsCount} transação(ões) ignorada(s) automaticamente (reembolsos, presentes enviados, Mercado da Comunidade ou créditos de carteira).`,
+											`${purchaseSummary.ignoredTransactionsCount} transaction(s) automatically ignored (refunds, sent gifts, Community Market, or wallet credits).`
+										)}
 									</div>
 								)}
 							</SettingsCard>
@@ -1846,8 +2248,14 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 							{allPurchaseCandidates.length > 0 && (
 								<SettingsCard
 									icon={<FileTextIcon size={16} />}
-									title={`Notas prontas para atualizar (${allPurchaseCandidates.length})`}
-									description="Matches exatos vêm marcados por padrão. Revise itens aproximados antes de gravar."
+									title={L(
+										`Notas prontas para atualizar (${allPurchaseCandidates.length})`,
+										`Notes ready to update (${allPurchaseCandidates.length})`
+									)}
+									description={L(
+										"Matches exatos vêm marcados por padrão. Revise itens aproximados antes de gravar.",
+										"Exact matches are checked by default. Review fuzzy matches before saving."
+									)}
 									right={
 										<div className="gvh-st-sync-actions">
 											<button
@@ -1859,7 +2267,7 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 													)
 												}
 											>
-												Só exatos
+												{L("Só exatos", "Exact only")}
 											</button>
 											<button
 												type="button"
@@ -1870,14 +2278,14 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 													)
 												}
 											>
-												Todos
+												{t("common.all")}
 											</button>
 											<button
 												type="button"
 												className="gvh-st-ghost-btn"
 												onClick={() => setSelectedPurchaseKeys(new Set())}
 											>
-												Nenhum
+												{t("common.none")}
 											</button>
 											<button
 												type="button"
@@ -1886,8 +2294,11 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 												onClick={() => void handleApplyPurchases()}
 											>
 												{applyingPurchases
-													? "Gravando..."
-													: `Aplicar (${selectedPurchaseKeys.size})`}
+													? L("Gravando...", "Saving...")
+													: L(
+															`Aplicar (${selectedPurchaseKeys.size})`,
+															`Apply (${selectedPurchaseKeys.size})`
+														)}
 											</button>
 										</div>
 									}
@@ -1915,17 +2326,19 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 																</span>
 															))}
 															{item.kind === "exact-match" ? (
-																<span className="gvh-st-sync-tag is-auto">Match exato</span>
+																<span className="gvh-st-sync-tag is-auto">
+																	{L("Match exato", "Exact match")}
+																</span>
 															) : (
 																<span className="gvh-st-sync-tag is-review">
-																	Revisar ({Math.round(item.confidence * 100)}%)
+																	{L("Revisar", "Review")} ({Math.round(item.confidence * 100)}%)
 																</span>
 															)}
 														</div>
 														{item.game.title.toLowerCase() !==
 															item.entry.title.toLowerCase() && (
 															<div className="gvh-st-sync-sub">
-																Recibo: {item.entry.title}
+																{L("Recibo:", "Receipt:")} {item.entry.title}
 															</div>
 														)}
 														<div className="gvh-st-sync-changes">
@@ -1942,12 +2355,24 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 							{purchasePlan.unmatched.length > 0 && (
 								<SettingsCard
 									icon={<SearchIcon size={16} />}
-									title={`Compras sem nota correspondente (${purchasePlan.unmatched.length})`}
-									description="Itens presentes no JSON que não encontraram nota elegível no Vault (ex.: DLCs, pacotes ou jogos ainda não cadastrados)."
+									title={L(
+										`Compras sem nota correspondente (${purchasePlan.unmatched.length})`,
+										`Purchases without a matching note (${purchasePlan.unmatched.length})`
+									)}
+									description={L(
+										"Itens presentes no JSON que não encontraram nota elegível no Vault (ex.: DLCs, pacotes ou jogos ainda não cadastrados).",
+										"Items in the JSON that did not match any eligible note in the Vault (e.g., DLCs, bundles, or uncataloged games)."
+									)}
 								>
-									<details className="gvh-st-ignored-details" style={{ marginTop: 0, paddingTop: 0, borderTop: "none" }}>
+									<details
+										className="gvh-st-ignored-details"
+										style={{ marginTop: 0, paddingTop: 0, borderTop: "none" }}
+									>
 										<summary>
-											Ver lista de {purchasePlan.unmatched.length} item(ns) sem nota
+											{L(
+												`Ver lista de ${purchasePlan.unmatched.length} item(ns) sem nota`,
+												`View list of ${purchasePlan.unmatched.length} unmatched item(s)`
+											)}
 										</summary>
 										<div className="gvh-st-sync-list is-compact">
 											{purchasePlan.unmatched.map((u) => (
@@ -1955,13 +2380,8 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 													<div className="gvh-st-sync-row-main">
 														<strong>{u.title}</strong>
 														<span className="gvh-st-sync-sub">
-															{u.dateIso || "Sem data"}
-															{u.amount !== null
-																? ` · ${u.amount.toLocaleString("pt-BR", {
-																		style: "currency",
-																		currency: "BRL",
-																	})}`
-																: ""}
+															{u.dateIso || L("Sem data", "No date")}
+															{u.amount !== null ? ` · ${formatCurrency(u.amount)}` : ""}
 														</span>
 													</div>
 												</div>
