@@ -1,4 +1,4 @@
-import React, { useId } from "react";
+import React, { useEffect, useId, useRef } from "react";
 
 const RIBBON_PATH_PEDESTAL =
 	"M13.48 23.2439V23.8926H2.23582V23.2439H13.48ZM12.637 22.3516H3.07869V23.2439H12.637V22.3516ZM9.24241 21.1553H11.0107L13.0475 16.1082H11.3176L9.24241 17.4056L9.24348 21.1553L9.24241 21.1553Z";
@@ -18,12 +18,35 @@ const RIBBON_MASK_SVG = encodeURIComponent(
 
 const RIBBON_MASK_URL = `url("data:image/svg+xml,${RIBBON_MASK_SVG}")`;
 
-const SPARKLE_POINTS = [
+const SPARKLE_POINTS_FULL = [
 	{ x: "35%", y: "20%", delay: 0, ratio: 0.34 },
 	{ x: "82%", y: "60%", delay: 0.3, ratio: 0.26 },
 	{ x: "55%", y: "85%", delay: 0.55, ratio: 0.31 },
 	{ x: "95%", y: "15%", delay: 0.8, ratio: 0.24 },
 ];
+
+// Compact 2-sparkle set for small card badges (keeps the jewel gleam while halving GPU nodes)
+const SPARKLE_POINTS_COMPACT = [
+	{ x: "30%", y: "18%", delay: 0, ratio: 0.36 },
+	{ x: "86%", y: "66%", delay: 0.45, ratio: 0.3 },
+];
+
+// Single shared IntersectionObserver so off-screen cards pause animations via DOM class with 0 React re-renders
+let sharedRibbonObserver: IntersectionObserver | null = null;
+function getSharedRibbonObserver(): IntersectionObserver | null {
+	if (typeof IntersectionObserver === "undefined") return null;
+	if (!sharedRibbonObserver) {
+		sharedRibbonObserver = new IntersectionObserver(
+			(entries) => {
+				for (const entry of entries) {
+					entry.target.classList.toggle("is-offscreen", !entry.isIntersecting);
+				}
+			},
+			{ rootMargin: "80px" }
+		);
+	}
+	return sharedRibbonObserver;
+}
 
 export interface PlatinumRibbonProps {
 	/** Height in pixels (width locks automatically to 16:24 ratio). */
@@ -39,113 +62,126 @@ export interface PlatinumRibbonProps {
 
 /**
  * Steam Replay Perfect-Game Achievement Ribbon (classic Steam blue #1A9FFF -> #1465CF)
- * with masked diagonal glossy shimmer and twinkling 4-point sparkles.
+ * with masked diagonal glossy shimmer, twinkling 4-point sparkles, and automatic
+ * off-screen animation pausing via shared IntersectionObserver.
  */
-export const PlatinumRibbon: React.FC<PlatinumRibbonProps> = ({
-	size = 18,
-	animated = false,
-	muted = false,
-	stagger = 0,
-	className,
-}) => {
-	const rawId = useId();
-	const gradId = `gvh-rib-grad-${rawId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
-	const showFx = animated && !muted;
-	const safeStagger = ((stagger % 10) + 10) % 10;
+export const PlatinumRibbon: React.FC<PlatinumRibbonProps> = React.memo(
+	({ size = 18, animated = false, muted = false, stagger = 0, className }) => {
+		const wrapRef = useRef<HTMLSpanElement>(null);
+		const rawId = useId();
+		const gradId = `gvh-rib-grad-${rawId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
+		const showFx = animated && !muted;
+		const isLarge = size >= 20;
+		const sparkles = isLarge ? SPARKLE_POINTS_FULL : SPARKLE_POINTS_COMPACT;
+		const safeStagger = ((stagger % 10) + 10) % 10;
 
-	return (
-		<span
-			className={`gvh-rib-wrap ${muted ? "is-muted" : ""} ${showFx ? "is-animated" : ""} ${className ?? ""}`}
-			style={
-				{
-					"--gvh-rib-h": `${size}px`,
-					"--gvh-rib-stagger": String(safeStagger),
-				} as React.CSSProperties
-			}
-			aria-hidden="true"
-		>
-			<span className="gvh-rib-core">
-				<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 24" fill="none">
-					{!muted && (
-						<defs>
-							<linearGradient
-								id={gradId}
-								x1="7.8579"
-								y1="14.3641"
-								x2="7.8579"
-								y2="25.1901"
-								gradientUnits="userSpaceOnUse"
-							>
-								<stop offset="0.168269" stopColor="#1A9FFF" />
-								<stop offset="1" stopColor="#1465CF" />
-							</linearGradient>
-						</defs>
+		useEffect(() => {
+			if (!showFx) return;
+			const el = wrapRef.current;
+			const obs = getSharedRibbonObserver();
+			if (!el || !obs) return;
+			obs.observe(el);
+			return () => {
+				obs.unobserve(el);
+				el.classList.remove("is-offscreen");
+			};
+		}, [showFx]);
+
+		return (
+			<span
+				ref={wrapRef}
+				className={`gvh-rib-wrap ${muted ? "is-muted" : ""} ${showFx ? "is-animated" : ""} ${isLarge ? "is-large" : ""} ${className ?? ""}`}
+				style={
+					{
+						"--gvh-rib-h": `${size}px`,
+						"--gvh-rib-stagger": String(safeStagger),
+					} as React.CSSProperties
+				}
+				aria-hidden="true"
+			>
+				<span className="gvh-rib-core">
+					<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 24" fill="none">
+						{!muted && (
+							<defs>
+								<linearGradient
+									id={gradId}
+									x1="7.8579"
+									y1="14.3641"
+									x2="7.8579"
+									y2="25.1901"
+									gradientUnits="userSpaceOnUse"
+								>
+									<stop offset="0.168269" stopColor="#1A9FFF" />
+									<stop offset="1" stopColor="#1465CF" />
+								</linearGradient>
+							</defs>
+						)}
+						<g>
+							<path
+								fillRule="evenodd"
+								clipRule="evenodd"
+								fill={muted ? "currentColor" : `url(#${gradId})`}
+								d={RIBBON_PATH_PEDESTAL}
+							/>
+							<path
+								fill={muted ? "currentColor" : `url(#${gradId})`}
+								d={RIBBON_PATH_LEFT_TAIL}
+							/>
+							<path
+								fillRule="evenodd"
+								clipRule="evenodd"
+								fill={muted ? "currentColor" : "#1A9FFF"}
+								d={RIBBON_PATH_ROSETTE}
+							/>
+						</g>
+					</svg>
+
+					{showFx && (
+						<span
+							className="gvh-rib-shine-mask"
+							style={{
+								maskImage: RIBBON_MASK_URL,
+								WebkitMaskImage: RIBBON_MASK_URL,
+							}}
+						>
+							<span className="gvh-rib-shine-beam" />
+						</span>
 					)}
-					<g>
-						<path
-							fillRule="evenodd"
-							clipRule="evenodd"
-							fill={muted ? "currentColor" : `url(#${gradId})`}
-							d={RIBBON_PATH_PEDESTAL}
-						/>
-						<path
-							fill={muted ? "currentColor" : `url(#${gradId})`}
-							d={RIBBON_PATH_LEFT_TAIL}
-						/>
-						<path
-							fillRule="evenodd"
-							clipRule="evenodd"
-							fill={muted ? "currentColor" : "#1A9FFF"}
-							d={RIBBON_PATH_ROSETTE}
-						/>
-					</g>
-				</svg>
+				</span>
 
 				{showFx && (
-					<span
-						className="gvh-rib-shine-mask"
-						style={{
-							maskImage: RIBBON_MASK_URL,
-							WebkitMaskImage: RIBBON_MASK_URL,
-						}}
-					>
-						<span className="gvh-rib-shine-beam" />
+					<span className="gvh-rib-sparkles">
+						{sparkles.map((sp, i) => {
+							const px = Math.max(5, Math.min(12, Math.round(size * sp.ratio)));
+							return (
+								<span
+									key={i}
+									className="gvh-rib-sparkle"
+									style={
+										{
+											"--gvh-sp-x": sp.x,
+											"--gvh-sp-y": sp.y,
+											"--gvh-sp-delay": String(sp.delay),
+											"--gvh-sp-size": `${px}px`,
+										} as React.CSSProperties
+									}
+								>
+									<svg
+										xmlns="http://www.w3.org/2000/svg"
+										viewBox="0 0 24 24"
+										fill="currentColor"
+									>
+										<path d={SPARKLE_PATH} />
+									</svg>
+								</span>
+							);
+						})}
 					</span>
 				)}
 			</span>
-
-			{showFx && (
-				<span className="gvh-rib-sparkles">
-					{SPARKLE_POINTS.map((sp, i) => {
-						const px = Math.max(5, Math.min(12, Math.round(size * sp.ratio)));
-						return (
-							<span
-								key={i}
-								className="gvh-rib-sparkle"
-								style={
-									{
-										"--gvh-sp-x": sp.x,
-										"--gvh-sp-y": sp.y,
-										"--gvh-sp-delay": String(sp.delay),
-										"--gvh-sp-size": `${px}px`,
-									} as React.CSSProperties
-								}
-							>
-								<svg
-									xmlns="http://www.w3.org/2000/svg"
-									viewBox="0 0 24 24"
-									fill="currentColor"
-								>
-									<path d={SPARKLE_PATH} />
-								</svg>
-							</span>
-						);
-					})}
-				</span>
-			)}
-		</span>
-	);
-};
+		);
+	}
+);
 
 /** Small deterministic hash from string (e.g., filePath) so sibling cards stagger subtly */
 export function ribbonStaggerFromKey(key: string): number {

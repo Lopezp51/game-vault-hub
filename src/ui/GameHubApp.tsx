@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import type {
 	ConsoleFamilyId,
 	CuratedListDraft,
@@ -293,14 +293,21 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 		[games, activeDetailPath]
 	);
 
-	const handleOpenDetail = (game: GameRecord, initialTab: "geral" | "midia" = "geral") => {
-		setDetailInitialTab(initialTab);
-		setActiveDetailPath(game.filePath);
-	};
+	const handleOpenDetail = useCallback(
+		(game: GameRecord, initialTab: "geral" | "midia" = "geral") => {
+			setDetailInitialTab(initialTab);
+			setActiveDetailPath(game.filePath);
+		},
+		[]
+	);
 
-	const handleResetAll = () => {
+	const handleResetAll = useCallback(() => {
 		setFilter((prev) => ({ ...DEFAULT_FILTER_STATE, sort: prev.sort }));
-	};
+	}, []);
+
+	const handleOpenAddModal = useCallback(() => {
+		setShowAddModal(true);
+	}, []);
 
 	const handleFilterFromModal = (patch: Partial<FilterState>) => {
 		setFilter((prev) => ({ ...DEFAULT_FILTER_STATE, sort: prev.sort, ...patch }));
@@ -394,9 +401,13 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 		return null;
 	}, [filter.family, filter.subConsole]);
 
+	const hasAnyModalOpen = Boolean(
+		activeDetailGame || showAddModal || showTriageModal || showWrappedModal
+	);
+
 	return (
 		<div
-			className="gvh-root"
+			className={`gvh-root ${hasAnyModalOpen ? "has-modal-open" : ""}`}
 			style={
 				{
 					"--gvh-accent": settings.accentColor || "#e4a47e",
@@ -418,7 +429,7 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 				listsCount={curatedLists.length}
 				showStats={showStats}
 				onToggleStats={() => setShowStats((s) => !s)}
-				onOpenAddModal={() => setShowAddModal(true)}
+				onOpenAddModal={handleOpenAddModal}
 				onOpenTriage={() => handleOpenTriage()}
 				onOpenWrapped={() => setShowWrappedModal(true)}
 				unassignedCount={unassignedCount}
@@ -588,7 +599,7 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 					onOpenDetail={handleOpenDetail}
 					onOpenNote={onOpenNote}
 					onResetFilters={handleResetAll}
-					onOpenAddModal={() => setShowAddModal(true)}
+					onOpenAddModal={handleOpenAddModal}
 				/>
 			)}
 

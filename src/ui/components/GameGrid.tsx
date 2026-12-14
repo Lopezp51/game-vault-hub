@@ -16,7 +16,7 @@ interface GameGridProps {
 
 const BATCH_SIZE = 60;
 
-export const GameGrid: React.FC<GameGridProps> = ({
+export const GameGrid: React.FC<GameGridProps> = React.memo(({
 	games,
 	totalAll,
 	viewMode,
@@ -149,5 +149,5 @@ export const GameGrid: React.FC<GameGridProps> = ({
 			)}
 		</div>
 	);
-};
+});
 
