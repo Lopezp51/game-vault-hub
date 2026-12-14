@@ -24,6 +24,7 @@ import {
 	UploadIcon,
 } from "../icons/ConsoleIcons";
 import { LocalVideoThumb } from "./LocalVideoThumb";
+import { useI18n } from "../../i18n/react";
 
 interface ManualGalleryEditorTabProps {
 	gameTitle: string;
@@ -50,6 +51,7 @@ export const ManualGalleryEditorTab: React.FC<ManualGalleryEditorTabProps> = ({
 	onPreviewManual,
 	onPreviewGalleryIndex,
 }) => {
+	const { L, t } = useI18n();
 	const [busyKind, setBusyKind] = useState<"manual" | "screenshot" | "video" | null>(null);
 	const [dragOver, setDragOver] = useState<"manual" | "screenshot" | "video" | null>(null);
 
@@ -87,10 +89,17 @@ export const ManualGalleryEditorTab: React.FC<ManualGalleryEditorTabProps> = ({
 					manual: formatMediaEntry(savedPath, existingCap),
 				};
 			});
-			new Notice(`Manual salvo em ${savedPath}. Clique em Salvar para gravar na nota.`);
+			new Notice(
+				L(
+					`Manual salvo em ${savedPath}. Clique em Salvar para gravar na nota.`,
+					`Manual saved to ${savedPath}. Click Save to write it to the note.`
+				)
+			);
 		} catch (err) {
 			new Notice(
-				err instanceof Error ? err.message : "Erro ao salvar arquivo de manual."
+				err instanceof Error
+					? err.message
+					: L("Erro ao salvar arquivo de manual.", "Failed to save manual file.")
 			);
 		} finally {
 			setBusyKind(null);
@@ -100,7 +109,12 @@ export const ManualGalleryEditorTab: React.FC<ManualGalleryEditorTabProps> = ({
 	const handleScreenshotsUpload = async (fileList: FileList | File[]) => {
 		const files = Array.from(fileList).filter((f) => f.type.startsWith("image/") || /\.(png|jpe?g|webp|gif|avif)$/i.test(f.name));
 		if (files.length === 0) {
-			new Notice("Selecione arquivos de imagem válidos (PNG, JPG, WebP ou GIF).");
+			new Notice(
+				L(
+					"Selecione arquivos de imagem válidos (PNG, JPG, WebP ou GIF).",
+					"Select valid image files (PNG, JPG, WebP, or GIF)."
+				)
+			);
 			return;
 		}
 		setBusyKind("screenshot");
@@ -123,12 +137,20 @@ export const ManualGalleryEditorTab: React.FC<ManualGalleryEditorTabProps> = ({
 			}));
 			new Notice(
 				savedPaths.length === 1
-					? "Screenshot salvo na galeria! Clique em Salvar no topo para gravar."
-					: `${savedPaths.length} screenshots salvos na galeria! Clique em Salvar no topo.`
+					? L(
+							"Screenshot salvo na galeria! Clique em Salvar no topo para gravar.",
+							"Screenshot saved to gallery! Click Save at the top to commit."
+						)
+					: L(
+							`${savedPaths.length} screenshots salvos na galeria! Clique em Salvar no topo.`,
+							`${savedPaths.length} screenshots saved to gallery! Click Save at the top.`
+						)
 			);
 		} catch (err) {
 			new Notice(
-				err instanceof Error ? err.message : "Erro ao salvar screenshots."
+				err instanceof Error
+					? err.message
+					: L("Erro ao salvar screenshots.", "Failed to save screenshots.")
 			);
 		} finally {
 			setBusyKind(null);
@@ -140,7 +162,12 @@ export const ManualGalleryEditorTab: React.FC<ManualGalleryEditorTabProps> = ({
 			(f) => f.type.startsWith("video/") || /\.(mp4|webm|mov|m4v|mkv|ogv)$/i.test(f.name)
 		);
 		if (files.length === 0) {
-			new Notice("Selecione arquivos de vídeo válidos (MP4, WebM, MOV ou MKV).");
+			new Notice(
+				L(
+					"Selecione arquivos de vídeo válidos (MP4, WebM, MOV ou MKV).",
+					"Select valid video files (MP4, WebM, MOV, or MKV)."
+				)
+			);
 			return;
 		}
 		setBusyKind("video");
@@ -163,11 +190,19 @@ export const ManualGalleryEditorTab: React.FC<ManualGalleryEditorTabProps> = ({
 			}));
 			new Notice(
 				savedPaths.length === 1
-					? "Vídeo salvo na galeria! Clique em Salvar no topo para gravar."
-					: `${savedPaths.length} vídeos salvos na galeria! Clique em Salvar no topo.`
+					? L(
+							"Vídeo salvo na galeria! Clique em Salvar no topo para gravar.",
+							"Video saved to gallery! Click Save at the top to commit."
+						)
+					: L(
+							`${savedPaths.length} vídeos salvos na galeria! Clique em Salvar no topo.`,
+							`${savedPaths.length} videos saved to gallery! Click Save at the top.`
+						)
 			);
 		} catch (err) {
-			new Notice(err instanceof Error ? err.message : "Erro ao salvar vídeos.");
+			new Notice(
+				err instanceof Error ? err.message : L("Erro ao salvar vídeos.", "Failed to save videos.")
+			);
 		} finally {
 			setBusyKind(null);
 		}
@@ -260,7 +295,9 @@ export const ManualGalleryEditorTab: React.FC<ManualGalleryEditorTabProps> = ({
 			{/* ==================== 1. MANUAL DO JOGO ==================== */}
 			<div className="gvh-studio-panel">
 				<div className="gvh-panel-head">
-					<span className="gvh-panel-label">MANUAL CLÁSSICO (PDF / LIVRETO / LINK)</span>
+					<span className="gvh-panel-label">
+						{L("MANUAL CLÁSSICO (PDF / LIVRETO / LINK)", "CLASSIC MANUAL (PDF / BOOKLET / LINK)")}
+					</span>
 					<span className="gvh-panel-sub">{settings.manualsFolder || "assets/manuals"}</span>
 				</div>
 
@@ -294,9 +331,17 @@ export const ManualGalleryEditorTab: React.FC<ManualGalleryEditorTabProps> = ({
 					<div className="gvh-mg-drop-copy">
 						<BookOpenIcon size={18} />
 						<div>
-							<strong>Arraste o PDF do manual aqui ou envie do computador</strong>
+							<strong>
+								{L(
+									"Arraste o PDF do manual aqui ou envie do computador",
+									"Drop the manual PDF here or upload from your computer"
+								)}
+							</strong>
 							<span>
-								Aceita PDF e páginas digitalizadas (PNG/JPG/WebP). Salvo em{" "}
+								{L(
+									"Aceita PDF e páginas digitalizadas (PNG/JPG/WebP). Salvo em",
+									"Supports PDF and scanned pages (PNG/JPG/WebP). Saved to"
+								)}{" "}
 								<code>{settings.manualsFolder || "assets/manuals"}</code>.
 							</span>
 						</div>
@@ -308,16 +353,23 @@ export const ManualGalleryEditorTab: React.FC<ManualGalleryEditorTabProps> = ({
 						onClick={() => manualFileRef.current?.click()}
 					>
 						<UploadIcon size={13} />
-						<span>{busyKind === "manual" ? "Salvando..." : "Enviar PDF / Imagem"}</span>
+						<span>
+							{busyKind === "manual"
+								? L("Salvando...", "Saving...")
+								: L("Enviar PDF / Imagem", "Upload PDF / Image")}
+						</span>
 					</button>
 				</div>
 
 				<div className="gvh-form-grid-2">
 					<label className="gvh-field">
-						<span>Caminho no cofre ou URL externa</span>
+						<span>{L("Caminho no cofre ou URL externa", "Vault path or external URL")}</span>
 						<input
 							type="text"
-							placeholder="Ex.: assets/manuals/zelda-manual.pdf ou https://..."
+							placeholder={L(
+								"Ex.: assets/manuals/zelda-manual.pdf ou https://...",
+								"e.g. assets/manuals/zelda-manual.pdf or https://..."
+							)}
 							value={parsedManual.src}
 							onChange={(e) => {
 								const nextSrc = e.target.value;
@@ -329,10 +381,13 @@ export const ManualGalleryEditorTab: React.FC<ManualGalleryEditorTabProps> = ({
 						/>
 					</label>
 					<label className="gvh-field">
-						<span>Título / legenda do manual (opcional)</span>
+						<span>{L("Título / legenda do manual (opcional)", "Manual title / caption (optional)")}</span>
 						<input
 							type="text"
-							placeholder="Ex.: Manual Original SNES (PT-BR)"
+							placeholder={L(
+								"Ex.: Manual Original SNES (PT-BR)",
+								"e.g. Original SNES Manual (EN)"
+							)}
 							value={parsedManual.caption}
 							onChange={(e) => {
 								const nextCap = e.target.value;
@@ -361,8 +416,11 @@ export const ManualGalleryEditorTab: React.FC<ManualGalleryEditorTabProps> = ({
 								onClick={onOpenManualTab}
 								title={
 									classifiedManual.isExternal
-										? "Abrir manual no navegador"
-										: "Abrir manual diretamente em uma nova aba do Obsidian"
+										? L("Abrir manual no navegador", "Open manual in browser")
+										: L(
+												"Abrir manual diretamente em uma nova aba do Obsidian",
+												"Open manual directly in a new Obsidian tab"
+											)
 								}
 							>
 								{classifiedManual.isExternal ? (
@@ -370,23 +428,28 @@ export const ManualGalleryEditorTab: React.FC<ManualGalleryEditorTabProps> = ({
 								) : (
 									<FileTextIcon size={12} />
 								)}{" "}
-								{classifiedManual.isExternal ? "Abrir link" : "Abrir em aba"}
+								{classifiedManual.isExternal
+									? L("Abrir link", "Open link")
+									: L("Abrir em aba", "Open in tab")}
 							</button>
 							<button
 								type="button"
 								className="gvh-quick-btn"
 								onClick={onPreviewManual}
-								title="Pré-visualizar em tela cheia dentro do Hub"
+								title={L(
+									"Pré-visualizar em tela cheia dentro do Hub",
+									"Preview full-screen inside the Hub"
+								)}
 							>
-								<EyeIcon size={12} /> Leitor
+								<EyeIcon size={12} /> {L("Leitor", "Reader")}
 							</button>
 							<button
 								type="button"
 								className="gvh-quick-btn is-danger"
 								onClick={() => setForm((p) => ({ ...p, manual: "" }))}
-								title="Desvincular manual da nota"
+								title={L("Desvincular manual da nota", "Unlink manual from note")}
 							>
-								<TrashIcon size={12} /> Remover
+								<TrashIcon size={12} /> {t("common.remove")}
 							</button>
 						</div>
 					</div>
@@ -399,7 +462,9 @@ export const ManualGalleryEditorTab: React.FC<ManualGalleryEditorTabProps> = ({
 					<span className="gvh-panel-label">
 						SCREENSHOTS ({form.screenshots.length})
 					</span>
-					<span className="gvh-panel-sub">Arraste, envie ou pressione Ctrl+V</span>
+					<span className="gvh-panel-sub">
+						{L("Arraste, envie ou pressione Ctrl+V", "Drag, upload, or press Ctrl+V")}
+					</span>
 				</div>
 
 				<div
@@ -433,9 +498,17 @@ export const ManualGalleryEditorTab: React.FC<ManualGalleryEditorTabProps> = ({
 					<div className="gvh-mg-drop-copy">
 						<ImageIcon size={18} />
 						<div>
-							<strong>Arraste prints aqui ou cole direto com Ctrl+V</strong>
+							<strong>
+								{L(
+									"Arraste prints aqui ou cole direto com Ctrl+V",
+									"Drop screenshots here or paste directly with Ctrl+V"
+								)}
+							</strong>
 							<span>
-								Múltiplas imagens suportadas (PNG, JPG, WebP, GIF) em{" "}
+								{L(
+									"Múltiplas imagens suportadas (PNG, JPG, WebP, GIF) em",
+									"Multiple images supported (PNG, JPG, WebP, GIF) in"
+								)}{" "}
 								<code>{settings.galleryFolder || "assets/gallery"}/...</code>
 							</span>
 						</div>
@@ -447,14 +520,21 @@ export const ManualGalleryEditorTab: React.FC<ManualGalleryEditorTabProps> = ({
 						onClick={() => screenshotFileRef.current?.click()}
 					>
 						<UploadIcon size={13} />
-						<span>{busyKind === "screenshot" ? "Salvando..." : "Enviar prints"}</span>
+						<span>
+							{busyKind === "screenshot"
+								? L("Salvando...", "Saving...")
+								: L("Enviar prints", "Upload screenshots")}
+						</span>
 					</button>
 				</div>
 
 				<div className="gvh-mg-inline-add">
 					<input
 						type="text"
-						placeholder="Ou cole caminho/URL da imagem (https://... ou assets/...)"
+						placeholder={L(
+							"Ou cole caminho/URL da imagem (https://... ou assets/...)",
+							"Or paste image path/URL (https://... or assets/...)"
+						)}
 						value={screenshotUrlInput}
 						onChange={(e) => setScreenshotUrlInput(e.target.value)}
 						onKeyDown={(e) => {
@@ -467,7 +547,7 @@ export const ManualGalleryEditorTab: React.FC<ManualGalleryEditorTabProps> = ({
 					<input
 						type="text"
 						className="gvh-mg-caption-add"
-						placeholder="Legenda opcional"
+						placeholder={L("Legenda opcional", "Optional caption")}
 						value={screenshotCaptionInput}
 						onChange={(e) => setScreenshotCaptionInput(e.target.value)}
 						onKeyDown={(e) => {
@@ -483,7 +563,7 @@ export const ManualGalleryEditorTab: React.FC<ManualGalleryEditorTabProps> = ({
 						disabled={!screenshotUrlInput.trim()}
 						onClick={handleAddScreenshotUrl}
 					>
-						<LinkIcon size={12} /> Adicionar
+						<LinkIcon size={12} /> {t("common.add")}
 					</button>
 				</div>
 
@@ -499,7 +579,7 @@ export const ManualGalleryEditorTab: React.FC<ManualGalleryEditorTabProps> = ({
 										type="button"
 										className="gvh-mg-item-thumb"
 										onClick={() => onPreviewGalleryIndex(idx)}
-										title="Abrir no Lightbox"
+										title={L("Abrir no Lightbox", "Open in Lightbox")}
 									>
 										{thumbUrl ? (
 											<img src={thumbUrl} alt={item.displayLabel} />
@@ -511,7 +591,10 @@ export const ManualGalleryEditorTab: React.FC<ManualGalleryEditorTabProps> = ({
 										<input
 											type="text"
 											className="gvh-mg-item-caption-input"
-											placeholder="Adicionar legenda (ex.: Chefe final sem dano)..."
+											placeholder={L(
+												"Adicionar legenda (ex.: Chefe final sem dano)...",
+												"Add caption (e.g. Final boss no damage)..."
+											)}
 											value={item.caption}
 											onChange={(e) =>
 												updateListCaption("screenshots", idx, e.target.value)
@@ -527,7 +610,7 @@ export const ManualGalleryEditorTab: React.FC<ManualGalleryEditorTabProps> = ({
 											className="gvh-mg-icon-btn"
 											disabled={idx === 0}
 											onClick={() => moveListItem("screenshots", idx, -1)}
-											title="Mover para cima"
+											title={L("Mover para cima", "Move up")}
 										>
 											<ArrowUpIcon size={13} />
 										</button>
@@ -536,7 +619,7 @@ export const ManualGalleryEditorTab: React.FC<ManualGalleryEditorTabProps> = ({
 											className="gvh-mg-icon-btn"
 											disabled={idx === form.screenshots.length - 1}
 											onClick={() => moveListItem("screenshots", idx, 1)}
-											title="Mover para baixo"
+											title={L("Mover para baixo", "Move down")}
 										>
 											<ArrowDownIcon size={13} />
 										</button>
@@ -544,7 +627,7 @@ export const ManualGalleryEditorTab: React.FC<ManualGalleryEditorTabProps> = ({
 											type="button"
 											className="gvh-mg-icon-btn is-danger"
 											onClick={() => removeListItem("screenshots", idx)}
-											title="Remover da nota"
+											title={L("Remover da nota", "Remove from note")}
 										>
 											<TrashIcon size={13} />
 										</button>
@@ -560,9 +643,11 @@ export const ManualGalleryEditorTab: React.FC<ManualGalleryEditorTabProps> = ({
 			<div className="gvh-studio-panel">
 				<div className="gvh-panel-head">
 					<span className="gvh-panel-label">
-						VÍDEOS & CLIPES ({form.videos.length})
+						{L("VÍDEOS & CLIPES", "VIDEOS & CLIPS")} ({form.videos.length})
 					</span>
-					<span className="gvh-panel-sub">MP4 / WebM locais + YouTube / Links</span>
+					<span className="gvh-panel-sub">
+						{L("MP4 / WebM locais + YouTube / Links", "Local MP4 / WebM + YouTube / Links")}
+					</span>
 				</div>
 
 				<div
@@ -596,10 +681,17 @@ export const ManualGalleryEditorTab: React.FC<ManualGalleryEditorTabProps> = ({
 					<div className="gvh-mg-drop-copy">
 						<FilmIcon size={18} />
 						<div>
-							<strong>Arraste clipes locais aqui ou envie MP4 / WebM</strong>
+							<strong>
+								{L(
+									"Arraste clipes locais aqui ou envie MP4 / WebM",
+									"Drop local clips here or upload MP4 / WebM"
+								)}
+							</strong>
 							<span>
-								Reproduzido direto no Lightbox da ficha. Links do YouTube ganham
-								miniatura e player embutido automaticamente.
+								{L(
+									"Reproduzido direto no Lightbox da ficha. Links do YouTube ganham miniatura e player embutido automaticamente.",
+									"Plays directly inside the game's Lightbox. YouTube links automatically get thumbnails and an embedded player."
+								)}
 							</span>
 						</div>
 					</div>
@@ -610,14 +702,21 @@ export const ManualGalleryEditorTab: React.FC<ManualGalleryEditorTabProps> = ({
 						onClick={() => videoFileRef.current?.click()}
 					>
 						<UploadIcon size={13} />
-						<span>{busyKind === "video" ? "Salvando..." : "Enviar vídeo"}</span>
+						<span>
+							{busyKind === "video"
+								? L("Salvando...", "Saving...")
+								: L("Enviar vídeo", "Upload video")}
+						</span>
 					</button>
 				</div>
 
 				<div className="gvh-mg-inline-add">
 					<input
 						type="text"
-						placeholder="Cole link do YouTube, Twitch ou caminho local..."
+						placeholder={L(
+							"Cole link do YouTube, Twitch ou caminho local...",
+							"Paste YouTube, Twitch link, or local path..."
+						)}
 						value={videoUrlInput}
 						onChange={(e) => setVideoUrlInput(e.target.value)}
 						onKeyDown={(e) => {
@@ -630,7 +729,7 @@ export const ManualGalleryEditorTab: React.FC<ManualGalleryEditorTabProps> = ({
 					<input
 						type="text"
 						className="gvh-mg-caption-add"
-						placeholder="Legenda opcional"
+						placeholder={L("Legenda opcional", "Optional caption")}
 						value={videoCaptionInput}
 						onChange={(e) => setVideoCaptionInput(e.target.value)}
 						onKeyDown={(e) => {
@@ -646,7 +745,7 @@ export const ManualGalleryEditorTab: React.FC<ManualGalleryEditorTabProps> = ({
 						disabled={!videoUrlInput.trim()}
 						onClick={handleAddVideoUrl}
 					>
-						<LinkIcon size={12} /> Adicionar
+						<LinkIcon size={12} /> {t("common.add")}
 					</button>
 				</div>
 
@@ -664,7 +763,7 @@ export const ManualGalleryEditorTab: React.FC<ManualGalleryEditorTabProps> = ({
 										type="button"
 										className="gvh-mg-item-thumb is-video"
 										onClick={() => onPreviewGalleryIndex(lightboxIndex)}
-										title="Reproduzir no Lightbox"
+										title={L("Reproduzir no Lightbox", "Play in Lightbox")}
 									>
 										{item.thumbUrl ? (
 											<img src={item.thumbUrl} alt={item.displayLabel} />
@@ -691,7 +790,7 @@ export const ManualGalleryEditorTab: React.FC<ManualGalleryEditorTabProps> = ({
 											<input
 												type="text"
 												className="gvh-mg-item-caption-input"
-												placeholder="Adicionar legenda do clipe..."
+												placeholder={L("Adicionar legenda do clipe...", "Add clip caption...")}
 												value={item.caption}
 												onChange={(e) =>
 													updateListCaption("videos", idx, e.target.value)
@@ -708,7 +807,7 @@ export const ManualGalleryEditorTab: React.FC<ManualGalleryEditorTabProps> = ({
 											className="gvh-mg-icon-btn"
 											disabled={idx === 0}
 											onClick={() => moveListItem("videos", idx, -1)}
-											title="Mover para cima"
+											title={L("Mover para cima", "Move up")}
 										>
 											<ArrowUpIcon size={13} />
 										</button>
@@ -717,7 +816,7 @@ export const ManualGalleryEditorTab: React.FC<ManualGalleryEditorTabProps> = ({
 											className="gvh-mg-icon-btn"
 											disabled={idx === form.videos.length - 1}
 											onClick={() => moveListItem("videos", idx, 1)}
-											title="Mover para baixo"
+											title={L("Mover para baixo", "Move down")}
 										>
 											<ArrowDownIcon size={13} />
 										</button>
@@ -725,7 +824,7 @@ export const ManualGalleryEditorTab: React.FC<ManualGalleryEditorTabProps> = ({
 											type="button"
 											className="gvh-mg-icon-btn is-danger"
 											onClick={() => removeListItem("videos", idx)}
-											title="Remover da nota"
+											title={L("Remover da nota", "Remove from note")}
 										>
 											<TrashIcon size={13} />
 										</button>

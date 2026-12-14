@@ -3,14 +3,15 @@ import { Notice } from "obsidian";
 import type { GameRecord } from "../../types/game";
 import { getTodayIsoDate } from "../../data/frontmatterNormalizer";
 import {
-	DIARY_TAG_DEFS,
-	NOTEBOOK_TEMPLATES,
 	extractDisplayBody,
 	extractLatestDiaryEntry,
+	getDiaryTagDefs,
+	getNotebookTemplates,
 	type DiaryEntryInput,
 	type DiaryEntryTag,
 	type NotebookTemplateId,
 } from "../../data/gameNotebook";
+import { useI18n } from "../../i18n/react";
 import {
 	BookOpenIcon,
 	ChevronDownIcon,
@@ -61,6 +62,9 @@ export const GameNotebookPanel: React.FC<GameNotebookPanelProps> = ({
 	onOpenVaultFile,
 	onLastSessionUpdated,
 }) => {
+	const { locale, L, t } = useI18n();
+	const diaryTagDefs = useMemo(() => getDiaryTagDefs(locale), [locale]);
+	const notebookTemplates = useMemo(() => getNotebookTemplates(locale), [locale]);
 	const [rawContent, setRawContent] = useState<string>("");
 	const [loading, setLoading] = useState<boolean>(true);
 	const [showComposer, setShowComposer] = useState<boolean>(false);
@@ -108,8 +112,8 @@ export const GameNotebookPanel: React.FC<GameNotebookPanelProps> = ({
 	);
 
 	const latestDiary = useMemo(
-		() => extractLatestDiaryEntry(rawContent),
-		[rawContent]
+		() => extractLatestDiaryEntry(rawContent, locale),
+		[rawContent, locale]
 	);
 
 	useEffect(() => {
@@ -152,10 +156,17 @@ export const GameNotebookPanel: React.FC<GameNotebookPanelProps> = ({
 			) {
 				onLastSessionUpdated?.(today);
 			}
-			new Notice("Nota de sessão adicionada ao Diário de Campanha!");
+			new Notice(
+				L(
+					"Nota de sessão adicionada ao Diário de Campanha!",
+					"Session note added to Campaign Diary!"
+				)
+			);
 		} catch (err) {
 			new Notice(
-				err instanceof Error ? err.message : "Erro ao salvar nota de sessão."
+				err instanceof Error
+					? err.message
+					: L("Erro ao salvar nota de sessão.", "Failed to save session note.")
 			);
 		} finally {
 			setBusy(false);
@@ -170,13 +181,25 @@ export const GameNotebookPanel: React.FC<GameNotebookPanelProps> = ({
 			setRawContent(res.content);
 			setShowTemplates(false);
 			if (res.inserted) {
-				new Notice(`Seção "${res.heading}" adicionada na nota!`);
+				new Notice(
+					L(
+						`Seção "${res.heading}" adicionada na nota!`,
+						`Section "${res.heading}" added to the note!`
+					)
+				);
 			} else {
-				new Notice(`A seção "${res.heading}" já existe nesta nota.`);
+				new Notice(
+					L(
+						`A seção "${res.heading}" já existe nesta nota.`,
+						`Section "${res.heading}" already exists in this note.`
+					)
+				);
 			}
 		} catch (err) {
 			new Notice(
-				err instanceof Error ? err.message : "Erro ao inserir template na nota."
+				err instanceof Error
+					? err.message
+					: L("Erro ao inserir template na nota.", "Failed to insert template into note.")
 			);
 		} finally {
 			setBusy(false);
@@ -192,12 +215,14 @@ export const GameNotebookPanel: React.FC<GameNotebookPanelProps> = ({
 			setShowTemplates(false);
 			new Notice(
 				res.created
-					? `Canvas criado e vinculado: ${res.canvasPath}`
-					: `Canvas aberto: ${res.canvasPath}`
+					? L(`Canvas criado e vinculado: ${res.canvasPath}`, `Canvas created and linked: ${res.canvasPath}`)
+					: L(`Canvas aberto: ${res.canvasPath}`, `Canvas opened: ${res.canvasPath}`)
 			);
 		} catch (err) {
 			new Notice(
-				err instanceof Error ? err.message : "Erro ao criar Canvas do jogo."
+				err instanceof Error
+					? err.message
+					: L("Erro ao criar Canvas do jogo.", "Failed to create game Canvas.")
 			);
 		} finally {
 			setBusy(false);
@@ -221,7 +246,7 @@ export const GameNotebookPanel: React.FC<GameNotebookPanelProps> = ({
 		<div className="gvh-studio-panel gvh-nb-panel">
 			<div className="gvh-nb-head">
 				<span className="gvh-panel-label">
-					<BookOpenIcon size={12} /> CADERNO & DIÁRIO (.MD)
+					<BookOpenIcon size={12} /> {L("CADERNO & DIÁRIO (.MD)", "NOTEBOOK & DIARY (.MD)")}
 				</span>
 
 				<div className="gvh-nb-actions">
@@ -232,9 +257,12 @@ export const GameNotebookPanel: React.FC<GameNotebookPanelProps> = ({
 							setShowComposer((v) => !v);
 							setShowTemplates(false);
 						}}
-						title="Registrar rapidamente onde você parou ou um marco da campanha"
+						title={L(
+							"Registrar rapidamente onde você parou ou um marco da campanha",
+							"Quickly log where you left off or a campaign milestone"
+						)}
 					>
-						<PlusIcon size={12} /> Nota de sessão
+						<PlusIcon size={12} /> {L("Nota de sessão", "Session note")}
 					</button>
 
 					<button
@@ -244,9 +272,12 @@ export const GameNotebookPanel: React.FC<GameNotebookPanelProps> = ({
 							setShowTemplates((v) => !v);
 							setShowComposer(false);
 						}}
-						title="Inserir templates opcionais (Diário, Runs, Setup/Mods) ou criar Canvas"
+						title={L(
+							"Inserir templates opcionais (Diário, Runs, Setup/Mods) ou criar Canvas",
+							"Insert optional templates (Diary, Runs, Setup/Mods) or create a Canvas"
+						)}
 					>
-						<span>Templates</span>
+						<span>{L("Templates", "Templates")}</span>
 						<ChevronDownIcon size={11} />
 					</button>
 
@@ -254,9 +285,9 @@ export const GameNotebookPanel: React.FC<GameNotebookPanelProps> = ({
 						type="button"
 						className="gvh-quick-btn"
 						onClick={() => onOpenNote(game)}
-						title="Abrir nota Markdown completa no Obsidian"
+						title={L("Abrir nota Markdown completa no Obsidian", "Open full Markdown note in Obsidian")}
 					>
-						<FileTextIcon size={12} /> Abrir .md
+						<FileTextIcon size={12} /> {L("Abrir .md", "Open .md")}
 					</button>
 				</div>
 			</div>
@@ -265,8 +296,8 @@ export const GameNotebookPanel: React.FC<GameNotebookPanelProps> = ({
 			{showComposer && (
 				<form className="gvh-nb-composer" onSubmit={(e) => void handleSubmitDiary(e)}>
 					<div className="gvh-nb-tag-row">
-						{(Object.keys(DIARY_TAG_DEFS) as DiaryEntryTag[]).map((tagKey) => {
-							const def = DIARY_TAG_DEFS[tagKey];
+						{(Object.keys(diaryTagDefs) as DiaryEntryTag[]).map((tagKey) => {
+							const def = diaryTagDefs[tagKey];
 							return (
 								<button
 									key={tagKey}
@@ -284,7 +315,7 @@ export const GameNotebookPanel: React.FC<GameNotebookPanelProps> = ({
 						<input
 							ref={inputRef}
 							type="text"
-							placeholder={DIARY_TAG_DEFS[diaryTag].placeholder}
+							placeholder={diaryTagDefs[diaryTag].placeholder}
 							value={diaryText}
 							disabled={busy}
 							onChange={(e) => setDiaryText(e.target.value)}
@@ -294,7 +325,7 @@ export const GameNotebookPanel: React.FC<GameNotebookPanelProps> = ({
 							className="gvh-add-btn gvh-nb-save-btn"
 							disabled={busy || !diaryText.trim()}
 						>
-							{busy ? "Salvando..." : "Salvar"}
+							{busy ? L("Salvando...", "Saving...") : t("common.save")}
 						</button>
 					</div>
 
@@ -304,7 +335,12 @@ export const GameNotebookPanel: React.FC<GameNotebookPanelProps> = ({
 							checked={updateLastSession}
 							onChange={(e) => setUpdateLastSession(e.target.checked)}
 						/>
-						<span>Atualizar &quot;Última sessão&quot; para hoje ({getTodayIsoDate()})</span>
+						<span>
+							{L(
+								`Atualizar "Última sessão" para hoje (${getTodayIsoDate()})`,
+								`Update "Last session" to today (${getTodayIsoDate()})`
+							)}
+						</span>
 					</label>
 				</form>
 			)}
@@ -312,7 +348,7 @@ export const GameNotebookPanel: React.FC<GameNotebookPanelProps> = ({
 			{/* Optional 1-Click Templates + Canvas Drawer */}
 			{showTemplates && (
 				<div className="gvh-nb-templates-grid">
-					{NOTEBOOK_TEMPLATES.map((tpl) => (
+					{notebookTemplates.map((tpl) => (
 						<button
 							key={tpl.id}
 							type="button"
@@ -331,9 +367,14 @@ export const GameNotebookPanel: React.FC<GameNotebookPanelProps> = ({
 						onClick={() => void handleCreateCanvas()}
 					>
 						<strong>
-							<LayersIcon size={12} /> Criar Canvas do jogo
+							<LayersIcon size={12} /> {L("Criar Canvas do jogo", "Create game Canvas")}
 						</strong>
-						<span>Mapa visual (.canvas) para lore, escolhas ou pistas.</span>
+						<span>
+							{L(
+								"Mapa visual (.canvas) para lore, escolhas ou pistas.",
+								"Visual map (.canvas) for lore, choices, or clues."
+							)}
+						</span>
 					</button>
 				</div>
 			)}
@@ -363,7 +404,9 @@ export const GameNotebookPanel: React.FC<GameNotebookPanelProps> = ({
 							className="gvh-quick-btn gvh-nb-expand-btn"
 							onClick={() => setExpanded((v) => !v)}
 						>
-							{expanded ? "Recolher caderno" : "Expandir caderno completo"}
+							{expanded
+								? L("Recolher caderno", "Collapse notebook")
+								: L("Expandir caderno completo", "Expand full notebook")}
 						</button>
 					)}
 				</div>

@@ -1,5 +1,19 @@
 import type { ConsoleFamilyId, GameRecord } from "../types/game";
 import { getFamilyDef } from "./consoles";
+import {
+	bi,
+	formatCurrency,
+	formatCurrencyPerHour,
+	getActiveCurrency,
+	getActiveLocale,
+	getFamilyLabel,
+	getIntlLocale,
+	getMonthLongNames,
+	getMonthShortNames,
+	getStatusLabel,
+	type ResolvedCurrency,
+	type ResolvedLocale,
+} from "../i18n";
 
 export type WrappedScope = number | "all";
 
@@ -72,36 +86,6 @@ export interface AnnualWrappedReport {
 	records: WrappedRecords;
 	kpis: WrappedKpis;
 }
-
-const MONTH_SHORT_PT = [
-	"Jan",
-	"Fev",
-	"Mar",
-	"Abr",
-	"Mai",
-	"Jun",
-	"Jul",
-	"Ago",
-	"Set",
-	"Out",
-	"Nov",
-	"Dez",
-];
-
-const MONTH_FULL_PT = [
-	"Janeiro",
-	"Fevereiro",
-	"Março",
-	"Abril",
-	"Maio",
-	"Junho",
-	"Julho",
-	"Agosto",
-	"Setembro",
-	"Outubro",
-	"Novembro",
-	"Dezembro",
-];
 
 export function extractIsoYear(dateStr: string): number | null {
 	if (!dateStr) return null;
@@ -192,10 +176,12 @@ function computeYearlyTrend(games: GameRecord[]): WrappedYearTrendItem[] {
 
 export function computeAnnualWrapped(
 	games: GameRecord[],
-	scope: WrappedScope
+	scope: WrappedScope,
+	locale: ResolvedLocale = getActiveLocale()
 ): AnnualWrappedReport {
 	const isAll = scope === "all";
-	const label = isAll ? "Todos os Anos" : String(scope);
+	const intlLocale = getIntlLocale(locale);
+	const label = isAll ? bi("Todos os Anos", "All Years", locale) : String(scope);
 
 	const finishedGames = games
 		.filter((g) => {
@@ -205,9 +191,9 @@ export function computeAnnualWrapped(
 		})
 		.sort((a, b) => {
 			if (isAll) {
-				return b.dataFim.localeCompare(a.dataFim) || a.title.localeCompare(b.title, "pt-BR");
+				return b.dataFim.localeCompare(a.dataFim) || a.title.localeCompare(b.title, intlLocale);
 			}
-			return a.dataFim.localeCompare(b.dataFim) || a.title.localeCompare(b.title, "pt-BR");
+			return a.dataFim.localeCompare(b.dataFim) || a.title.localeCompare(b.title, intlLocale);
 		});
 
 	const finishedSet = new Set(finishedGames.map((g) => g.filePath));
@@ -223,7 +209,7 @@ export function computeAnnualWrapped(
 			(a, b) =>
 				b.ultimaSessao.localeCompare(a.ultimaSessao) ||
 				b.tempoJogadoHoras - a.tempoJogadoHoras ||
-				a.title.localeCompare(b.title, "pt-BR")
+				a.title.localeCompare(b.title, intlLocale)
 		);
 
 	const activeGames = [...finishedGames, ...playedOnlyGames];
@@ -238,7 +224,7 @@ export function computeAnnualWrapped(
 			(a, b) =>
 				b.dataCompra.localeCompare(a.dataCompra) ||
 				(b.valorPago ?? 0) - (a.valorPago ?? 0) ||
-				a.title.localeCompare(b.title, "pt-BR")
+				a.title.localeCompare(b.title, intlLocale)
 		);
 
 	// GOTY Podium (Top 3 highest-rated games of the period)
@@ -256,15 +242,17 @@ export function computeAnnualWrapped(
 			if (b.tempoJogadoHoras !== a.tempoJogadoHoras) {
 				return b.tempoJogadoHoras - a.tempoJogadoHoras;
 			}
-			return a.title.localeCompare(b.title, "pt-BR");
+			return a.title.localeCompare(b.title, intlLocale);
 		})
 		.slice(0, 3);
 
-	// Monthly buckets (Jan..Dez) for finished games
-	const months: WrappedMonthBucket[] = MONTH_SHORT_PT.map((shortLabel, i) => ({
+	// Monthly buckets (Jan..Dec) for finished games
+	const monthShortNames = getMonthShortNames(locale);
+	const monthLongNames = getMonthLongNames(locale);
+	const months: WrappedMonthBucket[] = monthShortNames.map((shortLabel, i) => ({
 		month: i + 1,
 		shortLabel,
-		fullLabel: MONTH_FULL_PT[i],
+		fullLabel: monthLongNames[i],
 		games: [],
 		count: 0,
 	}));
@@ -313,7 +301,7 @@ export function computeAnnualWrapped(
 			const def = getFamilyDef(famId);
 			return {
 				key: famId,
-				label: def.label,
+				label: getFamilyLabel(famId, false, locale),
 				count,
 				percent: Math.round((count / totalActiveBase) * 100),
 				color: def.color,
@@ -321,7 +309,7 @@ export function computeAnnualWrapped(
 		});
 
 	const byPlatform: WrappedDistributionItem[] = Array.from(platMap.entries())
-		.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "pt-BR"))
+		.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], intlLocale))
 		.slice(0, 8)
 		.map(([plat, count]) => ({
 			key: plat,
@@ -331,7 +319,7 @@ export function computeAnnualWrapped(
 		}));
 
 	const byGenre: WrappedDistributionItem[] = Array.from(genreMap.entries())
-		.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "pt-BR"))
+		.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], intlLocale))
 		.slice(0, 8)
 		.map(([genre, count]) => ({
 			key: genre,
@@ -449,32 +437,43 @@ export function computeAnnualWrapped(
 	};
 }
 
-function formatBRLPlain(value: number): string {
-	return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-}
-
 function gameWikiLink(game: GameRecord): string {
 	const stem = game.fileName.replace(/\.md$/i, "");
 	if (stem === game.title) return `[[${stem}]]`;
 	return `[[${stem}|${game.title}]]`;
 }
 
-export function resolveWrappedNotePath(scope: WrappedScope): string {
+export function resolveWrappedNotePath(
+	scope: WrappedScope,
+	locale: ResolvedLocale = getActiveLocale()
+): string {
+	if (locale === "pt-BR") {
+		return scope === "all"
+			? "Retrospectivas/Retrospectiva Geral.md"
+			: `Retrospectivas/Retrospectiva ${scope}.md`;
+	}
 	return scope === "all"
-		? "Retrospectivas/Retrospectiva Geral.md"
-		: `Retrospectivas/Retrospectiva ${scope}.md`;
+		? "Retrospectives/Wrapped All Years.md"
+		: `Retrospectives/Wrapped ${scope}.md`;
 }
 
 /**
  * Generates a clean, link-rich Markdown note for Obsidian (type: retrospectiva,
  * so GameIndexService never mistakes it for a game note).
  */
-export function buildWrappedMarkdown(report: AnnualWrappedReport): string {
+export function buildWrappedMarkdown(
+	report: AnnualWrappedReport,
+	locale: ResolvedLocale = getActiveLocale(),
+	currency: ResolvedCurrency = getActiveCurrency()
+): string {
+	const L = (pt: string, en: string) => bi(pt, en, locale);
+	const fmtMoney = (v: number) => formatCurrency(v, currency, locale);
+	const fmtMoneyPerHour = (v: number) => formatCurrencyPerHour(v, currency, locale);
 	const today = new Date().toISOString().slice(0, 10);
 	const lines: string[] = [
 		"---",
 		"type: retrospectiva",
-		`ano: ${report.scope === "all" ? '"Todos"' : report.scope}`,
+		`ano: ${report.scope === "all" ? `"${L("Todos", "All")}"` : report.scope}`,
 		`finalizados: ${report.kpis.finishedCount}`,
 		`jogados_total: ${report.kpis.activeCount}`,
 		`platinas: ${report.kpis.platinumCount}`,
@@ -487,25 +486,40 @@ export function buildWrappedMarkdown(report: AnnualWrappedReport): string {
 		"  - gaming-wrapped",
 		"---",
 		"",
-		`# Retrospectiva Gamer — ${report.label}`,
+		`# ${L("Retrospectiva Gamer", "Gaming Wrapped")} — ${report.label}`,
 		"",
-		"## Resumo Geral",
+		`## ${L("Resumo Geral", "Overview")}`,
 		"",
-		`- **Finalizados:** ${report.kpis.finishedCount} (${report.kpis.platinumCount} platinas)`,
-		`- **Também jogados (em andamento / contínuos):** ${report.kpis.playedOnlyCount}`,
-		`- **Horas acumuladas nos jogos do período:** ${report.kpis.totalHoursActive}h`,
-		`- **Nota média:** ${report.kpis.averageRating !== null ? `★ ${report.kpis.averageRating} / 10 (${report.kpis.ratedCount} avaliados)` : "—"}`,
-		`- **Compras registradas:** ${report.kpis.purchasedCount} jogo(s) · Total pago: ${formatBRLPlain(report.kpis.totalPaid)}${report.kpis.totalSavings > 0 ? ` (economia de ${formatBRLPlain(report.kpis.totalSavings)})` : ""}`,
+		`- **${L("Finalizados", "Completed")}:** ${report.kpis.finishedCount} (${report.kpis.platinumCount} ${L(
+			report.kpis.platinumCount === 1 ? "platina" : "platinas",
+			report.kpis.platinumCount === 1 ? "platinum" : "platinums"
+		)})`,
+		`- **${L("Também jogados (em andamento / contínuos)", "Also played (in progress / ongoing)")}:** ${report.kpis.playedOnlyCount}`,
+		`- **${L("Horas acumuladas nos jogos do período", "Accumulated hours in period games")}:** ${report.kpis.totalHoursActive}h`,
+		`- **${L("Nota média", "Average rating")}:** ${
+			report.kpis.averageRating !== null
+				? `★ ${report.kpis.averageRating} / 10 (${report.kpis.ratedCount} ${L("avaliados", "rated")})`
+				: "—"
+		}`,
+		`- **${L("Compras registradas", "Recorded purchases")}:** ${report.kpis.purchasedCount} ${L("jogo(s)", "game(s)")} · ${L("Total pago", "Total paid")}: ${fmtMoney(report.kpis.totalPaid)}${
+			report.kpis.totalSavings > 0
+				? ` (${L("economia de", "saved")} ${fmtMoney(report.kpis.totalSavings)})`
+				: ""
+		}`,
 	];
 
 	if (report.peakMonth && report.scope !== "all") {
 		lines.push(
-			`- **Mês mais produtivo:** ${report.peakMonth.fullLabel} (${report.peakMonth.count} ${report.peakMonth.count === 1 ? "jogo finalizado" : "jogos finalizados"})`
+			`- **${L("Mês mais produtivo", "Most productive month")}:** ${report.peakMonth.fullLabel} (${report.peakMonth.count} ${
+				report.peakMonth.count === 1
+					? L("jogo finalizado", "completed game")
+					: L("jogos finalizados", "completed games")
+			})`
 		);
 	}
 
 	if (report.gotyPodium.length > 0) {
-		lines.push("", "## Pódio GOTY Pessoal", "");
+		lines.push("", `## ${L("Pódio GOTY Pessoal", "Personal GOTY Podium")}`, "");
 		const medals = ["🥇", "🥈", "🥉"];
 		report.gotyPodium.forEach((g, idx) => {
 			const plat = g.plataformas.length > 0 ? ` · ${g.plataformas.join(", ")}` : "";
@@ -518,34 +532,34 @@ export function buildWrappedMarkdown(report: AnnualWrappedReport): string {
 
 	const rec = report.records;
 	if (rec.longestGame || rec.shortestFinished || rec.bestValuePerHour || rec.oldestRetro) {
-		lines.push("", "## Recordes do Período", "");
+		lines.push("", `## ${L("Recordes do Período", "Period Records")}`, "");
 		if (rec.longestGame) {
 			lines.push(
-				`- **Mais longo:** ${gameWikiLink(rec.longestGame.game)} (${rec.longestGame.hours}h)`
+				`- **${L("Mais longo", "Longest game")}:** ${gameWikiLink(rec.longestGame.game)} (${rec.longestGame.hours}h)`
 			);
 		}
 		if (rec.shortestFinished) {
 			lines.push(
-				`- **Zere rápido (mais curto finalizado):** ${gameWikiLink(rec.shortestFinished.game)} (${rec.shortestFinished.hours}h)`
+				`- **${L("Zere rápido (mais curto finalizado)", "Quick clear (shortest completed)")}:** ${gameWikiLink(rec.shortestFinished.game)} (${rec.shortestFinished.hours}h)`
 			);
 		}
 		if (rec.bestValuePerHour) {
 			lines.push(
-				`- **Melhor custo-benefício:** ${gameWikiLink(rec.bestValuePerHour.game)} (${formatBRLPlain(rec.bestValuePerHour.costPerHour)}/h · ${formatBRLPlain(rec.bestValuePerHour.paid)} em ${rec.bestValuePerHour.hours}h)`
+				`- **${L("Melhor custo-benefício", "Best value per hour")}:** ${gameWikiLink(rec.bestValuePerHour.game)} (${fmtMoneyPerHour(rec.bestValuePerHour.costPerHour)} · ${fmtMoney(rec.bestValuePerHour.paid)} ${L("em", "in")} ${rec.bestValuePerHour.hours}h)`
 			);
 		}
 		if (rec.oldestRetro) {
 			lines.push(
-				`- **Clássico mais antigo jogado:** ${gameWikiLink(rec.oldestRetro.game)} (${rec.oldestRetro.releaseYear})`
+				`- **${L("Clássico mais antigo jogado", "Oldest classic played")}:** ${gameWikiLink(rec.oldestRetro.game)} (${rec.oldestRetro.releaseYear})`
 			);
 		}
 	}
 
 	if (report.byFamily.length > 0 || report.byGenre.length > 0) {
-		lines.push("", "## Consoles & Gêneros Dominantes", "");
+		lines.push("", `## ${L("Consoles & Gêneros Dominantes", "Top Platforms & Genres")}`, "");
 		if (report.byFamily.length > 0) {
 			lines.push(
-				`**Famílias:** ${report.byFamily
+				`**${L("Famílias", "Families")}:** ${report.byFamily
 					.slice(0, 5)
 					.map((f) => `${f.label} (${f.count} · ${f.percent}%)`)
 					.join(" · ")}`
@@ -553,7 +567,7 @@ export function buildWrappedMarkdown(report: AnnualWrappedReport): string {
 		}
 		if (report.byGenre.length > 0) {
 			lines.push(
-				`**Gêneros:** ${report.byGenre
+				`**${L("Gêneros", "Genres")}:** ${report.byGenre
 					.slice(0, 6)
 					.map((g) => `${g.label} (${g.count})`)
 					.join(" · ")}`
@@ -562,8 +576,13 @@ export function buildWrappedMarkdown(report: AnnualWrappedReport): string {
 	}
 
 	if (report.finishedGames.length > 0) {
-		lines.push("", `## Jogos Finalizados (${report.finishedGames.length})`, "");
-		lines.push("| Data | Jogo | Plataforma | Horas | Nota | Platina |");
+		lines.push("", `## ${L("Jogos Finalizados", "Completed Games")} (${report.finishedGames.length})`, "");
+		lines.push(
+			L(
+				"| Data | Jogo | Plataforma | Horas | Nota | Platina |",
+				"| Date | Game | Platform | Hours | Rating | Platinum |"
+			)
+		);
 		lines.push("| :--- | :--- | :--- | :---: | :---: | :---: |");
 		for (const g of report.finishedGames) {
 			const plat = g.plataformas.join(", ") || "—";
@@ -577,20 +596,20 @@ export function buildWrappedMarkdown(report: AnnualWrappedReport): string {
 	if (report.playedOnlyGames.length > 0) {
 		lines.push(
 			"",
-			`## Também Jogados no Período (${report.playedOnlyGames.length})`,
+			`## ${L("Também Jogados no Período", "Also Played in Period")} (${report.playedOnlyGames.length})`,
 			""
 		);
 		for (const g of report.playedOnlyGames) {
-			const st = g.status ? ` (${g.status})` : "";
+			const st = g.status ? ` (${getStatusLabel(g.status, locale)})` : "";
 			const hrs = g.tempoJogadoHoras > 0 ? ` — ${g.tempoJogadoHoras}h` : "";
 			lines.push(`- ${gameWikiLink(g)}${st}${hrs}`);
 		}
 	}
 
 	if (report.purchasedGames.length > 0) {
-		lines.push("", `## Compras Registradas (${report.purchasedGames.length})`, "");
+		lines.push("", `## ${L("Compras Registradas", "Recorded Purchases")} (${report.purchasedGames.length})`, "");
 		for (const g of report.purchasedGames) {
-			const val = g.valorPago !== null ? formatBRLPlain(g.valorPago) : "—";
+			const val = g.valorPago !== null ? fmtMoney(g.valorPago) : "—";
 			lines.push(`- **${g.dataCompra}** — ${gameWikiLink(g)} (${val})`);
 		}
 	}

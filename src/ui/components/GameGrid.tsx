@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import type { GameRecord, GameVaultSettings, ViewMode } from "../../types/game";
 import { GamepadIcon, PlusIcon } from "../icons/ConsoleIcons";
 import { GameCard } from "./GameCard";
+import { useI18n } from "../../i18n/react";
 
 interface GameGridProps {
 	games: GameRecord[];
@@ -26,6 +27,7 @@ export const GameGrid: React.FC<GameGridProps> = React.memo(({
 	onResetFilters,
 	onOpenAddModal,
 }) => {
+	const { isPt, L } = useI18n();
 	const [visibleCount, setVisibleCount] = useState(BATCH_SIZE);
 	const sentinelRef = useRef<HTMLDivElement>(null);
 
@@ -56,15 +58,25 @@ export const GameGrid: React.FC<GameGridProps> = React.memo(({
 				<div className="gvh-empty-icon">
 					<GamepadIcon size={44} />
 				</div>
-				<h3>Sua coleção está pronta para começar</h3>
+				<h3>{L("Sua coleção está pronta para começar", "Your collection is ready to begin")}</h3>
 				<p>
-					Nenhum jogo encontrado na pasta <code>{settings.gamesFolder}</code> (ou com{" "}
-					<code>type: jogo</code>). Adicione seu primeiro jogo usando RAWG + SteamGridDB ou
-					cadastro manual!
+					{isPt ? (
+						<>
+							Nenhum jogo encontrado na pasta <code>{settings.gamesFolder}</code> (ou com{" "}
+							<code>type: jogo</code>). Adicione seu primeiro jogo usando RAWG + SteamGridDB ou
+							cadastro manual!
+						</>
+					) : (
+						<>
+							No games found in folder <code>{settings.gamesFolder}</code> (or with{" "}
+							<code>type: jogo</code>). Add your first game using RAWG + SteamGridDB or manual
+							entry!
+						</>
+					)}
 				</p>
 				<button type="button" className="gvh-add-btn" onClick={onOpenAddModal}>
 					<PlusIcon size={16} />
-					<span>Adicionar primeiro jogo</span>
+					<span>{L("Adicionar primeiro jogo", "Add first game")}</span>
 				</button>
 			</div>
 		);
@@ -76,10 +88,15 @@ export const GameGrid: React.FC<GameGridProps> = React.memo(({
 				<div className="gvh-empty-icon">
 					<GamepadIcon size={40} />
 				</div>
-				<h3>Nenhum jogo corresponde aos filtros atuais</h3>
-				<p>Tente remover alguns filtros ou limpar a busca para ver mais jogos da coleção.</p>
+				<h3>{L("Nenhum jogo corresponde aos filtros atuais", "No games match the current filters")}</h3>
+				<p>
+					{L(
+						"Tente remover alguns filtros ou limpar a busca para ver mais jogos da coleção.",
+						"Try removing some filters or clearing your search to see more games in your collection."
+					)}
+				</p>
 				<button type="button" className="gvh-secondary-btn" onClick={onResetFilters}>
-					Limpar todos os filtros
+					{L("Limpar todos os filtros", "Clear all filters")}
 				</button>
 			</div>
 		);
@@ -113,13 +130,13 @@ export const GameGrid: React.FC<GameGridProps> = React.memo(({
 			{viewMode === "list" && (
 				<div className="gvh-list-header">
 					<span></span>
-					<span>Jogo</span>
-					<span>Plataforma</span>
-					<span>Ano</span>
-					<span>Status</span>
-					<span>Horas</span>
-					<span>Nota</span>
-					<span>Ações</span>
+					<span>{L("Jogo", "Game")}</span>
+					<span>{L("Plataforma", "Platform")}</span>
+					<span>{L("Ano", "Year")}</span>
+					<span>{L("Status", "Status")}</span>
+					<span>{L("Horas", "Hours")}</span>
+					<span>{L("Nota", "Rating")}</span>
+					<span>{L("Ações", "Actions")}</span>
 				</div>
 			)}
 
@@ -143,7 +160,10 @@ export const GameGrid: React.FC<GameGridProps> = React.memo(({
 						className="gvh-secondary-btn"
 						onClick={() => setVisibleCount((prev) => Math.min(prev + BATCH_SIZE, games.length))}
 					>
-						Carregar mais ({games.length - visibleCount} restantes)
+						{L(
+							`Carregar mais (${games.length - visibleCount} restantes)`,
+							`Load more (${games.length - visibleCount} remaining)`
+						)}
 					</button>
 				</div>
 			)}

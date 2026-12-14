@@ -12,6 +12,7 @@ import {
 	ZapIcon,
 } from "../icons/ConsoleIcons";
 import { PlatinumRibbon } from "./PlatinumRibbon";
+import { useI18n } from "../../i18n/react";
 
 type StatsTabId = "overview" | "value" | "backlog" | "completion";
 
@@ -31,10 +32,6 @@ interface StatsPanelProps {
 	onOpenWrapped?: () => void;
 }
 
-function formatBRL(value: number): string {
-	return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-}
-
 export const StatsPanel: React.FC<StatsPanelProps> = ({
 	stats,
 	analytics,
@@ -50,6 +47,17 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
 	onOpenGame,
 	onOpenWrapped,
 }) => {
+	const {
+		currencySymbol,
+		t,
+		L,
+		formatCurrency,
+		formatCurrencyPerHour,
+		formatHours,
+		formatIsoDate,
+		getStatusLabel,
+		getFamilyLabel,
+	} = useI18n();
 	const [activeTab, setActiveTab] = useState<StatsTabId>("overview");
 
 	const maxFamily = Math.max(1, ...stats.byFamily.map((f) => f.count));
@@ -65,13 +73,17 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
 		<div className="gvh-stats-panel">
 			{/* Compact Analytics Tab Bar + Retrospectiva Shortcut */}
 			<div className="gvh-an-header">
-				<div className="gvh-an-tabs" role="tablist" aria-label="Seções de estatísticas">
+				<div
+					className="gvh-an-tabs"
+					role="tablist"
+					aria-label={L("Seções de estatísticas", "Statistics sections")}
+				>
 					{(
 						[
-							["overview", "Visão Geral"],
-							["value", "Custo-Benefício"],
-							["backlog", "Saúde do Backlog"],
-							["completion", "Conclusão & Padrões"],
+							["overview", L("Visão Geral", "Overview")],
+							["value", L("Custo-Benefício", "Value & Cost")],
+							["backlog", L("Saúde do Backlog", "Backlog Health")],
+							["completion", L("Conclusão & Padrões", "Completion & Patterns")],
 						] as Array<[StatsTabId, string]>
 					).map(([id, label]) => (
 						<button
@@ -94,7 +106,7 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
 						onClick={onOpenWrapped}
 					>
 						<SparklesIcon size={13} />
-						<span>Retrospectiva Anual</span>
+						<span>{t("toolbar.wrapped")}</span>
 					</button>
 				)}
 			</div>
@@ -104,48 +116,52 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
 				<>
 					<div className="gvh-stats-kpis">
 						<div className="gvh-kpi">
-							<span className="gvh-kpi-label">Total de Jogos</span>
+							<span className="gvh-kpi-label">{L("Total de Jogos", "Total Games")}</span>
 							<strong className="gvh-kpi-value">{stats.totalGames}</strong>
 						</div>
 						<div className="gvh-kpi">
-							<span className="gvh-kpi-label">Finalizados</span>
+							<span className="gvh-kpi-label">{L("Finalizados", "Completed")}</span>
 							<strong className="gvh-kpi-value" style={{ color: "#60a5fa" }}>
 								{stats.finishedCount}
 							</strong>
 						</div>
 						<div className="gvh-kpi">
-							<span className="gvh-kpi-label">Jogando</span>
+							<span className="gvh-kpi-label">{t("status.playing")}</span>
 							<strong className="gvh-kpi-value" style={{ color: "#4ade80" }}>
 								{stats.playingCount}
 							</strong>
 						</div>
 						<div className="gvh-kpi">
 							<span className="gvh-kpi-label">
-								<PlatinumRibbon size={13} /> Platinados
+								<PlatinumRibbon size={13} /> {L("Platinados", "Platinums")}
 							</span>
 							<strong className="gvh-kpi-value" style={{ color: "#38bdf8" }}>
 								{stats.platinumCount}
 							</strong>
 						</div>
 						<div className="gvh-kpi">
-							<span className="gvh-kpi-label">Horas Jogadas</span>
+							<span className="gvh-kpi-label">{L("Horas Jogadas", "Hours Played")}</span>
 							<strong className="gvh-kpi-value">
-								{stats.totalHours.toLocaleString("pt-BR")}h
+								{formatHours(stats.totalHours)}
 							</strong>
 						</div>
 						<div className="gvh-kpi">
-							<span className="gvh-kpi-label">Nota Média</span>
+							<span className="gvh-kpi-label">{L("Nota Média", "Average Rating")}</span>
 							<strong className="gvh-kpi-value">
 								{stats.averageRating !== null ? `★ ${stats.averageRating}` : "—"}
 							</strong>
-							{stats.ratedCount > 0 && <small>{stats.ratedCount} avaliados</small>}
+							{stats.ratedCount > 0 && (
+								<small>
+									{L(`${stats.ratedCount} avaliados`, `${stats.ratedCount} rated`)}
+								</small>
+							)}
 						</div>
 						<div className="gvh-kpi">
-							<span className="gvh-kpi-label">Total Pago</span>
-							<strong className="gvh-kpi-value">{formatBRL(stats.totalPaidValue)}</strong>
+							<span className="gvh-kpi-label">{L("Total Pago", "Total Spent")}</span>
+							<strong className="gvh-kpi-value">{formatCurrency(stats.totalPaidValue)}</strong>
 							{stats.totalSavings > 0 && (
 								<small className="gvh-kpi-positive">
-									Economia: {formatBRL(stats.totalSavings)}
+									{L("Economia:", "Saved:")} {formatCurrency(stats.totalSavings)}
 								</small>
 							)}
 						</div>
@@ -153,27 +169,33 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
 							type="button"
 							className="gvh-kpi gvh-kpi-clickable"
 							onClick={onFilterMissingCovers}
-							title="Filtrar jogos sem capa para completar no SteamGridDB"
+							title={L(
+								"Filtrar jogos sem capa para completar no SteamGridDB",
+								"Filter games missing cover art to fetch from SteamGridDB"
+							)}
 						>
-							<span className="gvh-kpi-label">🖼️ Sem Capa</span>
+							<span className="gvh-kpi-label">🖼️ {L("Sem Capa", "No Cover")}</span>
 							<strong className="gvh-kpi-value">{stats.missingCoverCount}</strong>
-							<small>Clique para filtrar</small>
+							<small>{L("Clique para filtrar", "Click to filter")}</small>
 						</button>
 						<button
 							type="button"
 							className="gvh-kpi gvh-kpi-clickable"
 							onClick={onFilterMissingRatings}
-							title="Filtrar jogos ainda sem nota pessoal"
+							title={L(
+								"Filtrar jogos ainda sem nota pessoal",
+								"Filter games without a personal rating"
+							)}
 						>
-							<span className="gvh-kpi-label">☆ Sem Nota</span>
+							<span className="gvh-kpi-label">☆ {L("Sem Nota", "Unrated")}</span>
 							<strong className="gvh-kpi-value">{stats.missingRatingCount}</strong>
-							<small>Clique para filtrar</small>
+							<small>{L("Clique para filtrar", "Click to filter")}</small>
 						</button>
 					</div>
 
 					<div className="gvh-stats-charts">
 						<div className="gvh-stats-box">
-							<h4>Por Família de Console</h4>
+							<h4>{L("Por Família de Console", "By Console Family")}</h4>
 							<div className="gvh-bar-list">
 								{stats.byFamily.map((item) => (
 									<button
@@ -182,7 +204,7 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
 										className="gvh-bar-row"
 										onClick={() => onFilterFamily(item.id)}
 									>
-										<span className="gvh-bar-name">{item.label}</span>
+										<span className="gvh-bar-name">{getFamilyLabel(item.id)}</span>
 										<div className="gvh-bar-track">
 											<div
 												className="gvh-bar-fill"
@@ -199,12 +221,11 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
 						</div>
 
 						<div className="gvh-stats-box">
-							<h4>Por Status</h4>
+							<h4>{L("Por Status", "By Status")}</h4>
 							<div className="gvh-bar-list">
 								{stats.byStatus.map((item) => {
-									const stDef = getStatusDef(
-										item.status === "Sem status" ? "" : item.status
-									);
+									const rawStatus = item.status === "Sem status" ? "" : item.status;
+									const stDef = getStatusDef(rawStatus);
 									return (
 										<button
 											key={item.status}
@@ -218,11 +239,11 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
 										>
 											<span className="gvh-bar-name">
 												<StatusIcon
-													status={item.status === "Sem status" ? "" : item.status}
+													status={rawStatus}
 													size={11}
 													color={stDef.color}
 												/>
-												{stDef.label}
+												{getStatusLabel(rawStatus)}
 											</span>
 											<div className="gvh-bar-track">
 												<div
@@ -248,28 +269,33 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
 				<div className="gvh-an-section">
 					<div className="gvh-an-kpi-row">
 						<div className="gvh-kpi">
-							<span className="gvh-kpi-label">Custo Médio / Hora</span>
+							<span className="gvh-kpi-label">{L("Custo Médio / Hora", "Avg Cost / Hour")}</span>
 							<strong className="gvh-kpi-value is-an-green">
 								{valueMetrics.avgCostPerHour !== null
-									? `${formatBRL(valueMetrics.avgCostPerHour)}/h`
+									? formatCurrencyPerHour(valueMetrics.avgCostPerHour)
 									: "—"}
 							</strong>
 							<small>
 								{valueMetrics.paidPlayedCount > 0
-									? `${valueMetrics.paidPlayedCount} pagos com ≥1h (${valueMetrics.totalHoursPlayedPaid.toLocaleString("pt-BR")}h)`
-									: "Registre valor_pago e horas"}
+									? L(
+											`${valueMetrics.paidPlayedCount} pagos com ≥1h (${formatHours(valueMetrics.totalHoursPlayedPaid)})`,
+											`${valueMetrics.paidPlayedCount} paid with ≥1h (${formatHours(valueMetrics.totalHoursPlayedPaid)})`
+										)
+									: L("Registre valor_pago e horas", "Record valor_pago and playtime")}
 							</small>
 						</div>
 
 						<div className="gvh-kpi">
-							<span className="gvh-kpi-label">Total Pago (Recorte)</span>
+							<span className="gvh-kpi-label">
+								{L("Total Pago (Recorte)", "Total Spent (Filtered)")}
+							</span>
 							<strong className="gvh-kpi-value">
-								{formatBRL(stats.totalPaidValue)}
+								{formatCurrency(stats.totalPaidValue)}
 							</strong>
 							<small>
 								{stats.totalSavings > 0
-									? `Economia: ${formatBRL(stats.totalSavings)}`
-									: "Baseado em valor_pago"}
+									? `${L("Economia:", "Saved:")} ${formatCurrency(stats.totalSavings)}`
+									: L("Baseado em valor_pago", "Based on valor_pago")}
 							</small>
 						</div>
 
@@ -278,26 +304,43 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
 							className={`gvh-kpi gvh-kpi-clickable gvh-an-shame-kpi ${activeShamePile ? "is-active" : ""}`}
 							disabled={!activeShamePile && valueMetrics.shamePileCount === 0}
 							onClick={onFilterShamePile}
-							title="Filtrar na Biblioteca todos os jogos comprados ainda com 0h jogadas"
+							title={L(
+								"Filtrar na Biblioteca todos os jogos comprados ainda com 0h jogadas",
+								"Filter Library to show all purchased games still at 0h played"
+							)}
 						>
-							<span className="gvh-kpi-label">Comprados sem Jogar (0h)</span>
+							<span className="gvh-kpi-label">
+								{L("Comprados sem Jogar (0h)", "Purchased Unplayed (0h)")}
+							</span>
 							<strong className="gvh-kpi-value is-an-amber">
-								{valueMetrics.shamePileCount} jogos
+								{valueMetrics.shamePileCount}{" "}
+								{valueMetrics.shamePileCount === 1 ? t("common.game") : t("common.games")}
 							</strong>
 							<small>
 								{valueMetrics.shamePileCount > 0
-									? `${formatBRL(valueMetrics.shamePileTotalPaid)} parados · Clique para filtrar`
-									: "Nenhum jogo pago parado!"}
+									? L(
+											`${formatCurrency(valueMetrics.shamePileTotalPaid)} parados · Clique para filtrar`,
+											`${formatCurrency(valueMetrics.shamePileTotalPaid)} unplayed · Click to filter`
+										)
+									: L("Nenhum jogo pago parado!", "No unplayed paid games!")}
 							</small>
 						</button>
 					</div>
 
 					<div className="gvh-stats-charts">
 						<div className="gvh-stats-box">
-							<h4>Top 5 — Melhor Custo-Benefício (R$/h)</h4>
+							<h4>
+								{L(
+									`Top 5 — Melhor Custo-Benefício (${currencySymbol}/h)`,
+									`Top 5 — Best Value (${currencySymbol}/h)`
+								)}
+							</h4>
 							{valueMetrics.bestValueGames.length === 0 ? (
 								<div className="gvh-an-empty">
-									Sem jogos pagos com pelo menos 1h jogada neste recorte.
+									{L(
+										"Sem jogos pagos com pelo menos 1h jogada neste recorte.",
+										"No paid games with at least 1h played in this view."
+									)}
 								</div>
 							) : (
 								<div className="gvh-an-rank-list">
@@ -322,11 +365,14 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
 											<div className="gvh-an-rank-main">
 												<strong>{item.game.title}</strong>
 												<span>
-													{formatBRL(item.paid)} em {item.hours}h
+													{L(
+														`${formatCurrency(item.paid)} em ${formatHours(item.hours)}`,
+														`${formatCurrency(item.paid)} across ${formatHours(item.hours)}`
+													)}
 												</span>
 											</div>
 											<span className="gvh-an-pill is-green">
-												{formatBRL(item.costPerHour)}/h
+												{formatCurrencyPerHour(item.costPerHour)}
 											</span>
 										</button>
 									))}
@@ -336,20 +382,31 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
 
 						<div className="gvh-stats-box">
 							<div className="gvh-an-box-head">
-								<h4>Shame Pile — Mais Caros Ainda em 0h</h4>
+								<h4>
+									{L(
+										"Shame Pile — Mais Caros Ainda em 0h",
+										"Shame Pile — Priciest Still at 0h"
+									)}
+								</h4>
 								{valueMetrics.shamePileCount > 0 && (
 									<button
 										type="button"
 										className="gvh-quick-btn"
 										onClick={onFilterShamePile}
 									>
-										Ver todos ({valueMetrics.shamePileCount})
+										{L(
+											`Ver todos (${valueMetrics.shamePileCount})`,
+											`View all (${valueMetrics.shamePileCount})`
+										)}
 									</button>
 								)}
 							</div>
 							{valueMetrics.shamePileTopExpensive.length === 0 ? (
 								<div className="gvh-an-empty">
-									Zero jogos comprados sem jogar neste recorte!
+									{L(
+										"Zero jogos comprados sem jogar neste recorte!",
+										"Zero purchased unplayed games in this view!"
+									)}
 								</div>
 							) : (
 								<div className="gvh-an-rank-list">
@@ -374,12 +431,15 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
 											<div className="gvh-an-rank-main">
 												<strong>{item.game.title}</strong>
 												<span>
-													{item.game.plataformas.slice(0, 2).join(" · ") || "Sem plat."}
-													{item.game.dataCompra ? ` · ${item.game.dataCompra}` : ""}
+													{item.game.plataformas.slice(0, 2).join(" · ") ||
+														t("common.noPlatformShort")}
+													{item.game.dataCompra
+														? ` · ${formatIsoDate(item.game.dataCompra)}`
+														: ""}
 												</span>
 											</div>
 											<span className="gvh-an-pill is-amber">
-												{formatBRL(item.paid)}
+												{formatCurrency(item.paid)}
 											</span>
 										</button>
 									))}
@@ -395,62 +455,78 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
 				<div className="gvh-an-section">
 					<div className="gvh-an-kpi-row is-4">
 						<div className="gvh-kpi">
-							<span className="gvh-kpi-label">Jogos no Backlog</span>
+							<span className="gvh-kpi-label">{L("Jogos no Backlog", "Backlog Games")}</span>
 							<strong className="gvh-kpi-value" style={{ color: "var(--gvh-accent)" }}>
 								{backlogHealth.totalBacklog}
 							</strong>
 							<small>
-								{backlogHealth.withEstimateCount} com duração estimada
+								{L(
+									`${backlogHealth.withEstimateCount} com duração estimada`,
+									`${backlogHealth.withEstimateCount} with estimated length`
+								)}
 							</small>
 						</div>
 
 						<div className="gvh-kpi">
-							<span className="gvh-kpi-label">Horas Estimadas</span>
+							<span className="gvh-kpi-label">{L("Horas Estimadas", "Estimated Hours")}</span>
 							<strong className="gvh-kpi-value is-an-sky">
-								~{backlogHealth.totalEstimatedHours.toLocaleString("pt-BR")}h
+								~{formatHours(backlogHealth.totalEstimatedHours)}
 							</strong>
 							<small>
-								IGDB/RAWG em {backlogHealth.withEstimateCount}/{backlogHealth.totalBacklog}{" "}
-								jogos
+								{L(
+									`IGDB/RAWG em ${backlogHealth.withEstimateCount}/${backlogHealth.totalBacklog} jogos`,
+									`IGDB/RAWG on ${backlogHealth.withEstimateCount}/${backlogHealth.totalBacklog} games`
+								)}
 							</small>
 						</div>
 
 						<div className="gvh-kpi">
-							<span className="gvh-kpi-label">Duração Média</span>
+							<span className="gvh-kpi-label">{L("Duração Média", "Average Length")}</span>
 							<strong className="gvh-kpi-value">
 								{backlogHealth.avgEstimatedHours !== null
-									? `~${backlogHealth.avgEstimatedHours}h`
+									? `~${formatHours(backlogHealth.avgEstimatedHours)}`
 									: "—"}
 							</strong>
-							<small>por jogo estimado do backlog</small>
+							<small>{L("por jogo estimado do backlog", "per estimated backlog game")}</small>
 						</div>
 
 						<div className="gvh-kpi">
-							<span className="gvh-kpi-label">Sem Estimativa</span>
+							<span className="gvh-kpi-label">{L("Sem Estimativa", "No Estimate")}</span>
 							<strong className="gvh-kpi-value">
 								{backlogHealth.withoutEstimateCount}
 							</strong>
-							<small>Atualize via IGDB nas Configurações</small>
+							<small>{L("Atualize via IGDB nas Configurações", "Update via IGDB in Settings")}</small>
 						</div>
 					</div>
 
 					<div className="gvh-stats-charts">
 						<div className="gvh-stats-box">
 							<div className="gvh-an-box-head">
-								<h4>Faixas de Duração do Backlog (Clique para Filtrar)</h4>
+								<h4>
+									{L(
+										"Faixas de Duração do Backlog (Clique para Filtrar)",
+										"Backlog Length Buckets (Click to Filter)"
+									)}
+								</h4>
 								{activeEstimatedBucket && (
 									<button
 										type="button"
 										className="gvh-quick-btn"
 										onClick={() => onFilterBacklogBucket(null)}
 									>
-										Limpar filtro
+										{L("Limpar filtro", "Clear filter")}
 									</button>
 								)}
 							</div>
 							<div className="gvh-an-buckets-grid">
 								{backlogHealth.buckets.map((b) => {
 									const isActive = activeEstimatedBucket === b.id;
+									const bucketLabel =
+										b.id === "short"
+											? L("Curtos", "Short")
+											: b.id === "medium"
+												? L("Médios", "Medium")
+												: L("Longos", "Long");
 									return (
 										<button
 											key={b.id}
@@ -460,18 +536,26 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
 											onClick={() => onFilterBacklogBucket(isActive ? null : b.id)}
 											title={
 												isActive
-													? "Clique para limpar o filtro de duração do Backlog"
-													: `Filtrar Backlog: ${b.label} (${b.rangeLabel})`
+													? L(
+															"Clique para limpar o filtro de duração do Backlog",
+															"Click to clear the Backlog length filter"
+														)
+													: L(
+															`Filtrar Backlog: ${bucketLabel} (${b.rangeLabel})`,
+															`Filter Backlog: ${bucketLabel} (${b.rangeLabel})`
+														)
 											}
 										>
 											<span className="gvh-an-bucket-range">
 												<ClockIcon size={11} /> {b.rangeLabel}
 											</span>
-											<strong className="gvh-an-bucket-title">{b.label}</strong>
+											<strong className="gvh-an-bucket-title">{bucketLabel}</strong>
 											<span className="gvh-an-bucket-count">
-												{b.count} {b.count === 1 ? "jogo" : "jogos"}
+												{b.count} {b.count === 1 ? t("common.game") : t("common.games")}
 											</span>
-											<small>~{b.totalHours.toLocaleString("pt-BR")}h totais</small>
+											<small>
+												~{formatHours(b.totalHours)} {L("totais", "total")}
+											</small>
 										</button>
 									);
 								})}
@@ -480,11 +564,15 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
 
 						<div className="gvh-stats-box">
 							<h4>
-								<ZapIcon size={12} /> Zere Rápido — Mais Curtos do Backlog
+								<ZapIcon size={12} />{" "}
+								{L("Zere Rápido — Mais Curtos do Backlog", "Quick Wins — Shortest in Backlog")}
 							</h4>
 							{backlogHealth.quickWins.length === 0 ? (
 								<div className="gvh-an-empty">
-									Nenhum jogo no Backlog com tempo estimado preenchido.
+									{L(
+										"Nenhum jogo no Backlog com tempo estimado preenchido.",
+										"No Backlog games with an estimated completion time yet."
+									)}
 								</div>
 							) : (
 								<div className="gvh-an-rank-list">
@@ -508,12 +596,13 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
 											<div className="gvh-an-rank-main">
 												<strong>{item.game.title}</strong>
 												<span>
-													{item.game.plataformas.slice(0, 2).join(" · ") || "Sem plat."}
+													{item.game.plataformas.slice(0, 2).join(" · ") ||
+														t("common.noPlatformShort")}
 													{item.game.metacritic ? ` · MC ${item.game.metacritic}` : ""}
 												</span>
 											</div>
 											<span className="gvh-an-pill is-sky">
-												~{item.estimatedHours}h
+												~{formatHours(item.estimatedHours)}
 											</span>
 										</button>
 									))}
@@ -529,21 +618,26 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
 				<div className="gvh-an-section">
 					<div className="gvh-an-comp-top">
 						<div className="gvh-kpi">
-							<span className="gvh-kpi-label">Taxa de Conclusão Global</span>
+							<span className="gvh-kpi-label">
+								{L("Taxa de Conclusão Global", "Overall Completion Rate")}
+							</span>
 							<strong className="gvh-kpi-value is-an-green">
 								{completionMetrics.globalRate !== null
 									? `${completionMetrics.globalRate}%`
 									: "—"}
 							</strong>
 							<small>
-								{completionMetrics.finishedCount} finalizados vs.{" "}
-								{completionMetrics.droppedCount} dropados
+								{L(
+									`${completionMetrics.finishedCount} finalizados vs. ${completionMetrics.droppedCount} dropados`,
+									`${completionMetrics.finishedCount} completed vs. ${completionMetrics.droppedCount} dropped`
+								)}
 							</small>
 						</div>
 
 						<div className="gvh-stats-box gvh-an-curve-box">
 							<h4>
-								<BarChartIcon size={12} /> Curva das Suas Notas Pessoais
+								<BarChartIcon size={12} />{" "}
+								{L("Curva das Suas Notas Pessoais", "Your Personal Rating Distribution")}
 							</h4>
 							<div className="gvh-an-curve-bars">
 								{completionMetrics.ratingCurve.map((b) => {
@@ -575,10 +669,13 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
 
 					<div className="gvh-stats-charts">
 						<div className="gvh-stats-box">
-							<h4>Conclusão vs. Drop por Gênero</h4>
+							<h4>{L("Conclusão vs. Drop por Gênero", "Completion vs. Drop by Genre")}</h4>
 							{completionMetrics.byGenre.length === 0 ? (
 								<div className="gvh-an-empty">
-									Sem jogos finalizados ou dropados neste recorte.
+									{L(
+										"Sem jogos finalizados ou dropados neste recorte.",
+										"No completed or dropped games in this view."
+									)}
 								</div>
 							) : (
 								<div className="gvh-an-comp-list">
@@ -588,7 +685,10 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
 											type="button"
 											className="gvh-an-comp-row"
 											onClick={() => onFilterGenre(row.key)}
-											title={`${row.label}: ${row.finished} finalizados, ${row.dropped} dropados`}
+											title={L(
+												`${row.label}: ${row.finished} finalizados, ${row.dropped} dropados`,
+												`${row.label}: ${row.finished} completed, ${row.dropped} dropped`
+											)}
 										>
 											<span className="gvh-an-comp-name">{row.label}</span>
 											<div className="gvh-an-comp-track">
@@ -610,39 +710,53 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
 						</div>
 
 						<div className="gvh-stats-box">
-							<h4>Conclusão vs. Drop por Família de Console</h4>
+							<h4>
+								{L(
+									"Conclusão vs. Drop por Família de Console",
+									"Completion vs. Drop by Console Family"
+								)}
+							</h4>
 							{completionMetrics.byFamily.length === 0 ? (
 								<div className="gvh-an-empty">
-									Sem jogos finalizados ou dropados neste recorte.
+									{L(
+										"Sem jogos finalizados ou dropados neste recorte.",
+										"No completed or dropped games in this view."
+									)}
 								</div>
 							) : (
 								<div className="gvh-an-comp-list">
-									{completionMetrics.byFamily.map((row) => (
-										<button
-											key={row.key}
-											type="button"
-											className="gvh-an-comp-row"
-											onClick={() => onFilterFamily(row.key as ConsoleFamilyId)}
-											title={`${row.label}: ${row.finished} finalizados, ${row.dropped} dropados`}
-										>
-											<span className="gvh-an-comp-name">{row.label}</span>
-											<div className="gvh-an-comp-track">
-												<div
-													className="gvh-an-comp-fill"
-													style={{
-														width: `${row.rate}%`,
-														backgroundColor: row.color,
-													}}
-												/>
-											</div>
-											<span className="gvh-an-comp-val">
-												<strong>{row.rate}%</strong>{" "}
-												<small>
-													({row.finished}/{row.total})
-												</small>
-											</span>
-										</button>
-									))}
+									{completionMetrics.byFamily.map((row) => {
+										const famLabel = getFamilyLabel(row.key as ConsoleFamilyId);
+										return (
+											<button
+												key={row.key}
+												type="button"
+												className="gvh-an-comp-row"
+												onClick={() => onFilterFamily(row.key as ConsoleFamilyId)}
+												title={L(
+													`${famLabel}: ${row.finished} finalizados, ${row.dropped} dropados`,
+													`${famLabel}: ${row.finished} completed, ${row.dropped} dropped`
+												)}
+											>
+												<span className="gvh-an-comp-name">{famLabel}</span>
+												<div className="gvh-an-comp-track">
+													<div
+														className="gvh-an-comp-fill"
+														style={{
+															width: `${row.rate}%`,
+															backgroundColor: row.color,
+														}}
+													/>
+												</div>
+												<span className="gvh-an-comp-val">
+													<strong>{row.rate}%</strong>{" "}
+													<small>
+														({row.finished}/{row.total})
+													</small>
+												</span>
+											</button>
+										);
+									})}
 								</div>
 							)}
 						</div>

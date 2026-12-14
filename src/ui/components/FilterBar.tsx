@@ -33,6 +33,8 @@ import {
 	XIcon,
 } from "../icons/ConsoleIcons";
 import { PlatinumRibbon } from "./PlatinumRibbon";
+import { getIntlLocale, type ResolvedLocale } from "../../i18n";
+import { useI18n } from "../../i18n/react";
 
 interface FilterBarProps {
 	filter: FilterState;
@@ -69,11 +71,11 @@ interface FilterBarProps {
 type OpenPopover = "filters" | "tags" | "era" | "sync" | null;
 type EraPopoverTab = "decade" | "finished";
 
-function formatLastSyncShort(iso: string): string {
-	if (!iso) return "Nunca sincronizado";
+function formatLastSyncShort(iso: string, locale: ResolvedLocale, neverLabel: string): string {
+	if (!iso) return neverLabel;
 	const d = new Date(iso);
 	if (Number.isNaN(d.getTime())) return iso;
-	return d.toLocaleString("pt-BR", {
+	return d.toLocaleString(getIntlLocale(locale), {
 		day: "2-digit",
 		month: "2-digit",
 		hour: "2-digit",
@@ -112,6 +114,8 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 	totalAll,
 	settings,
 }) => {
+	const { locale, isPt, t, L, getStatusLabel, getMediaLabel, getModeLabel, getFamilyLabel } =
+		useI18n();
 	const [openPopover, setOpenPopover] = useState<OpenPopover>(null);
 	const [eraTab, setEraTab] = useState<EraPopoverTab>("decade");
 	const [showAllFamilies, setShowAllFamilies] = useState(false);
@@ -213,17 +217,21 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 			<div className="gvh-toolbar">
 				<div className="gvh-toolbar-left">
 					{/* Primary Navigation: Vitrine | Biblioteca | Listas */}
-					<div className="gvh-nav-segmented" role="tablist" aria-label="Modo principal do Hub">
+					<div
+						className="gvh-nav-segmented"
+						role="tablist"
+						aria-label={L("Modo principal do Hub", "Primary Hub mode")}
+					>
 						<button
 							type="button"
 							role="tab"
 							aria-selected={activeTab === "showcase"}
 							className={`gvh-nav-tab ${activeTab === "showcase" ? "is-active" : ""}`}
 							onClick={() => onChangeActiveTab("showcase")}
-							title="Abrir Vitrine inicial (estilo Steam)"
+							title={L("Abrir Vitrine inicial (estilo Steam)", "Open home Showcase (Steam-style)")}
 						>
 							<HomeIcon size={15} />
-							<span>Vitrine</span>
+							<span>{t("nav.showcase")}</span>
 						</button>
 						<button
 							type="button"
@@ -231,10 +239,10 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 							aria-selected={activeTab === "library"}
 							className={`gvh-nav-tab ${activeTab === "library" ? "is-active" : ""}`}
 							onClick={() => onChangeActiveTab("library")}
-							title="Abrir Biblioteca completa"
+							title={L("Abrir Biblioteca completa", "Open full Library")}
 						>
 							<GridIcon size={15} />
-							<span>Biblioteca</span>
+							<span>{t("nav.library")}</span>
 						</button>
 						<button
 							type="button"
@@ -242,10 +250,13 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 							aria-selected={activeTab === "lists"}
 							className={`gvh-nav-tab ${activeTab === "lists" ? "is-active" : ""}`}
 							onClick={() => onChangeActiveTab("lists")}
-							title="Abrir Listas Curadas, Prateleiras e Rankings (GOTY / Top 10)"
+							title={L(
+								"Abrir Listas Curadas, Prateleiras e Rankings (GOTY / Top 10)",
+								"Open Curated Lists, Shelves & Rankings (GOTY / Top 10)"
+							)}
 						>
 							<LayersIcon size={15} />
-							<span>Listas</span>
+							<span>{t("nav.lists")}</span>
 							{listsCount > 0 && (
 								<span className="gvh-list-nav-count">{listsCount}</span>
 							)}
@@ -262,8 +273,8 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 							type="button"
 							className={`gvh-icon-btn ${openPopover === "filters" || activeAdvancedCount > 0 ? "is-active" : ""}`}
 							onClick={() => setOpenPopover((p) => (p === "filters" ? null : "filters"))}
-							title="Filtros avançados"
-							aria-label="Filtros avançados"
+							title={t("toolbar.filters")}
+							aria-label={t("toolbar.filters")}
 						>
 							<SlidersIcon />
 							{activeAdvancedCount > 0 && (
@@ -274,7 +285,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 						{openPopover === "filters" && (
 							<div className="gvh-popover gvh-popover-filters">
 								<div className="gvh-popover-header">
-									<span>Filtros Avançados</span>
+									<span>{L("Filtros Avançados", "Advanced Filters")}</span>
 									{activeAdvancedCount > 0 && (
 										<button
 											type="button"
@@ -301,7 +312,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 												}))
 											}
 										>
-											Limpar
+											{t("common.clear")}
 										</button>
 									)}
 								</div>
@@ -325,7 +336,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 													}
 												>
 													<StatusIcon status={st.value} size={11} color={st.color} />
-													{st.label}
+													{getStatusLabel(st.value)}
 												</button>
 											);
 										})}
@@ -340,14 +351,14 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 											}
 										>
 											<StatusIcon status="" size={11} color="#6b7280" />
-											Sem status
+											{t("common.noStatus")}
 										</button>
 									</div>
 								</div>
 
 								<div className="gvh-popover-row-2">
 									<div className="gvh-popover-section">
-										<div className="gvh-popover-label">Modo</div>
+										<div className="gvh-popover-label">{L("Modo", "Mode")}</div>
 										<div className="gvh-chip-group">
 											{GAME_MODES.map((m) => (
 												<button
@@ -361,14 +372,14 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 														}))
 													}
 												>
-													{m}
+													{getModeLabel(m)}
 												</button>
 											))}
 										</div>
 									</div>
 
 									<div className="gvh-popover-section">
-										<div className="gvh-popover-label">Mídia</div>
+										<div className="gvh-popover-label">{L("Mídia", "Media")}</div>
 										<div className="gvh-chip-group">
 											{MEDIA_FORMATS.map((mf) => (
 												<button
@@ -382,7 +393,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 														}))
 													}
 												>
-													{mf}
+													{getMediaLabel(mf)}
 												</button>
 											))}
 										</div>
@@ -390,7 +401,9 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 								</div>
 
 								<div className="gvh-popover-section">
-									<div className="gvh-popover-label">Destaques, Curadoria & Nota</div>
+									<div className="gvh-popover-label">
+										{L("Destaques, Curadoria & Nota", "Highlights, Curation & Rating")}
+									</div>
 									<div className="gvh-chip-group">
 										<button
 											type="button"
@@ -399,7 +412,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 												onChangeFilter((prev) => ({ ...prev, onlyFavorites: !prev.onlyFavorites }))
 											}
 										>
-											❤️ Favoritos
+											❤️ {t("common.favorites")}
 										</button>
 										<button
 											type="button"
@@ -409,7 +422,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 												onChangeFilter((prev) => ({ ...prev, onlyPlatinum: !prev.onlyPlatinum }))
 											}
 										>
-											<PlatinumRibbon size={14} /> Platinados
+											<PlatinumRibbon size={14} /> {L("Platinados", "Platinums")}
 										</button>
 										<button
 											type="button"
@@ -421,9 +434,12 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 													onlyAlmostPlatinum: !prev.onlyAlmostPlatinum,
 												}))
 											}
-											title="Jogos Steam não platinados com ≥ 80% das conquistas desbloqueadas"
+											title={L(
+												"Jogos Steam não platinados com ≥ 80% das conquistas desbloqueadas",
+												"Non-platinum Steam games with ≥ 80% achievements unlocked"
+											)}
 										>
-											🎯 Quase platinados (≥80%)
+											🎯 {L("Quase platinados (≥80%)", "Almost platinum (≥80%)")}
 										</button>
 										<button
 											type="button"
@@ -436,7 +452,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 												}))
 											}
 										>
-											♾️ Live Service
+											♾️ {t("common.liveService")}
 										</button>
 										<button
 											type="button"
@@ -448,7 +464,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 												}))
 											}
 										>
-											🖼️ Sem capa
+											🖼️ {t("common.noCover")}
 										</button>
 										<button
 											type="button"
@@ -460,7 +476,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 												}))
 											}
 										>
-											☆ Sem nota
+											☆ {t("common.noRating")}
 										</button>
 										<button
 											type="button"
@@ -472,7 +488,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 												}))
 											}
 										>
-											⏱️ Curtos (≤15h)
+											⏱️ {L("Curtos (≤15h)", "Short (≤15h)")}
 										</button>
 										<button
 											type="button"
@@ -483,15 +499,18 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 													onlyShamePile: !prev.onlyShamePile,
 												}))
 											}
-											title="Jogos com valor pago registrado mas 0h jogadas"
+											title={L(
+												"Jogos com valor pago registrado mas 0h jogadas",
+												"Games with a recorded price paid but 0h played"
+											)}
 										>
-											💸 Comprados 0h
+											💸 {L("Comprados 0h", "Unplayed (0h)")}
 										</button>
 										{(
 											[
-												["short", "⏱️ Curtos ≤10h"],
-												["medium", "⏱️ Médios 11–30h"],
-												["long", "⏱️ Longos >30h"],
+												["short", L("⏱️ Curtos ≤10h", "⏱️ Short ≤10h")],
+												["medium", L("⏱️ Médios 11–30h", "⏱️ Medium 11–30h")],
+												["long", L("⏱️ Longos >30h", "⏱️ Long >30h")],
 											] as const
 										).map(([bucketId, bucketLabel]) => (
 											<button
@@ -518,9 +537,12 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 														dlcFilter: prev.dlcFilter === "include" ? "default" : "include",
 													}))
 												}
-												title="Mostrar DLCs e expansões junto com os jogos principais"
+												title={L(
+													"Mostrar DLCs e expansões junto com os jogos principais",
+													"Show DLCs and expansions alongside base games"
+												)}
 											>
-												🧩 Incluir DLCs
+												🧩 {L("Incluir DLCs", "Include DLCs")}
 											</button>
 										)}
 										<button
@@ -532,9 +554,12 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 													dlcFilter: prev.dlcFilter === "only" ? "default" : "only",
 												}))
 											}
-											title="Exibir apenas notas marcadas como DLC, Expansão ou Episódio"
+											title={L(
+												"Exibir apenas notas marcadas como DLC, Expansão ou Episódio",
+												"Show only notes marked as DLC, Expansion, or Episode"
+											)}
 										>
-											🧩 Só DLCs
+											🧩 {L("Só DLCs", "DLCs only")}
 										</button>
 										{[6, 7, 8, 9].map((r) => (
 											<button
@@ -556,7 +581,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 
 								{availableGenres.length > 0 && (
 									<div className="gvh-popover-section">
-										<div className="gvh-popover-label">Gêneros</div>
+										<div className="gvh-popover-label">{L("Gêneros", "Genres")}</div>
 										<div className="gvh-chip-group gvh-chip-scroll">
 											{availableGenres.map((genre) => {
 												const active = filter.genres.includes(genre);
@@ -589,8 +614,8 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 							type="button"
 							className={`gvh-icon-btn ${openPopover === "tags" || activeTagCount > 0 ? "is-active" : ""}`}
 							onClick={() => setOpenPopover((p) => (p === "tags" ? null : "tags"))}
-							title="Franquias, Estúdios e Tags"
-							aria-label="Franquias e Tags"
+							title={L("Franquias, Estúdios e Tags", "Franchises, Studios & Tags")}
+							aria-label={L("Franquias e Tags", "Franchises & Tags")}
 						>
 							<TagIcon />
 							{activeTagCount > 0 && <span className="gvh-btn-badge">{activeTagCount}</span>}
@@ -599,7 +624,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 						{openPopover === "tags" && (
 							<div className="gvh-popover gvh-popover-tags">
 								<div className="gvh-popover-header">
-									<span>Franquias & Tags</span>
+									<span>{L("Franquias & Tags", "Franchises & Tags")}</span>
 									{activeTagCount > 0 && (
 										<button
 											type="button"
@@ -614,15 +639,22 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 												}))
 											}
 										>
-											Limpar
+											{t("common.clear")}
 										</button>
 									)}
 								</div>
 
 								<div className="gvh-popover-section">
-									<div className="gvh-popover-label">Franquias ({availableFranchises.length})</div>
+									<div className="gvh-popover-label">
+										{L(
+											`Franquias (${availableFranchises.length})`,
+											`Franchises (${availableFranchises.length})`
+										)}
+									</div>
 									{availableFranchises.length === 0 ? (
-										<div className="gvh-muted-note">Nenhuma franquia cadastrada ainda.</div>
+										<div className="gvh-muted-note">
+											{L("Nenhuma franquia cadastrada ainda.", "No franchises registered yet.")}
+										</div>
 									) : (
 										<div className="gvh-chip-group gvh-chip-scroll">
 											{availableFranchises.map((fr) => (
@@ -678,12 +710,12 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 							onClick={() => setOpenPopover((p) => (p === "era" ? null : "era"))}
 							title={
 								filter.finishedYear
-									? `Zerados em ${filter.finishedYear}`
+									? L(`Zerados em ${filter.finishedYear}`, `Completed in ${filter.finishedYear}`)
 									: filter.decade
-										? `Época: ${filter.decade}`
-										: "Filtrar por época ou ano zerado"
+										? L(`Época: ${filter.decade}`, `Era: ${filter.decade}`)
+										: L("Filtrar por época ou ano zerado", "Filter by era or completion year")
 							}
-							aria-label="Filtrar por época ou ano zerado"
+							aria-label={L("Filtrar por época ou ano zerado", "Filter by era or completion year")}
 						>
 							<CalendarIcon />
 							{eraBadgeText && (
@@ -694,7 +726,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 						{openPopover === "era" && (
 							<div className="gvh-popover gvh-popover-era">
 								<div className="gvh-popover-header">
-									<span>Tempo & Retrospecto</span>
+									<span>{L("Tempo & Retrospecto", "Time & History")}</span>
 									{hasEraFilter && (
 										<button
 											type="button"
@@ -708,7 +740,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 												setOpenPopover(null);
 											}}
 										>
-											Limpar
+											{t("common.clear")}
 										</button>
 									)}
 								</div>
@@ -719,14 +751,14 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 										className={`gvh-era-tab ${eraTab === "decade" ? "is-active" : ""}`}
 										onClick={() => setEraTab("decade")}
 									>
-										Lançamento
+										{L("Lançamento", "Release")}
 									</button>
 									<button
 										type="button"
 										className={`gvh-era-tab ${eraTab === "finished" ? "is-active" : ""}`}
 										onClick={() => setEraTab("finished")}
 									>
-										Zerados em
+										{L("Zerados em", "Completed in")}
 									</button>
 								</div>
 
@@ -740,7 +772,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 												setOpenPopover(null);
 											}}
 										>
-											<span>Todas as épocas</span>
+											<span>{L("Todas as épocas", "All eras")}</span>
 											<span className="gvh-count-pill">
 												{decadeCounts.reduce((acc, d) => acc + d.count, 0)}
 											</span>
@@ -767,7 +799,15 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 									<div className="gvh-era-list">
 										{finishedYearCounts.length === 0 ? (
 											<div className="gvh-muted-note">
-												Nenhum jogo com <code>data_fim</code> preenchida.
+												{isPt ? (
+													<>
+														Nenhum jogo com <code>data_fim</code> preenchida.
+													</>
+												) : (
+													<>
+														No games with <code>data_fim</code> filled in.
+													</>
+												)}
 											</div>
 										) : (
 											<>
@@ -779,7 +819,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 														setOpenPopover(null);
 													}}
 												>
-													<span>Todos os anos</span>
+													<span>{L("Todos os anos", "All years")}</span>
 													<span className="gvh-count-pill">
 														{finishedYearCounts.reduce((acc, y) => acc + y.count, 0)}
 													</span>
@@ -797,7 +837,9 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 															setOpenPopover(null);
 														}}
 													>
-														<span>Zerados em {item.year}</span>
+														<span>
+															{L(`Zerados em ${item.year}`, `Completed in ${item.year}`)}
+														</span>
 														<span className="gvh-count-pill">{item.count}</span>
 													</button>
 												))}
@@ -815,8 +857,11 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 							type="button"
 							className="gvh-icon-btn"
 							onClick={cycleViewMode}
-							title={`Visualização: ${viewMode === "grid" ? "Pôsteres 2:3" : viewMode === "horizontal" ? "Cards Horizontais" : "Lista Compacta"} (clique para alternar)`}
-							aria-label="Alternar visualização"
+							title={L(
+								`Visualização: ${viewMode === "grid" ? "Pôsteres 2:3" : viewMode === "horizontal" ? "Cards Horizontais" : "Lista Compacta"} (clique para alternar)`,
+								`View: ${viewMode === "grid" ? "2:3 Posters" : viewMode === "horizontal" ? "Horizontal Cards" : "Compact List"} (click to cycle)`
+							)}
+							aria-label={L("Alternar visualização", "Switch view mode")}
 						>
 							{viewMode === "grid" ? (
 								<GridIcon />
@@ -839,7 +884,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 							<input
 								type="text"
 								className="gvh-search-input"
-								placeholder="Buscar jogos, franquias, estúdios..."
+								placeholder={t("toolbar.searchPlaceholder")}
 								value={filter.search}
 								onChange={(e) => {
 									const val = e.target.value;
@@ -851,7 +896,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 									type="button"
 									className="gvh-search-clear"
 									onClick={() => onChangeFilter((prev) => ({ ...prev, search: "" }))}
-									aria-label="Limpar busca"
+									aria-label={L("Limpar busca", "Clear search")}
 								>
 									<XIcon size={13} />
 								</button>
@@ -864,23 +909,23 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 						<select
 							className="gvh-sort-select"
 							value={filter.sort}
-							aria-label="Ordenar por"
+							aria-label={L("Ordenar por", "Sort by")}
 							onChange={(e) => {
 								const val = e.target.value as SortOption;
 								onChangeFilter((prev) => ({ ...prev, sort: val }));
 							}}
 						>
-							<option value="title-asc">Título (A → Z)</option>
-							<option value="title-desc">Título (Z → A)</option>
-							<option value="rating-desc">Maior Nota</option>
-							<option value="metacritic-desc">Maior Metacritic</option>
-							<option value="hours-desc">Mais Jogados</option>
-							<option value="estimated-asc">Mais Curtos (Duração)</option>
-							<option value="release-desc">Lançamento (Recente)</option>
-							<option value="release-asc">Lançamento (Antigo)</option>
-							<option value="last-session-desc">Última Sessão</option>
-							<option value="paid-desc">Maior Valor Pago</option>
-							<option value="recent-added">Adicionados Recentemente</option>
+							<option value="title-asc">{t("sort.titleAsc")}</option>
+							<option value="title-desc">{t("sort.titleDesc")}</option>
+							<option value="rating-desc">{t("sort.ratingDesc")}</option>
+							<option value="metacritic-desc">{t("sort.metacriticDesc")}</option>
+							<option value="hours-desc">{t("sort.hoursDesc")}</option>
+							<option value="estimated-asc">{L("Mais Curtos (Duração)", "Shortest (Estimated)")}</option>
+							<option value="release-desc">{t("sort.releaseDesc")}</option>
+							<option value="release-asc">{t("sort.releaseAsc")}</option>
+							<option value="last-session-desc">{t("sort.lastSessionDesc")}</option>
+							<option value="paid-desc">{t("sort.priceDesc")}</option>
+							<option value="recent-added">{L("Adicionados Recentemente", "Recently Added")}</option>
 						</select>
 					)}
 
@@ -894,8 +939,8 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 							type="button"
 							className="gvh-icon-btn"
 							onClick={onOpenWrapped}
-							title="Retrospectiva Anual (Gaming Wrapped)"
-							aria-label="Retrospectiva Anual"
+							title={L("Retrospectiva Anual (Gaming Wrapped)", "Annual Wrapped (Gaming Wrapped)")}
+							aria-label={t("toolbar.wrapped")}
 						>
 							<SparklesIcon size={16} />
 						</button>
@@ -906,10 +951,13 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 							onClick={onOpenTriage}
 							title={
 								unassignedCount > 0
-									? `Triagem Rápida & Edição em Lote (${unassignedCount} sem plataforma)`
-									: "Triagem Rápida & Edição em Lote"
+									? L(
+											`Triagem Rápida & Edição em Lote (${unassignedCount} sem plataforma)`,
+											`Quick Triage & Batch Edit (${unassignedCount} without platform)`
+										)
+									: L("Triagem Rápida & Edição em Lote", "Quick Triage & Batch Edit")
 							}
-							aria-label="Triagem Rápida e Edição em Lote"
+							aria-label={L("Triagem Rápida e Edição em Lote", "Quick Triage and Batch Edit")}
 						>
 							<ListChecksIcon size={16} />
 							{unassignedCount > 0 && (
@@ -921,8 +969,8 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 							type="button"
 							className={`gvh-icon-btn ${showStats ? "is-active" : ""}`}
 							onClick={onToggleStats}
-							title="Estatísticas da coleção"
-							aria-label="Estatísticas da coleção"
+							title={L("Estatísticas da coleção", "Collection statistics")}
+							aria-label={L("Estatísticas da coleção", "Collection statistics")}
 						>
 							<BarChartIcon />
 						</button>
@@ -934,8 +982,11 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 									openPopover === "sync" || steamSyncing ? "is-active" : ""
 								} ${steamSyncing ? "is-spinning" : ""}`}
 								onClick={() => setOpenPopover((p) => (p === "sync" ? null : "sync"))}
-								title="Sincronização & Integrações (clique para abrir opções)"
-								aria-label="Sincronização e integrações"
+								title={L(
+									"Sincronização & Integrações (clique para abrir opções)",
+									"Sync & Integrations (click for options)"
+								)}
+								aria-label={L("Sincronização e integrações", "Sync and integrations")}
 							>
 								{steamConfigured ? <SteamIcon size={16} /> : <RefreshIcon size={16} />}
 							</button>
@@ -943,7 +994,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 							{openPopover === "sync" && (
 								<div className="gvh-popover gvh-popover-sync">
 									<div className="gvh-popover-header">
-										<span>Sincronização & Integrações</span>
+										<span>{L("Sincronização & Integrações", "Sync & Integrations")}</span>
 									</div>
 
 									<div className="gvh-sync-pop-card">
@@ -955,7 +1006,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 											<span
 												className={`gvh-sync-pop-badge ${steamConfigured ? "is-on" : ""}`}
 											>
-												{steamConfigured ? "Conectada" : "Pendente"}
+												{steamConfigured ? L("Conectada", "Connected") : L("Pendente", "Not set")}
 											</span>
 										</div>
 										{steamConfigured && (
@@ -964,7 +1015,12 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 													{settings.steamProfileName || settings.steamId}
 												</span>
 												<span>
-													Último sync: {formatLastSyncShort(settings.steamLastSyncAt)}
+													{L("Último sync:", "Last sync:")}{" "}
+													{formatLastSyncShort(
+														settings.steamLastSyncAt,
+														locale,
+														L("Nunca sincronizado", "Never synced")
+													)}
 												</span>
 											</div>
 										)}
@@ -980,8 +1036,8 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 											<RefreshIcon size={13} />
 											<span>
 												{steamSyncing
-													? "Sincronizando..."
-													: "Sincronizar horas & sessões Steam"}
+													? L("Sincronizando...", "Syncing...")
+													: L("Sincronizar horas & sessões Steam", "Sync Steam playtime & sessions")}
 											</span>
 										</button>
 									</div>
@@ -990,12 +1046,12 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 										<div className="gvh-sync-pop-row">
 											<span className="gvh-sync-pop-label">
 												<ClockIcon size={12} />
-												<span>IGDB (Tempos oficiais)</span>
+												<span>{L("IGDB (Tempos oficiais)", "IGDB (Time to Beat)")}</span>
 											</span>
 											<span
 												className={`gvh-sync-pop-badge ${igdbConfigured ? "is-on" : ""}`}
 											>
-												{igdbConfigured ? "Ativa" : "Opcional"}
+												{igdbConfigured ? L("Ativa", "Active") : L("Opcional", "Optional")}
 											</span>
 										</div>
 										<button
@@ -1007,7 +1063,12 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 											}}
 										>
 											<SettingsIcon size={13} />
-											<span>Abrir Integrações (Steam · IGDB · Compras)</span>
+											<span>
+												{L(
+													"Abrir Integrações (Steam · IGDB · Compras)",
+													"Open Integrations (Steam · IGDB · Purchases)"
+												)}
+											</span>
 										</button>
 									</div>
 								</div>
@@ -1018,8 +1079,8 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 							type="button"
 							className="gvh-icon-btn"
 							onClick={onOpenSettings}
-							title="Configurações do Game Vault Hub"
-							aria-label="Configurações do Game Vault Hub"
+							title={L("Configurações do Game Vault Hub", "Game Vault Hub Settings")}
+							aria-label={L("Configurações do Game Vault Hub", "Game Vault Hub Settings")}
 						>
 							<SettingsIcon />
 						</button>
@@ -1030,10 +1091,13 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 						type="button"
 						className="gvh-add-btn"
 						onClick={onOpenAddModal}
-						title="Adicionar novo jogo (RAWG + IGDB + SteamGridDB ou manual)"
+						title={L(
+							"Adicionar novo jogo (RAWG + IGDB + SteamGridDB ou manual)",
+							"Add new game (RAWG + IGDB + SteamGridDB or manual)"
+						)}
 					>
 						<PlusIcon size={15} />
-						<span>Novo Jogo</span>
+						<span>{t("toolbar.newGame")}</span>
 					</button>
 				</div>
 			</div>
@@ -1041,11 +1105,16 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 			{/* Row 2: Lorebase-style Console Family Pill Dock (hidden on Lists tab) */}
 			{activeTab !== "lists" && (
 				<div className="gvh-console-bar-row">
-				<div className="gvh-family-dock" role="tablist" aria-label="Famílias de consoles">
+				<div
+					className="gvh-family-dock"
+					role="tablist"
+					aria-label={L("Famílias de consoles", "Console families")}
+				>
 					{visibleFamilies.map((fam) => {
 						const isActive = filter.family === fam.id;
 						const count = familyCounts[fam.id] ?? 0;
 						const pillColor = fam.id === "all" ? settings.accentColor : fam.color;
+						const famLabel = getFamilyLabel(fam.id);
 						return (
 							<button
 								key={fam.id}
@@ -1059,12 +1128,12 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 										: undefined
 								}
 								onClick={() => selectFamily(fam.id)}
-								title={`${fam.label} (${count})`}
+								title={`${famLabel} (${count})`}
 							>
 								<ConsoleFamilyIcon family={fam.id} size={18} />
 								{isActive && (
 									<>
-										<span className="gvh-family-label">{fam.label}</span>
+										<span className="gvh-family-label">{famLabel}</span>
 										<span className="gvh-family-count">{count}</span>
 									</>
 								)}
@@ -1077,7 +1146,10 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 							type="button"
 							className="gvh-family-toggle"
 							onClick={() => setShowAllFamilies(true)}
-							title={`Mostrar ${hiddenFamilyCount} família(s) sem jogos cadastrados`}
+							title={L(
+								`Mostrar ${hiddenFamilyCount} família(s) sem jogos cadastrados`,
+								`Show ${hiddenFamilyCount} empty console ${hiddenFamilyCount === 1 ? "family" : "families"}`
+							)}
 						>
 							+{hiddenFamilyCount}
 						</button>
@@ -1087,9 +1159,9 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 							type="button"
 							className="gvh-family-toggle"
 							onClick={() => setShowAllFamilies(false)}
-							title="Ocultar famílias sem jogos"
+							title={L("Ocultar famílias sem jogos", "Hide empty families")}
 						>
-							Ocultar vazias
+							{L("Ocultar vazias", "Hide empty")}
 						</button>
 					)}
 
@@ -1098,8 +1170,8 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 							type="button"
 							className="gvh-family-pill gvh-family-clear"
 							onClick={onResetAll}
-							title="Limpar todos os filtros"
-							aria-label="Limpar todos os filtros"
+							title={L("Limpar todos os filtros", "Clear all filters")}
+							aria-label={L("Limpar todos os filtros", "Clear all filters")}
 						>
 							<XIcon size={16} />
 						</button>
@@ -1109,7 +1181,8 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 				<div className="gvh-results-meta">
 					<span>
 						<strong>{totalShown}</strong>
-						{totalShown !== totalAll ? ` de ${totalAll}` : ""} {totalShown === 1 ? "jogo" : "jogos"}
+						{totalShown !== totalAll ? ` ${L("de", "of")} ${totalAll}` : ""}{" "}
+						{totalShown === 1 ? t("common.game") : t("common.games")}
 					</span>
 					{filter.decade && (
 						<button
@@ -1126,7 +1199,8 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 							className="gvh-active-tag-chip"
 							onClick={() => onChangeFilter((prev) => ({ ...prev, finishedYear: null }))}
 						>
-							✓ Zerados {filter.finishedYear} <XIcon size={11} />
+							✓ {L(`Zerados ${filter.finishedYear}`, `Completed ${filter.finishedYear}`)}{" "}
+							<XIcon size={11} />
 						</button>
 					)}
 					{filter.onlyLiveService && (
@@ -1135,7 +1209,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 							className="gvh-active-tag-chip is-live"
 							onClick={() => onChangeFilter((prev) => ({ ...prev, onlyLiveService: false }))}
 						>
-							♾️ Live Service <XIcon size={11} />
+							♾️ {t("common.liveService")} <XIcon size={11} />
 						</button>
 					)}
 					{filter.onlyShamePile && (
@@ -1144,7 +1218,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 							className="gvh-active-tag-chip"
 							onClick={() => onChangeFilter((prev) => ({ ...prev, onlyShamePile: false }))}
 						>
-							💸 Comprados 0h <XIcon size={11} />
+							💸 {L("Comprados 0h", "Unplayed 0h")} <XIcon size={11} />
 						</button>
 					)}
 					{filter.estimatedBucket && (
@@ -1155,10 +1229,10 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 						>
 							⏱️{" "}
 							{filter.estimatedBucket === "short"
-								? "Curtos ≤10h"
+								? L("Curtos ≤10h", "Short ≤10h")
 								: filter.estimatedBucket === "medium"
-									? "Médios 11–30h"
-									: "Longos >30h"}{" "}
+									? L("Médios 11–30h", "Medium 11–30h")
+									: L("Longos >30h", "Long >30h")}{" "}
 							<XIcon size={11} />
 						</button>
 					)}
@@ -1168,7 +1242,10 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 							className="gvh-active-tag-chip"
 							onClick={() => onChangeFilter((prev) => ({ ...prev, dlcFilter: "default" }))}
 						>
-							🧩 {filter.dlcFilter === "only" ? "Só DLCs" : "Incluindo DLCs"}{" "}
+							🧩{" "}
+							{filter.dlcFilter === "only"
+								? L("Só DLCs", "DLCs only")
+								: L("Incluindo DLCs", "Including DLCs")}{" "}
 							<XIcon size={11} />
 						</button>
 					)}
@@ -1216,7 +1293,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 								onChangeFilter((prev) => ({ ...prev, onlyAlmostPlatinum: false }))
 							}
 						>
-							🎯 Quase platinados <XIcon size={11} />
+							🎯 {L("Quase platinados", "Almost platinum")} <XIcon size={11} />
 						</button>
 					)}
 					{filter.genres.map((g) => (
@@ -1249,7 +1326,12 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 						className={`gvh-sub-pill ${filter.subConsole === null ? "is-active" : ""}`}
 						onClick={() => onChangeFilter((prev) => ({ ...prev, subConsole: null }))}
 					>
-						<span>Todos {activeFamilyDef.shortLabel}</span>
+						<span>
+							{L(
+								`Todos ${getFamilyLabel(filter.family, true)}`,
+								`All ${getFamilyLabel(filter.family, true)}`
+							)}
+						</span>
 						<span className="gvh-sub-count">{familyCounts[filter.family] ?? 0}</span>
 					</button>
 
@@ -1280,7 +1362,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 							className="gvh-sub-toggle"
 							onClick={() => setShowAllSubConsoles(true)}
 						>
-							+{hiddenSubCount} sem jogos
+							+{hiddenSubCount} {L("sem jogos", "empty")}
 						</button>
 					)}
 					{showAllSubConsoles && settings.hideEmptySubConsoles && (
@@ -1289,7 +1371,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 							className="gvh-sub-toggle"
 							onClick={() => setShowAllSubConsoles(false)}
 						>
-							Ocultar vazios
+							{L("Ocultar vazios", "Hide empty")}
 						</button>
 					)}
 				</div>

@@ -10,6 +10,7 @@ import {
 	XIcon,
 } from "../icons/ConsoleIcons";
 import { PlatinumRibbon } from "./PlatinumRibbon";
+import { useI18n } from "../../i18n/react";
 
 interface FranchiseBannerProps {
 	summary: FranchiseSummary;
@@ -28,6 +29,7 @@ export const FranchiseBanner: React.FC<FranchiseBannerProps> = ({
 	onToggleIncludeDlcs,
 	onClearFranchise,
 }) => {
+	const { t, L, formatHours } = useI18n();
 	return (
 		<div className="gvh-saga-banner">
 			{summary.backdropUrl && (
@@ -39,7 +41,7 @@ export const FranchiseBanner: React.FC<FranchiseBannerProps> = ({
 				<div className="gvh-saga-left">
 					<div className="gvh-saga-eyebrow">
 						<TagIcon size={12} />
-						<span>FRANQUIA / SAGA</span>
+						<span>{L("FRANQUIA / SAGA", "FRANCHISE / SAGA")}</span>
 						{summary.yearRange && (
 							<span className="gvh-saga-years">
 								{summary.yearRange.min === summary.yearRange.max
@@ -54,9 +56,11 @@ export const FranchiseBanner: React.FC<FranchiseBannerProps> = ({
 					<div className="gvh-saga-progress-wrap">
 						<div className="gvh-saga-progress-head">
 							<span>
-								<strong>{summary.finishedCount}</strong> de{" "}
+								<strong>{summary.finishedCount}</strong> {L("de", "of")}{" "}
 								<strong>{summary.totalCount}</strong>{" "}
-								{summary.totalCount === 1 ? "jogo finalizado" : "jogos finalizados"}
+								{summary.totalCount === 1
+									? L("jogo finalizado", "completed game")
+									: L("jogos finalizados", "completed games")}
 							</span>
 							<strong>{summary.completionPercent}%</strong>
 						</div>
@@ -76,7 +80,9 @@ export const FranchiseBanner: React.FC<FranchiseBannerProps> = ({
 								<PlatinumRibbon size={15} />
 								<span>
 									<strong>{summary.platinumCount}</strong>{" "}
-									{summary.platinumCount === 1 ? "platina" : "platinas"}
+									{summary.platinumCount === 1
+										? L("platina", "platinum")
+										: L("platinas", "platinums")}
 								</span>
 							</div>
 						)}
@@ -84,7 +90,7 @@ export const FranchiseBanner: React.FC<FranchiseBannerProps> = ({
 							<div className="gvh-saga-stat">
 								<ClockIcon size={13} />
 								<span>
-									<strong>{summary.totalHours.toLocaleString("pt-BR")}h</strong> totais
+									<strong>{formatHours(summary.totalHours)}</strong> {L("totais", "total")}
 								</span>
 							</div>
 						)}
@@ -92,7 +98,7 @@ export const FranchiseBanner: React.FC<FranchiseBannerProps> = ({
 							<div className="gvh-saga-stat">
 								<StarIcon size={13} />
 								<span style={{ color: getRatingColor(summary.averageRating) }}>
-									<strong>{summary.averageRating}</strong> média
+									<strong>{summary.averageRating}</strong> {L("média", "avg")}
 								</span>
 							</div>
 						)}
@@ -112,11 +118,16 @@ export const FranchiseBanner: React.FC<FranchiseBannerProps> = ({
 							type="button"
 							className={`gvh-secondary-btn gvh-saga-btn ${isChronological ? "is-active" : ""}`}
 							onClick={onToggleChronological}
-							title="Ordenar jogos da franquia por data de lançamento (mais antigo primeiro)"
+							title={L(
+								"Ordenar jogos da franquia por data de lançamento (mais antigo primeiro)",
+								"Sort franchise games by release date (oldest first)"
+							)}
 						>
 							<CalendarIcon size={13} />
 							<span>
-								{isChronological ? "Ordem Cronológica ✓" : "Ordem Cronológica"}
+								{isChronological
+									? L("Ordem Cronológica ✓", "Chronological Order ✓")
+									: L("Ordem Cronológica", "Chronological Order")}
 							</span>
 						</button>
 
@@ -125,10 +136,17 @@ export const FranchiseBanner: React.FC<FranchiseBannerProps> = ({
 								type="button"
 								className={`gvh-secondary-btn gvh-saga-btn ${includingDlcs ? "is-active" : ""}`}
 								onClick={onToggleIncludeDlcs}
-								title="Mostrar ou ocultar DLCs desta franquia na grade"
+								title={L(
+									"Mostrar ou ocultar DLCs desta franquia na grade",
+									"Show or hide DLCs for this franchise in the grid"
+								)}
 							>
 								<LayersIcon size={13} />
-								<span>{includingDlcs ? "Ocultar DLCs" : `Mostrar DLCs (${summary.dlcCount})`}</span>
+								<span>
+									{includingDlcs
+										? L("Ocultar DLCs", "Hide DLCs")
+										: L(`Mostrar DLCs (${summary.dlcCount})`, `Show DLCs (${summary.dlcCount})`)}
+								</span>
 							</button>
 						)}
 
@@ -136,10 +154,10 @@ export const FranchiseBanner: React.FC<FranchiseBannerProps> = ({
 							type="button"
 							className="gvh-secondary-btn gvh-saga-btn"
 							onClick={onClearFranchise}
-							title="Sair da visão de franquia"
+							title={L("Sair da visão de franquia", "Exit franchise view")}
 						>
 							<XIcon size={13} />
-							<span>Limpar</span>
+							<span>{t("common.clear")}</span>
 						</button>
 					</div>
 				</div>

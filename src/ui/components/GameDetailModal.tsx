@@ -91,12 +91,13 @@ import {
 	GAME_ENTRY_TYPE_OPTIONS,
 	formatBaseGameWikilink,
 	getDlcsForBaseGame,
-	getEntryTypeLabel,
 	isDlcEntry,
 	resolveBaseGame,
 } from "../../data/franchiseAndDlc";
 import { isGameInCuratedList } from "../../data/curatedLists";
 import { resolveGamePlatformTheme } from "../../data/platformTheme";
+import { useI18n } from "../../i18n/react";
+import { getIntlLocale } from "../../i18n";
 
 interface GameDetailModalProps {
 	game: GameRecord;
@@ -210,10 +211,10 @@ function toEditable(game: GameRecord): GameEditableFields {
 	};
 }
 
-function formatShortDate(ms: number): string {
+function formatShortDate(ms: number, intlLocale: string): string {
 	if (!ms) return "—";
 	try {
-		return new Date(ms).toLocaleDateString("pt-BR", {
+		return new Date(ms).toLocaleDateString(intlLocale, {
 			day: "2-digit",
 			month: "short",
 			year: "numeric",
@@ -221,25 +222,6 @@ function formatShortDate(ms: number): string {
 	} catch {
 		return "—";
 	}
-}
-
-function formatIsoDatePt(iso: string): string {
-	const trimmed = iso.trim();
-	if (!trimmed) return "";
-	const m = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})/);
-	if (!m) return trimmed;
-	const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
-	if (Number.isNaN(d.getTime())) return trimmed;
-	return d.toLocaleDateString("pt-BR", {
-		day: "2-digit",
-		month: "short",
-		year: "numeric",
-		timeZone: "UTC",
-	});
-}
-
-function formatBRL(value: number): string {
-	return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
 export const GameDetailModal: React.FC<GameDetailModalProps> = ({
@@ -268,6 +250,23 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 	onCreateGameCanvas,
 	onRenderMarkdown,
 }) => {
+	const {
+		locale,
+		currencySymbol,
+		L,
+		t,
+		formatCurrency,
+		formatNumber,
+		formatIsoDate,
+		getStatusLabel,
+		getMediaLabel,
+		getModeLabel,
+		getFamilyLabel,
+		getEntryTypeLabel: getI18nEntryTypeLabel,
+		getSteamReviewLabel,
+	} = useI18n();
+	const intlLocale = getIntlLocale(locale);
+
 	// Starts LOCKED in Display Mode unless opened via the "Trocar capa" shortcut!
 	const [isEditing, setIsEditing] = useState<boolean>(initialTab === "midia");
 	const [tab, setTab] = useState<DetailTab>(initialTab === "midia" ? "midia" : "geral");
@@ -349,7 +348,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 	}, [game.filePath]);
 
 	const isDlc = isDlcEntry({ tipoEntrada: form.tipoEntrada, jogoBase: form.jogoBase });
-	const entryTypeLabel = getEntryTypeLabel(form.tipoEntrada);
+	const entryTypeLabel = form.tipoEntrada ? getI18nEntryTypeLabel(form.tipoEntrada) : "";
 	const resolvedBaseGame = useMemo(
 		() => resolveBaseGame({ jogoBase: form.jogoBase, filePath: game.filePath }, allGames),
 		[form.jogoBase, game.filePath, allGames]
@@ -365,11 +364,13 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 			const res = await onToggleGameInList(listFilePath, game);
 			new Notice(
 				res.included
-					? `Adicionado à lista "${res.list.title}".`
-					: `Removido da lista "${res.list.title}".`
+					? L(`Adicionado à lista "${res.list.title}".`, `Added to list "${res.list.title}".`)
+					: L(`Removido da lista "${res.list.title}".`, `Removed from list "${res.list.title}".`)
 			);
 		} catch (err) {
-			new Notice(err instanceof Error ? err.message : "Erro ao atualizar lista.");
+			new Notice(
+				err instanceof Error ? err.message : L("Erro ao atualizar lista.", "Failed to update list.")
+			);
 		} finally {
 			setListBusy(false);
 		}
@@ -381,9 +382,16 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 		try {
 			const created = await onQuickCreateListWithGame(clean, game);
 			setQuickListTitle("");
-			new Notice(`Lista "${created.title}" criada com "${game.title}"!`);
+			new Notice(
+				L(
+					`Lista "${created.title}" criada com "${game.title}"!`,
+					`List "${created.title}" created with "${game.title}"!`
+				)
+			);
 		} catch (err) {
-			new Notice(err instanceof Error ? err.message : "Erro ao criar lista.");
+			new Notice(
+				err instanceof Error ? err.message : L("Erro ao criar lista.", "Failed to create list.")
+			);
 		} finally {
 			setListBusy(false);
 		}
@@ -406,7 +414,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 			if (!franchiseLow) return [];
 			return pool
 				.filter((c) => c.franquia.trim().toLowerCase() === franchiseLow)
-				.sort((a, b) => a.title.localeCompare(b.title, "pt-BR"))
+				.sort((a, b) => a.title.localeCompare(b.title, intlLocale))
 				.slice(0, 6);
 		}
 		return pool
@@ -421,10 +429,10 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 				const aSame = franchiseLow && a.franquia.trim().toLowerCase() === franchiseLow ? 0 : 1;
 				const bSame = franchiseLow && b.franquia.trim().toLowerCase() === franchiseLow ? 0 : 1;
 				if (aSame !== bSame) return aSame - bSame;
-				return a.title.localeCompare(b.title, "pt-BR");
+				return a.title.localeCompare(b.title, intlLocale);
 			})
 			.slice(0, 8);
-	}, [allGames, baseGameQuery, form.franquia, game.filePath]);
+	}, [allGames, baseGameQuery, form.franquia, game.filePath, intlLocale]);
 
 	// Sync external game updates (e.g. after saving or downloading cover) when not actively editing
 	useEffect(() => {
@@ -465,7 +473,12 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 
 	const runSgdbSearch = async (term: string, kind: "cover" | "hero") => {
 		if (!settings.steamGridDbApiKey.trim()) {
-			setSgdbError("Configure sua SteamGridDB API Key nas configurações do Game Vault Hub.");
+			setSgdbError(
+				L(
+					"Configure sua SteamGridDB API Key nas configurações do Game Vault Hub.",
+					"Configure your SteamGridDB API Key in Game Vault Hub settings."
+				)
+			);
 			return;
 		}
 		setSgdbLoading(true);
@@ -476,7 +489,12 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 			if (gamesList.length === 0) {
 				setSelectedSgdbGameId(null);
 				setSgdbImages([]);
-				setSgdbError(`Nenhum jogo encontrado no SteamGridDB para "${term}".`);
+				setSgdbError(
+					L(
+						`Nenhum jogo encontrado no SteamGridDB para "${term}".`,
+						`No games found on SteamGridDB for "${term}".`
+					)
+				);
 				return;
 			}
 			const firstId = gamesList[0].id;
@@ -487,7 +505,11 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 					: await getSteamGridDbHeroes(firstId, settings.steamGridDbApiKey);
 			setSgdbImages(imgs);
 		} catch (err) {
-			setSgdbError(err instanceof Error ? err.message : "Erro ao consultar SteamGridDB.");
+			setSgdbError(
+				err instanceof Error
+					? err.message
+					: L("Erro ao consultar SteamGridDB.", "Error querying SteamGridDB.")
+			);
 		} finally {
 			setSgdbLoading(false);
 		}
@@ -505,7 +527,11 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 					: await getSteamGridDbHeroes(gameId, settings.steamGridDbApiKey);
 			setSgdbImages(imgs);
 		} catch (err) {
-			setSgdbError(err instanceof Error ? err.message : "Erro ao carregar imagens.");
+			setSgdbError(
+				err instanceof Error
+					? err.message
+					: L("Erro ao carregar imagens.", "Failed to load images.")
+			);
 		} finally {
 			setSgdbLoading(false);
 		}
@@ -540,11 +566,15 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 			}));
 			new Notice(
 				sgdbKind === "cover"
-					? "Capa vertical salva e aplicada!"
-					: "Banner hero salvo e aplicado!"
+					? L("Capa vertical salva e aplicada!", "Vertical cover saved and applied!")
+					: L("Banner hero salvo e aplicado!", "Hero banner saved and applied!")
 			);
 		} catch (err) {
-			new Notice(err instanceof Error ? err.message : "Erro ao baixar imagem.");
+			new Notice(
+				err instanceof Error
+					? err.message
+					: L("Erro ao baixar imagem.", "Failed to download image.")
+			);
 		} finally {
 			setDownloadingImgId(null);
 		}
@@ -597,7 +627,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 
 	const handleSave = async () => {
 		if (!form.title.trim()) {
-			new Notice("O título do jogo não pode ficar vazio.");
+			new Notice(L("O título do jogo não pode ficar vazio.", "Game title cannot be empty."));
 			return;
 		}
 		setSaving(true);
@@ -623,9 +653,11 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 			setConfirmTrash(false);
 			setShowRawgRelink(false);
 			setIsEditing(false);
-			new Notice(`"${updated.title}" salvo!`);
+			new Notice(t("notice.savedGame", { title: updated.title }));
 		} catch (err) {
-			new Notice(err instanceof Error ? err.message : "Erro ao salvar jogo.");
+			new Notice(
+				err instanceof Error ? err.message : L("Erro ao salvar jogo.", "Failed to save game.")
+			);
 		} finally {
 			setSaving(false);
 		}
@@ -638,10 +670,14 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 		}
 		try {
 			await onTrash(game.filePath);
-			new Notice(`"${game.title}" movido para a lixeira.`);
+			new Notice(
+				L(`"${game.title}" movido para a lixeira.`, `"${game.title}" moved to trash.`)
+			);
 			onClose();
 		} catch (err) {
-			new Notice(err instanceof Error ? err.message : "Erro ao excluir nota.");
+			new Notice(
+				err instanceof Error ? err.message : L("Erro ao excluir nota.", "Failed to delete note.")
+			);
 		}
 	};
 
@@ -700,8 +736,14 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 		}
 		new Notice(
 			parts.length > 0
-				? `RAWG sincronizado (${details.name}): ${parts.join(" · ")}`
-				: `RAWG vinculado (${details.name}), mas nota e duração ainda não foram publicadas no RAWG.`,
+				? L(
+						`RAWG sincronizado (${details.name}): ${parts.join(" · ")}`,
+						`RAWG synced (${details.name}): ${parts.join(" · ")}`
+					)
+				: L(
+						`RAWG vinculado (${details.name}), mas nota e duração ainda não foram publicadas no RAWG.`,
+						`RAWG linked (${details.name}), but score and playtime are not published on RAWG yet.`
+					),
 			5000
 		);
 	};
@@ -719,7 +761,12 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 
 	const handleRefreshIgdb = async (explicitGame?: IgdbGameSearchResult) => {
 		if (!igdbConfigured) {
-			new Notice("Configure Client ID e Client Secret da IGDB em Configurações → Integrações.");
+			new Notice(
+				L(
+					"Configure Client ID e Client Secret da IGDB em Configurações → Integrações.",
+					"Configure IGDB Client ID and Client Secret in Settings → Integrations."
+				)
+			);
 			return;
 		}
 		setIgdbSyncing(true);
@@ -737,7 +784,10 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 
 			if (!lookup) {
 				new Notice(
-					`Nenhum jogo encontrado na IGDB para "${form.title}". Clique em Editar e use ⇄ para buscar manualmente.`
+					L(
+						`Nenhum jogo encontrado na IGDB para "${form.title}". Clique em Editar e use ⇄ para buscar manualmente.`,
+						`No game found on IGDB for "${form.title}". Click Edit and use ⇄ to search manually.`
+					)
 				);
 				return;
 			}
@@ -749,19 +799,37 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 			}
 			if (lookup.ttb) {
 				const parts = [
-					lookup.ttb.hastilyHours ? `Rápido ~${lookup.ttb.hastilyHours}h` : "",
-					lookup.ttb.normallyHours ? `Normal ~${lookup.ttb.normallyHours}h` : "",
+					lookup.ttb.hastilyHours
+						? `${L("Rápido", "Hastily")} ~${lookup.ttb.hastilyHours}h`
+						: "",
+					lookup.ttb.normallyHours
+						? `${L("Normal", "Normally")} ~${lookup.ttb.normallyHours}h`
+						: "",
 					lookup.ttb.completelyHours ? `100% ~${lookup.ttb.completelyHours}h` : "",
 				].filter(Boolean);
-				new Notice(`IGDB atualizado (${lookup.game.name}): ${parts.join(" · ")}`, 4500);
+				new Notice(
+					L(
+						`IGDB atualizado (${lookup.game.name}): ${parts.join(" · ")}`,
+						`IGDB updated (${lookup.game.name}): ${parts.join(" · ")}`
+					),
+					4500
+				);
 			} else {
 				new Notice(
-					`IGDB vinculado (${lookup.game.name}), mas sem tempos registrados — mantendo fallback da RAWG.`,
+					L(
+						`IGDB vinculado (${lookup.game.name}), mas sem tempos registrados — mantendo fallback da RAWG.`,
+						`IGDB linked (${lookup.game.name}), but no times recorded — keeping RAWG fallback.`
+					),
 					4500
 				);
 			}
 		} catch (err) {
-			new Notice(err instanceof Error ? err.message : "Erro ao consultar IGDB.", 5000);
+			new Notice(
+				err instanceof Error
+					? err.message
+					: L("Erro ao consultar IGDB.", "Error querying IGDB."),
+				5000
+			);
 		} finally {
 			setIgdbSyncing(false);
 		}
@@ -769,7 +837,12 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 
 	const handleSearchIgdbRelink = async () => {
 		if (!igdbConfigured) {
-			setIgdbRelinkError("Configure a IGDB em Configurações → Integrações.");
+			setIgdbRelinkError(
+				L(
+					"Configure a IGDB em Configurações → Integrações.",
+					"Configure IGDB in Settings → Integrations."
+				)
+			);
 			return;
 		}
 		if (!igdbRelinkQuery.trim()) return;
@@ -778,9 +851,13 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 		try {
 			const list = await searchIgdbGames(igdbRelinkQuery, getIgdbCreds(), 6);
 			setIgdbRelinkResults(list);
-			if (list.length === 0) setIgdbRelinkError("Nenhum jogo encontrado na IGDB.");
+			if (list.length === 0) {
+				setIgdbRelinkError(L("Nenhum jogo encontrado na IGDB.", "No games found on IGDB."));
+			}
 		} catch (err) {
-			setIgdbRelinkError(err instanceof Error ? err.message : "Erro na busca IGDB.");
+			setIgdbRelinkError(
+				err instanceof Error ? err.message : L("Erro na busca IGDB.", "IGDB search error.")
+			);
 		} finally {
 			setIgdbRelinkSearching(false);
 		}
@@ -789,7 +866,12 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 	const handleRefreshRawg = async (mode: "scores" | "full") => {
 		const apiKey = settings.rawgApiKey.trim();
 		if (!apiKey) {
-			new Notice("Configure sua RAWG API Key em Configurações → Game Vault Hub.");
+			new Notice(
+				L(
+					"Configure sua RAWG API Key em Configurações → Game Vault Hub.",
+					"Configure your RAWG API Key in Settings → Game Vault Hub."
+				)
+			);
 			return;
 		}
 		setRawgSyncing(true);
@@ -799,7 +881,10 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 				const found = await searchRawgGames(form.title || game.title, apiKey, 5);
 				if (found.length === 0) {
 					new Notice(
-						`Nenhum jogo encontrado no RAWG para "${form.title}". Clique em Editar e use ⇄ para buscar manualmente.`
+						L(
+							`Nenhum jogo encontrado no RAWG para "${form.title}". Clique em Editar e use ⇄ para buscar manualmente.`,
+							`No game found on RAWG for "${form.title}". Click Edit and use ⇄ to search manually.`
+						)
 					);
 					setIsEditing(true);
 					setShowRawgRelink(true);
@@ -856,7 +941,11 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 				}
 			}
 		} catch (err) {
-			new Notice(err instanceof Error ? err.message : "Erro ao atualizar dados no RAWG.");
+			new Notice(
+				err instanceof Error
+					? err.message
+					: L("Erro ao atualizar dados no RAWG.", "Failed to refresh RAWG data.")
+			);
 		} finally {
 			setRawgSyncing(false);
 		}
@@ -865,7 +954,12 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 	const handleSearchRawgRelink = async () => {
 		const apiKey = settings.rawgApiKey.trim();
 		if (!apiKey) {
-			setRawgRelinkError("Configure sua RAWG API Key nas configurações.");
+			setRawgRelinkError(
+				L(
+					"Configure sua RAWG API Key nas configurações.",
+					"Configure your RAWG API Key in settings."
+				)
+			);
 			return;
 		}
 		if (!rawgRelinkQuery.trim()) return;
@@ -875,10 +969,12 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 			const list = await searchRawgGames(rawgRelinkQuery, apiKey, 6);
 			setRawgRelinkResults(list);
 			if (list.length === 0) {
-				setRawgRelinkError("Nenhum jogo encontrado no RAWG.");
+				setRawgRelinkError(L("Nenhum jogo encontrado no RAWG.", "No games found on RAWG."));
 			}
 		} catch (err) {
-			setRawgRelinkError(err instanceof Error ? err.message : "Erro na busca do RAWG.");
+			setRawgRelinkError(
+				err instanceof Error ? err.message : L("Erro na busca do RAWG.", "RAWG search error.")
+			);
 		} finally {
 			setRawgRelinkSearching(false);
 		}
@@ -894,7 +990,11 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 			setShowRawgRelink(false);
 			setRawgRelinkResults([]);
 		} catch (err) {
-			new Notice(err instanceof Error ? err.message : "Erro ao vincular jogo do RAWG.");
+			new Notice(
+				err instanceof Error
+					? err.message
+					: L("Erro ao vincular jogo do RAWG.", "Failed to link RAWG game.")
+			);
 		} finally {
 			setRawgSyncing(false);
 		}
@@ -916,7 +1016,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 	const handleSyncSteamSingle = async () => {
 		if (!onSyncSteam) return;
 		if (!steamConfigured) {
-			new Notice("Configure sua Steam Web API Key e SteamID em Configurações → Integrações.");
+			new Notice(t("notice.steamNotConfigured"));
 			return;
 		}
 		setSteamSyncing(true);
@@ -964,7 +1064,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 
 			const achSummary =
 				res.achievements && res.achievements.hasAchievements
-					? `${res.achievements.unlocked}/${res.achievements.total} conquistas${
+					? `${res.achievements.unlocked}/${res.achievements.total} ${L("conquistas", "achievements")}${
 							res.achievements.isCompleted ? " (100% 🏆)" : ""
 						}`
 					: "";
@@ -972,12 +1072,17 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 
 			const msgParts =
 				res.changes.length > 0
-					? [`Steam atualizado: ${res.changes.join(" · ")}`]
-					: ["Steam já está em dia"];
+					? [L(`Steam atualizado: ${res.changes.join(" · ")}`, `Steam updated: ${res.changes.join(" · ")}`)]
+					: [L("Steam já está em dia", "Steam is already up to date")];
 			if (achSummary) msgParts.push(achSummary);
 			new Notice(msgParts.join(" · "), 5000);
 		} catch (err) {
-			new Notice(err instanceof Error ? err.message : "Erro ao sincronizar com a Steam.", 5000);
+			new Notice(
+				err instanceof Error
+					? err.message
+					: L("Erro ao sincronizar com a Steam.", "Error syncing with Steam."),
+				5000
+			);
 		} finally {
 			setSteamSyncing(false);
 		}
@@ -988,18 +1093,33 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 		if (!raw) {
 			setForm((p) => ({ ...p, steamAppId: null }));
 			setShowSteamLinkBox(false);
-			new Notice("Steam AppID removido (salve a nota para confirmar).");
+			new Notice(
+				L(
+					"Steam AppID removido (salve a nota para confirmar).",
+					"Steam AppID removed (save the note to confirm)."
+				)
+			);
 			return;
 		}
 		const parsed = parseSteamAppIdInput(raw);
 		if (!parsed) {
-			new Notice("Informe um AppID numérico válido ou URL da loja Steam (ex.: store.steampowered.com/app/620).");
+			new Notice(
+				L(
+					"Informe um AppID numérico válido ou URL da loja Steam (ex.: store.steampowered.com/app/620).",
+					"Enter a valid numeric AppID or Steam store URL (e.g. store.steampowered.com/app/620)."
+				)
+			);
 			return;
 		}
 		setForm((p) => ({ ...p, steamAppId: parsed }));
 		setSteamAppIdInput(String(parsed));
 		setShowSteamLinkBox(false);
-		new Notice(`Steam AppID ${parsed} definido (salve a nota para gravar).`);
+		new Notice(
+			L(
+				`Steam AppID ${parsed} definido (salve a nota para gravar).`,
+				`Steam AppID ${parsed} set (save the note to commit).`
+			)
+		);
 	};
 
 	const primaryFamily = getFamilyDef(game.consoleFamilies[0] ?? "unassigned");
@@ -1081,7 +1201,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 	const handleOpenMediaRef = async (rawRef: string) => {
 		const ok = await onOpenVaultFile(rawRef, game.filePath);
 		if (!ok) {
-			new Notice("Não foi possível abrir o arquivo no Obsidian. Verifique se o caminho existe.");
+			new Notice(t("notice.fileOpenError"));
 		}
 	};
 
@@ -1137,7 +1257,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 									}}
 								>
 									<ConsoleFamilyIcon family={primaryFamily.id} size={14} />
-									{primaryFamily.label}
+									{getFamilyLabel(primaryFamily.id)}
 								</span>
 								{form.plataformas.length > 0 && (
 									<>
@@ -1148,11 +1268,11 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 								{form.dataLancamento && (
 									<>
 										<span className="gvh-crumb-sep">/</span>
-										<span>{formatIsoDatePt(form.dataLancamento)}</span>
+										<span>{formatIsoDate(form.dataLancamento)}</span>
 									</>
 								)}
 								{isEditing && (
-									<span className="gvh-editing-indicator">Editando</span>
+									<span className="gvh-editing-indicator">{L("Editando", "Editing")}</span>
 								)}
 							</div>
 
@@ -1164,25 +1284,28 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 												type="button"
 												className={`gvh-secondary-btn gvh-top-glass-btn ${showListPopover || matchingCuratedLists.length > 0 ? "is-active" : ""}`}
 												onClick={() => setShowListPopover((v) => !v)}
-												title="Adicionar ou remover este jogo de suas Listas Curadas"
+												title={L(
+													"Adicionar ou remover este jogo de suas Listas Curadas",
+													"Add or remove this game from your Curated Lists"
+												)}
 											>
 												<LayersIcon size={13} />
 												<span>
 													{matchingCuratedLists.length > 0
-														? `Listas (${matchingCuratedLists.length})`
-														: "+ Lista"}
+														? `${t("nav.lists")} (${matchingCuratedLists.length})`
+														: L("+ Lista", "+ List")}
 												</span>
 											</button>
 
 											{showListPopover && (
 												<div className="gvh-list-quick-popover">
 													<div className="gvh-list-quick-head">
-														<span>Adicionar às Listas</span>
+														<span>{L("Adicionar às Listas", "Add to Lists")}</span>
 														<button
 															type="button"
 															className="gvh-list-quick-close"
 															onClick={() => setShowListPopover(false)}
-															aria-label="Fechar"
+															aria-label={t("common.close")}
 														>
 															<XIcon size={12} />
 														</button>
@@ -1215,14 +1338,20 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 														</div>
 													) : (
 														<div className="gvh-list-quick-empty">
-															Nenhuma lista criada ainda. Crie a primeira abaixo!
+															{L(
+																"Nenhuma lista criada ainda. Crie a primeira abaixo!",
+																"No lists created yet. Create your first one below!"
+															)}
 														</div>
 													)}
 
 													<div className="gvh-list-quick-create">
 														<input
 															type="text"
-															placeholder="Nova lista (ex.: Top 10)..."
+															placeholder={L(
+																"Nova lista (ex.: Top 10)...",
+																"New list (e.g. Top 10)..."
+															)}
 															value={quickListTitle}
 															disabled={listBusy}
 															onChange={(e) => setQuickListTitle(e.target.value)}
@@ -1238,7 +1367,10 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 															className="gvh-add-btn gvh-list-quick-create-btn"
 															disabled={listBusy || !quickListTitle.trim()}
 															onClick={() => void handleQuickCreateList()}
-															title="Criar lista já contendo este jogo"
+															title={L(
+																"Criar lista já contendo este jogo",
+																"Create list containing this game"
+															)}
 														>
 															<PlusIcon size={12} />
 														</button>
@@ -1251,10 +1383,13 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 											type="button"
 											className="gvh-add-btn"
 											onClick={() => enterEditMode("geral")}
-											title="Destrancar campos para editar este jogo"
+											title={L(
+												"Destrancar campos para editar este jogo",
+												"Unlock fields to edit this game"
+											)}
 										>
 											<EditIcon size={14} />
-											<span>Editar</span>
+											<span>{t("common.edit")}</span>
 										</button>
 									</>
 								) : (
@@ -1263,17 +1398,20 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 											type="button"
 											className="gvh-secondary-btn gvh-top-glass-btn"
 											onClick={() => onOpenNote(game)}
-											title="Abrir a nota Markdown no Obsidian"
+											title={L(
+												"Abrir a nota Markdown no Obsidian",
+												"Open Markdown note in Obsidian"
+											)}
 										>
 											<FileTextIcon size={13} />
-											<span>Nota .md</span>
+											<span>{L("Nota .md", ".md Note")}</span>
 										</button>
 										<button
 											type="button"
 											className="gvh-secondary-btn gvh-top-glass-btn"
 											onClick={handleCancelEdit}
 										>
-											Cancelar
+											{t("common.cancel")}
 										</button>
 										<button
 											type="button"
@@ -1281,7 +1419,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 											disabled={saving}
 											onClick={() => void handleSave()}
 										>
-											<span>{saving ? "Salvando..." : "Salvar"}</span>
+											<span>{saving ? L("Salvando...", "Saving...") : t("common.save")}</span>
 										</button>
 									</>
 								)}
@@ -1290,7 +1428,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 									type="button"
 									className="gvh-modal-close is-static gvh-top-glass-btn"
 									onClick={onClose}
-									aria-label="Fechar"
+									aria-label={t("common.close")}
 								>
 									<XIcon size={16} />
 								</button>
@@ -1299,7 +1437,9 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 
 						<div className="gvh-studio-banner-bottom">
 							<div className="gvh-banner-title-block">
-								<h2 className="gvh-studio-banner-title">{form.title || "Sem título"}</h2>
+								<h2 className="gvh-studio-banner-title">
+									{form.title || L("Sem título", "Untitled")}
+								</h2>
 								{(form.franquia || liveDevs.length > 0) && (
 									<div className="gvh-banner-subtitle">
 										{form.franquia && (
@@ -1307,7 +1447,10 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 												type="button"
 												className="gvh-dlc-banner-franchise-btn"
 												onClick={() => onQuickFilter({ franquia: form.franquia.trim() })}
-												title={`Ver saga completa: ${form.franquia.trim()}`}
+												title={L(
+													`Ver saga completa: ${form.franquia.trim()}`,
+													`View full franchise: ${form.franquia.trim()}`
+												)}
 											>
 												{form.franquia}
 											</button>
@@ -1324,8 +1467,14 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 										className="gvh-dlc-banner-pill"
 										title={
 											resolvedBaseGame
-												? `${entryTypeLabel || "DLC"} de ${resolvedBaseGame.title}`
-												: "Conteúdo adicional (DLC / Expansão)"
+												? L(
+														`${entryTypeLabel || "DLC"} de ${resolvedBaseGame.title}`,
+														`${entryTypeLabel || "DLC"} for ${resolvedBaseGame.title}`
+													)
+												: L(
+														"Conteúdo adicional (DLC / Expansão)",
+														"Add-on content (DLC / Expansion)"
+													)
 										}
 									>
 										🧩 {entryTypeLabel || "DLC"}
@@ -1337,11 +1486,14 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 										style={{ "--gvh-status-color": statusDef.color } as React.CSSProperties}
 									>
 										<StatusIcon status={form.status} size={12} color={statusDef.color} />
-										{statusDef.label}
+										{getStatusLabel(form.status)}
 									</span>
 								)}
 								{isLiveService && !statusIsLiveService && (
-									<span className="gvh-banner-chip is-live" title="Jogo contínuo / Live Service">
+									<span
+										className="gvh-banner-chip is-live"
+										title={L("Jogo contínuo / Live Service", "Ongoing / Live Service game")}
+									>
 										<InfinityIcon size={11} /> Live Service
 									</span>
 								)}
@@ -1362,8 +1514,14 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 										onClick={() => void handleOpenMediaRef(form.manual)}
 										title={
 											classifiedManual.isExternal
-												? `Abrir manual no navegador: ${classifiedManual.displayLabel}`
-												: `Abrir manual em nova aba do Obsidian: ${classifiedManual.displayLabel}`
+												? L(
+														`Abrir manual no navegador: ${classifiedManual.displayLabel}`,
+														`Open manual in browser: ${classifiedManual.displayLabel}`
+													)
+												: L(
+														`Abrir manual em nova aba do Obsidian: ${classifiedManual.displayLabel}`,
+														`Open manual in new Obsidian tab: ${classifiedManual.displayLabel}`
+													)
 										}
 									>
 										<BookOpenIcon size={12} /> Manual
@@ -1379,26 +1537,33 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 					{/* LEFT COLUMN: Poster + Read-only Badges (Display) OR Quick Switches (Edit) */}
 					<aside className="gvh-studio-left">
 						<div className="gvh-studio-panel">
-							<div className="gvh-panel-label">PÔSTER</div>
+							<div className="gvh-panel-label">{L("PÔSTER", "POSTER")}</div>
 							<div
 								className={`gvh-studio-poster ${posterHighlightClass} ${isEditing ? "is-editable" : ""}`}
 								onClick={isEditing ? () => setTab("midia") : undefined}
 								role={isEditing ? "button" : undefined}
 								tabIndex={isEditing ? 0 : undefined}
-								title={isEditing ? "Clique para trocar a capa no SteamGridDB" : undefined}
+								title={
+									isEditing
+										? L(
+												"Clique para trocar a capa no SteamGridDB",
+												"Click to change cover on SteamGridDB"
+											)
+										: undefined
+								}
 							>
 								{game.coverUrl ? (
 									<img src={game.coverUrl} alt={form.title} />
 								) : (
 									<div className="gvh-studio-poster-empty">
 										<ConsoleFamilyIcon family={primaryFamily.id} size={42} />
-										<span>Sem capa</span>
+										<span>{t("common.noCover")}</span>
 									</div>
 								)}
 								{isEditing && (
 									<div className="gvh-studio-poster-overlay">
 										<ImageIcon size={15} />
-										<span>Trocar capa</span>
+										<span>{L("Trocar capa", "Change cover")}</span>
 									</div>
 								)}
 							</div>
@@ -1410,15 +1575,27 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 								<div className={`gvh-display-seal ${form.platinado ? "is-plat" : "is-inactive"}`}>
 									<PlatinumRibbon size={28} animated={form.platinado} muted={!form.platinado} />
 									<div>
-										<strong>{form.platinado ? "Platinado" : "Não platinado"}</strong>
-										<span>{form.platinado ? "100% concluído" : "Conquista pendente"}</span>
+										<strong>
+											{form.platinado
+												? t("common.platinumed")
+												: L("Não platinado", "Not platinumed")}
+										</strong>
+										<span>
+											{form.platinado
+												? L("100% concluído", "100% completed")
+												: L("Conquista pendente", "Pending completion")}
+										</span>
 									</div>
 								</div>
 								<div className={`gvh-display-seal ${form.favorito ? "is-fav" : "is-inactive"}`}>
 									<HeartIcon size={16} filled={form.favorito} />
 									<div>
-										<strong>{form.favorito ? "Favorito" : "Favorito"}</strong>
-										<span>{form.favorito ? "Destaque da coleção" : "Não marcado"}</span>
+										<strong>{t("common.favorite")}</strong>
+										<span>
+											{form.favorito
+												? L("Destaque da coleção", "Collection highlight")
+												: L("Não marcado", "Not marked")}
+										</span>
 									</div>
 								</div>
 								{isLiveService && (
@@ -1426,7 +1603,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 										<InfinityIcon size={16} />
 										<div>
 											<strong>Live Service</strong>
-											<span>Jogo contínuo / sem fim fixo</span>
+											<span>{L("Jogo contínuo / sem fim fixo", "Ongoing / endless game")}</span>
 										</div>
 									</div>
 								)}
@@ -1437,18 +1614,24 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 										onClick={() => void handleOpenMediaRef(form.manual)}
 										title={
 											classifiedManual.isExternal
-												? `Abrir manual no navegador: ${classifiedManual.displayLabel}`
-												: `Abrir manual em nova aba do Obsidian: ${classifiedManual.displayLabel}`
+												? L(
+														`Abrir manual no navegador: ${classifiedManual.displayLabel}`,
+														`Open manual in browser: ${classifiedManual.displayLabel}`
+													)
+												: L(
+														`Abrir manual em nova aba do Obsidian: ${classifiedManual.displayLabel}`,
+														`Open manual in new Obsidian tab: ${classifiedManual.displayLabel}`
+													)
 										}
 									>
 										<BookOpenIcon size={16} />
 										<div>
-											<strong>Manual do Jogo</strong>
+											<strong>{L("Manual do Jogo", "Game Manual")}</strong>
 											<span>
 												{classifiedManual.caption ||
 													(classifiedManual.isExternal
-														? "Abrir no navegador"
-														: "Abrir em nova aba")}
+														? L("Abrir no navegador", "Open in browser")
+														: L("Abrir em nova aba", "Open in new tab"))}
 											</span>
 										</div>
 									</button>
@@ -1456,7 +1639,12 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 								{(form.midiaJogo || form.modo) && (
 									<div className="gvh-display-meta-pills">
 										{form.midiaJogo && (
-											<span className="gvh-plat-badge">Mídia {form.midiaJogo}</span>
+											<span className="gvh-plat-badge">
+												{L(
+													`Mídia ${getMediaLabel(form.midiaJogo)}`,
+													`${getMediaLabel(form.midiaJogo)} media`
+												)}
+											</span>
 										)}
 										{form.modo && (
 											<span
@@ -1466,7 +1654,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 														: ""
 												}`}
 											>
-												{form.modo}
+												{getModeLabel(form.modo)}
 											</span>
 										)}
 									</div>
@@ -1476,7 +1664,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 							/* EDIT MODE: Interactive Quick Switches + Trash */
 							<>
 								<div className="gvh-studio-panel">
-									<div className="gvh-panel-label">ATALHOS RÁPIDOS</div>
+									<div className="gvh-panel-label">{L("ATALHOS RÁPIDOS", "QUICK TOGGLES")}</div>
 
 									<button
 										type="button"
@@ -1489,7 +1677,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 												filled={form.favorito}
 												className={form.favorito ? "gvh-icon-fav" : ""}
 											/>
-											Favorito
+											{t("common.favorite")}
 										</span>
 										<span className={`gvh-switch ${form.favorito ? "is-on is-fav" : ""}`}>
 											<span className="gvh-switch-thumb" />
@@ -1507,7 +1695,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 												animated={form.platinado}
 												muted={!form.platinado}
 											/>
-											Platinado
+											{t("common.platinumed")}
 										</span>
 										<span className={`gvh-switch ${form.platinado ? "is-on is-plat" : ""}`}>
 											<span className="gvh-switch-thumb" />
@@ -1518,11 +1706,14 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 										type="button"
 										className="gvh-switch-row"
 										onClick={() => setForm((p) => ({ ...p, caderno: !p.caderno }))}
-										title="Exibir o bloco Caderno & Diário (.md) no Modo Visualização desta ficha"
+										title={L(
+											"Exibir o bloco Caderno & Diário (.md) no Modo Visualização desta ficha",
+											"Show the Notebook & Diary (.md) panel in Display Mode for this game"
+										)}
 									>
 										<span className="gvh-switch-label">
 											<BookOpenIcon size={14} />
-											Ativar caderno
+											{L("Ativar caderno", "Enable notebook")}
 										</span>
 										<span className={`gvh-switch ${form.caderno ? "is-on" : ""}`}>
 											<span className="gvh-switch-thumb" />
@@ -1530,7 +1721,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 									</button>
 
 									<div className="gvh-quick-media-row">
-										<span className="gvh-muted-note">Mídia</span>
+										<span className="gvh-muted-note">{L("Mídia", "Media")}</span>
 										<div className="gvh-chip-group">
 											{MEDIA_FORMATS.map((mf) => (
 												<button
@@ -1541,7 +1732,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 														setForm((p) => ({ ...p, midiaJogo: p.midiaJogo === mf ? "" : mf }))
 													}
 												>
-													{mf}
+													{getMediaLabel(mf)}
 												</button>
 											))}
 										</div>
@@ -1554,7 +1745,11 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 									onClick={() => void handleTrash()}
 								>
 									<TrashIcon size={14} />
-									<span>{confirmTrash ? "Confirmar exclusão?" : "Mover para lixeira"}</span>
+									<span>
+										{confirmTrash
+											? L("Confirmar exclusão?", "Confirm deletion?")
+											: L("Mover para lixeira", "Move to trash")}
+									</span>
 								</button>
 							</>
 						)}
@@ -1573,7 +1768,10 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 												type="button"
 												className="gvh-dlc-parent-card"
 												onClick={() => onSwitchGame(resolvedBaseGame)}
-												title={`Abrir ficha do jogo base: ${resolvedBaseGame.title}`}
+												title={L(
+													`Abrir ficha do jogo base: ${resolvedBaseGame.title}`,
+													`Open base game details: ${resolvedBaseGame.title}`
+												)}
 											>
 												<div className="gvh-dlc-parent-thumb">
 													{resolvedBaseGame.coverUrl ? (
@@ -1584,11 +1782,13 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 												</div>
 												<div className="gvh-dlc-parent-info">
 													<span className="gvh-dlc-parent-kicker">
-														🧩 {entryTypeLabel || "DLC"} DE
+														🧩 {entryTypeLabel || "DLC"} {L("DE", "FOR")}
 													</span>
 													<strong className="gvh-dlc-parent-title">{resolvedBaseGame.title}</strong>
 												</div>
-												<span className="gvh-dlc-parent-action">← Abrir Jogo Base</span>
+												<span className="gvh-dlc-parent-action">
+													← {L("Abrir Jogo Base", "Open Base Game")}
+												</span>
 											</button>
 										) : (
 											<div className="gvh-dlc-parent-card is-unresolved">
@@ -1598,8 +1798,14 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 													</span>
 													<strong className="gvh-dlc-parent-title">
 														{form.jogoBase
-															? `Jogo base "${form.jogoBase.replace(/^\[\[|\]\]$/g, "")}" não encontrado`
-															: "Sem jogo base vinculado (edite em Plataformas & Dados)"}
+															? L(
+																	`Jogo base "${form.jogoBase.replace(/^\[\[|\]\]$/g, "")}" não encontrado`,
+																	`Base game "${form.jogoBase.replace(/^\[\[|\]\]$/g, "")}" not found`
+																)
+															: L(
+																	"Sem jogo base vinculado (edite em Plataformas & Dados)",
+																	"No base game linked (edit under Platforms & Data)"
+																)}
 													</strong>
 												</div>
 											</div>
@@ -1610,7 +1816,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 								{/* 1. Primary Metrics Strip (Steam-inspired) */}
 								<div className="gvh-display-kpis">
 									<div className="gvh-display-kpi is-rating">
-										<span className="gvh-panel-label">SUA AVALIAÇÃO</span>
+										<span className="gvh-panel-label">{L("SUA AVALIAÇÃO", "YOUR RATING")}</span>
 										{form.nota !== null ? (
 											<>
 												<div className="gvh-display-score-row">
@@ -1630,12 +1836,12 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 												</div>
 											</>
 										) : (
-											<div className="gvh-display-empty-val">Sem nota</div>
+											<div className="gvh-display-empty-val">{t("common.noRating")}</div>
 										)}
 									</div>
 
 									<div className="gvh-display-kpi">
-										<span className="gvh-panel-label">TEMPO JOGADO</span>
+										<span className="gvh-panel-label">{L("TEMPO JOGADO", "PLAYTIME")}</span>
 										<strong
 											className="gvh-display-big-val"
 											style={{ color: playtimeTier.color }}
@@ -1644,19 +1850,29 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 										</strong>
 										{form.steamPlaytime2WeeksHours !== null && form.steamPlaytime2WeeksHours > 0 ? (
 											<span className="gvh-display-sub-val is-recent-14d">
-												🔥 {form.steamPlaytime2WeeksHours}h nos últimos 14d
+												🔥{" "}
+												{L(
+													`${form.steamPlaytime2WeeksHours}h nos últimos 14d`,
+													`${form.steamPlaytime2WeeksHours}h in last 14d`
+												)}
 											</span>
 										) : form.tempoEstimadoHoras !== null && form.tempoEstimadoHoras > 0 ? (
 											<span className="gvh-display-sub-val">
 												{form.igdbId || form.tempoEstimadoRapido || form.tempoEstimado100
-													? `Média IGDB: ~${form.tempoEstimadoHoras}h`
-													: `Média RAWG: ~${form.tempoEstimadoHoras}h`}
+													? L(
+															`Média IGDB: ~${form.tempoEstimadoHoras}h`,
+															`IGDB avg: ~${form.tempoEstimadoHoras}h`
+														)
+													: L(
+															`Média RAWG: ~${form.tempoEstimadoHoras}h`,
+															`RAWG avg: ~${form.tempoEstimadoHoras}h`
+														)}
 											</span>
 										) : null}
 									</div>
 
 									<div className="gvh-display-kpi">
-										<span className="gvh-panel-label">PROGRESSO</span>
+										<span className="gvh-panel-label">{L("PROGRESSO", "PROGRESS")}</span>
 										<strong
 											className="gvh-display-big-val gvh-display-status-val"
 											style={form.status ? { color: statusDef.color } : undefined}
@@ -1664,11 +1880,11 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 											{form.status && (
 												<StatusIcon status={form.status} size={16} color={statusDef.color} />
 											)}
-											<span>{form.status ? statusDef.label : "Sem status"}</span>
+											<span>{form.status ? getStatusLabel(form.status) : t("common.noStatus")}</span>
 										</strong>
 										{form.vezesQueZerei > 0 ? (
 											<span className="gvh-display-sub-val">
-												Zerado {form.vezesQueZerei}×
+												{L(`Zerado ${form.vezesQueZerei}×`, `Beaten ${form.vezesQueZerei}×`)}
 											</span>
 										) : isLiveService && !statusIsLiveService ? (
 											<span className="gvh-display-sub-val is-live">
@@ -1694,9 +1910,11 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 													) : (
 														<TrophyIcon size={13} />
 													)}
-													<span>CONQUISTAS STEAM</span>
+													<span>{L("CONQUISTAS STEAM", "STEAM ACHIEVEMENTS")}</span>
 													{pct >= 80 && pct < 100 && (
-														<span className="gvh-ach-almost-pill">Quase platinado</span>
+														<span className="gvh-ach-almost-pill">
+															{L("Quase platinado", "Almost platinum")}
+														</span>
 													)}
 												</span>
 												<div className="gvh-ach-progress-nums">
@@ -1720,7 +1938,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 								{(form.plataformas.length > 0 || form.generos.length > 0) && (
 									<div className="gvh-studio-panel gvh-display-meta-grid">
 										<div className="gvh-display-inline-row">
-											<span className="gvh-panel-label">PLATAFORMAS</span>
+											<span className="gvh-panel-label">{L("PLATAFORMAS", "PLATFORMS")}</span>
 											<div className="gvh-chip-group">
 												{form.plataformas.length > 0 ? (
 													form.plataformas.map((p) => (
@@ -1735,7 +1953,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 										</div>
 
 										<div className="gvh-display-inline-row">
-											<span className="gvh-panel-label">GÊNEROS</span>
+											<span className="gvh-panel-label">{L("GÊNEROS", "GENRES")}</span>
 											<div className="gvh-chip-group">
 												{form.generos.length > 0 ? (
 													form.generos.map((g) => (
@@ -1756,17 +1974,22 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 									<div className="gvh-studio-panel gvh-dlc-list-panel">
 										<div className="gvh-panel-head">
 											<span className="gvh-panel-label">
-												🧩 EXPANSÕES &amp; DLCs ({linkedDlcs.length})
+												🧩 {L("EXPANSÕES & DLCs", "EXPANSIONS & DLCs")} ({linkedDlcs.length})
 											</span>
 											<span className="gvh-panel-sub">
 												{finishedDlcsCount}/{linkedDlcs.length}{" "}
-												{linkedDlcs.length === 1 ? "finalizada" : "finalizadas"}
+												{L(
+													linkedDlcs.length === 1 ? "finalizada" : "finalizadas",
+													"completed"
+												)}
 											</span>
 										</div>
 										<div className="gvh-dlc-list">
 											{linkedDlcs.map((dlc) => {
 												const dlcStatus = getStatusDef(dlc.status);
-												const dlcType = getEntryTypeLabel(dlc.tipoEntrada) || "DLC";
+												const dlcType = dlc.tipoEntrada
+													? getI18nEntryTypeLabel(dlc.tipoEntrada)
+													: "DLC";
 												const dlcRatingColor = getRatingColor(dlc.nota);
 												return (
 													<button
@@ -1774,7 +1997,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 														type="button"
 														className="gvh-dlc-item-btn"
 														onClick={() => onSwitchGame(dlc)}
-														title={`Abrir ficha de ${dlc.title}`}
+														title={L(`Abrir ficha de ${dlc.title}`, `Open details for ${dlc.title}`)}
 													>
 														<div className="gvh-dlc-item-thumb">
 															{dlc.coverUrl ? (
@@ -1799,7 +2022,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 																			size={11}
 																			color={dlcStatus.color}
 																		/>
-																		{dlcStatus.label}
+																		{getStatusLabel(dlc.status)}
 																	</span>
 																)}
 																{dlc.tempoJogadoHoras > 0 && (
@@ -1832,27 +2055,27 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 
 								{/* 3. Always-visible Play History & Dates Strip (clean read-only!) */}
 								<div className="gvh-studio-panel">
-									<div className="gvh-panel-label">HISTÓRICO & DATAS</div>
+									<div className="gvh-panel-label">{L("HISTÓRICO & DATAS", "HISTORY & DATES")}</div>
 									<div className="gvh-timeline-row">
 										<div className="gvh-timeline-node">
 											<span className="gvh-timeline-dot is-release" />
-											<span className="gvh-timeline-label">Lançamento</span>
+											<span className="gvh-timeline-label">{L("Lançamento", "Released")}</span>
 											<strong className={form.dataLancamento ? "" : "is-empty"}>
-												{form.dataLancamento ? formatIsoDatePt(form.dataLancamento) : "—"}
+												{form.dataLancamento ? formatIsoDate(form.dataLancamento) : "—"}
 											</strong>
 										</div>
 										<div className="gvh-timeline-node">
 											<span className="gvh-timeline-dot is-start" />
-											<span className="gvh-timeline-label">Início</span>
+											<span className="gvh-timeline-label">{L("Início", "Started")}</span>
 											<strong className={form.dataInicio ? "" : "is-empty"}>
-												{form.dataInicio ? formatIsoDatePt(form.dataInicio) : "—"}
+												{form.dataInicio ? formatIsoDate(form.dataInicio) : "—"}
 											</strong>
 										</div>
 										<div className="gvh-timeline-node">
 											<span className="gvh-timeline-dot is-session" />
-											<span className="gvh-timeline-label">Última sessão</span>
+											<span className="gvh-timeline-label">{L("Última sessão", "Last session")}</span>
 											<strong className={form.ultimaSessao ? "" : "is-empty"}>
-												{form.ultimaSessao ? formatIsoDatePt(form.ultimaSessao) : "—"}
+												{form.ultimaSessao ? formatIsoDate(form.ultimaSessao) : "—"}
 											</strong>
 										</div>
 										<div className="gvh-timeline-node">
@@ -1861,7 +2084,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 													isLiveService && !form.dataFim ? "is-live" : "is-finish"
 												}`}
 											/>
-											<span className="gvh-timeline-label">Finalizado em</span>
+											<span className="gvh-timeline-label">{L("Finalizado em", "Completed on")}</span>
 											<strong
 												className={
 													form.dataFim
@@ -1872,9 +2095,9 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 												}
 											>
 												{form.dataFim
-													? formatIsoDatePt(form.dataFim)
+													? formatIsoDate(form.dataFim)
 													: isLiveService
-														? "Contínuo"
+														? t("common.continuous")
 														: "—"}
 											</strong>
 										</div>
@@ -1883,15 +2106,21 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 
 								{/* 4. Always-visible Review / Observações (editorial reading block!) */}
 								<div className="gvh-studio-panel gvh-review-display-card">
-									<div className="gvh-panel-label">MINHAS OBSERVAÇÕES / REVIEW</div>
+									<div className="gvh-panel-label">
+										{L("MINHAS OBSERVAÇÕES / REVIEW", "MY NOTES / REVIEW")}
+									</div>
 									{form.observacoes.trim() ? (
 										<blockquote className="gvh-review-quote">
 											{form.observacoes}
 										</blockquote>
 									) : (
 										<div className="gvh-review-empty">
-											Nenhuma observação registrada ainda. Clique em <strong>Editar</strong> no topo
-											para escrever sua review.
+											{L(
+												"Nenhuma observação registrada ainda. Clique em",
+												"No notes recorded yet. Click"
+											)}{" "}
+											<strong>{t("common.edit")}</strong>{" "}
+											{L("no topo para escrever sua review.", "at the top to write your review.")}
 										</div>
 									)}
 								</div>
@@ -1919,16 +2148,28 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 								{hasCollectionInfo && (
 									<div className="gvh-studio-panel gvh-collection-card">
 										<div className="gvh-panel-head gvh-coll-header">
-											<span className="gvh-panel-label">COLEÇÃO & COMPRA</span>
+											<span className="gvh-panel-label">
+												{L("COLEÇÃO & COMPRA", "COLLECTION & PURCHASE")}
+											</span>
 											{(form.midiaJogo || form.dataCompra) && (
 												<div className="gvh-coll-meta-pills">
 													{form.midiaJogo && (
-														<span className="gvh-coll-meta-pill">Mídia {form.midiaJogo}</span>
+														<span className="gvh-coll-meta-pill">
+															{L(
+																`Mídia ${getMediaLabel(form.midiaJogo)}`,
+																`${getMediaLabel(form.midiaJogo)} media`
+															)}
+														</span>
 													)}
 													{form.dataCompra && (
 														<span className="gvh-coll-meta-pill is-date">
 															<CalendarIcon size={11} />
-															<span>Comprado em {formatIsoDatePt(form.dataCompra)}</span>
+															<span>
+																{L(
+																	`Comprado em ${formatIsoDate(form.dataCompra)}`,
+																	`Purchased on ${formatIsoDate(form.dataCompra)}`
+																)}
+															</span>
 														</span>
 													)}
 												</div>
@@ -1938,21 +2179,21 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 											<div className="gvh-collection-display-grid">
 												{form.valorPago !== null && (
 													<div className="gvh-coll-stat is-paid">
-														<span>Valor pago</span>
-														<strong>{formatBRL(form.valorPago)}</strong>
+														<span>{L("Valor pago", "Amount paid")}</span>
+														<strong>{formatCurrency(form.valorPago)}</strong>
 													</div>
 												)}
 												{form.valorJogo !== null && (
 													<div className="gvh-coll-stat">
-														<span>Valor original</span>
-														<strong>{formatBRL(form.valorJogo)}</strong>
+														<span>{L("Valor original", "Retail price")}</span>
+														<strong>{formatCurrency(form.valorJogo)}</strong>
 													</div>
 												)}
 												{savingsInfo && savingsInfo.diff > 0 && (
 													<div className="gvh-coll-stat is-savings">
-														<span>Economia</span>
+														<span>{L("Economia", "Savings")}</span>
 														<strong>
-															<span>{formatBRL(savingsInfo.diff)}</span>
+															<span>{formatCurrency(savingsInfo.diff)}</span>
 															<em className="gvh-coll-pct">-{savingsInfo.pct}%</em>
 														</strong>
 													</div>
@@ -1965,14 +2206,24 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 								{galleryItems.length > 0 && (
 									<div className="gvh-studio-panel gvh-gallery-display-panel">
 										<div className="gvh-panel-head">
-											<span className="gvh-panel-label">GALERIA & MEMÓRIAS</span>
+											<span className="gvh-panel-label">
+												{L("GALERIA & MEMÓRIAS", "GALLERY & MEMORIES")}
+											</span>
 											<span className="gvh-panel-sub">
 												{[
 													form.screenshots.length > 0
-														? `${form.screenshots.length} ${form.screenshots.length === 1 ? "print" : "prints"}`
+														? `${form.screenshots.length} ${
+																form.screenshots.length === 1
+																	? L("print", "screenshot")
+																	: L("prints", "screenshots")
+															}`
 														: "",
 													form.videos.length > 0
-														? `${form.videos.length} ${form.videos.length === 1 ? "vídeo" : "vídeos"}`
+														? `${form.videos.length} ${
+																form.videos.length === 1
+																	? L("vídeo", "video")
+																	: L("vídeos", "videos")
+															}`
 														: "",
 												]
 													.filter(Boolean)
@@ -2003,7 +2254,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 														) : item.type === "video" && item.data.kind === "local" ? (
 															<LocalVideoThumb
 																src={item.resolvedUrl}
-																fallbackLabel={item.data.fileName || "Vídeo"}
+																fallbackLabel={item.data.fileName || L("Vídeo", "Video")}
 															/>
 														) : (
 															<div className="gvh-gallery-tile-fallback">
@@ -2012,7 +2263,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 																) : (
 																	<ImageIcon size={24} />
 																)}
-																<span>{item.data.fileName || "Mídia"}</span>
+																<span>{item.data.fileName || L("Mídia", "Media")}</span>
 															</div>
 														)}
 
@@ -2025,7 +2276,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 																	{item.data.kind === "youtube"
 																		? "YouTube"
 																		: item.data.kind === "local"
-																			? "Vídeo"
+																			? L("Vídeo", "Video")
 																			: item.data.kind === "twitch"
 																				? "Twitch"
 																				: "Link"}
@@ -2050,8 +2301,11 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 												onClick={() => setShowAllGallery((v) => !v)}
 											>
 												{showAllGallery
-													? "Recolher galeria"
-													: `Mostrar toda a galeria (${galleryItems.length} itens)`}
+													? L("Recolher galeria", "Collapse gallery")
+													: L(
+															`Mostrar toda a galeria (${galleryItems.length} itens)`,
+															`Show full gallery (${galleryItems.length} items)`
+														)}
 											</button>
 										)}
 									</div>
@@ -2063,11 +2317,11 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 								<div className="gvh-studio-tabs">
 									{(
 										[
-											["geral", "Visão Geral"],
-											["plataformas", "Plataformas"],
-											["colecao", "Coleção"],
-											["midia", "Capas (SGDB)"],
-											["galeria", "Manual & Galeria"],
+											["geral", L("Visão Geral", "Overview")],
+											["plataformas", L("Plataformas", "Platforms")],
+											["colecao", L("Coleção", "Collection")],
+											["midia", L("Capas (SGDB)", "Covers (SGDB)")],
+											["galeria", L("Manual & Galeria", "Manual & Gallery")],
 										] as Array<[DetailTab, string]>
 									).map(([id, label]) => (
 										<button
@@ -2095,7 +2349,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 											<div className="gvh-studio-panel">
 												<div className="gvh-form-grid-2">
 													<label className="gvh-field">
-														<span>Título</span>
+														<span>{L("Título", "Title")}</span>
 														<input
 															type="text"
 															value={form.title}
@@ -2103,10 +2357,13 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 														/>
 													</label>
 													<label className="gvh-field">
-														<span>Franquia</span>
+														<span>{L("Franquia", "Franchise")}</span>
 														<input
 															type="text"
-															placeholder="Ex.: Grand Theft Auto, Zelda..."
+															placeholder={L(
+																"Ex.: Grand Theft Auto, Zelda...",
+																"e.g. Grand Theft Auto, Zelda..."
+															)}
 															value={form.franquia}
 															onChange={(e) =>
 																setForm((p) => ({ ...p, franquia: e.target.value }))
@@ -2117,7 +2374,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 
 												<div className="gvh-form-grid-2">
 													<label className="gvh-field">
-														<span>Data de lançamento</span>
+														<span>{L("Data de lançamento", "Release date")}</span>
 														<input
 															type="date"
 															value={form.dataLancamento}
@@ -2127,7 +2384,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 														/>
 													</label>
 													<div className="gvh-field">
-														<span>Modo</span>
+														<span>{L("Modo", "Mode")}</span>
 														<div className="gvh-chip-group">
 															{GAME_MODES.map((m) => (
 																<button
@@ -2138,7 +2395,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 																		setForm((p) => ({ ...p, modo: p.modo === m ? "" : m }))
 																	}
 																>
-																	{m}
+																	{getModeLabel(m)}
 																</button>
 															))}
 														</div>
@@ -2146,7 +2403,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 												</div>
 
 												<div className="gvh-field">
-													<span>Gêneros</span>
+													<span>{L("Gêneros", "Genres")}</span>
 													<div className="gvh-chip-group">
 														{form.generos.map((g) => (
 															<button
@@ -2154,7 +2411,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 																type="button"
 																className="gvh-chip is-active"
 																onClick={() => removeGenre(g)}
-																title="Clique para remover"
+																title={L("Clique para remover", "Click to remove")}
 															>
 																{g} <XIcon size={10} />
 															</button>
@@ -2164,7 +2421,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 															className="gvh-chip is-subtle"
 															onClick={() => setTab("plataformas")}
 														>
-															+ Editar gêneros
+															{L("+ Editar gêneros", "+ Edit genres")}
 														</button>
 													</div>
 												</div>
@@ -2172,8 +2429,12 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 
 											<div className="gvh-studio-panel">
 												<div className="gvh-panel-head">
-													<span className="gvh-panel-label">STATUS & AVALIAÇÃO</span>
-													<span className="gvh-panel-sub">PROGRESSO</span>
+													<span className="gvh-panel-label">
+														{L("STATUS & AVALIAÇÃO", "STATUS & RATING")}
+													</span>
+													<span className="gvh-panel-sub">
+														{L("PROGRESSO", "PROGRESS")}
+													</span>
 												</div>
 
 												<div className="gvh-status-grid">
@@ -2197,7 +2458,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 																}
 															>
 																<StatusIcon status={st.value} size={13} color={st.color} />
-																<span>{st.label}</span>
+																<span>{getStatusLabel(st.value)}</span>
 															</button>
 														);
 													})}
@@ -2205,10 +2466,14 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 
 												<div className="gvh-rating-block">
 													<div className="gvh-rating-header">
-														<span className="gvh-panel-label">NOTA PESSOAL (0 A 10)</span>
+														<span className="gvh-panel-label">
+															{L("NOTA PESSOAL (0 A 10)", "PERSONAL RATING (0 TO 10)")}
+														</span>
 														<div className="gvh-rating-head-right">
 															<strong style={{ color: ratingColor, fontSize: "15px" }}>
-																{form.nota !== null ? `★ ${form.nota.toFixed(1)} / 10` : "Sem nota"}
+																{form.nota !== null
+																	? `★ ${form.nota.toFixed(1)} / 10`
+																	: t("common.noRating")}
 															</strong>
 															{form.nota !== null && (
 																<button
@@ -2216,7 +2481,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 																	className="gvh-quick-btn"
 																	onClick={() => setForm((p) => ({ ...p, nota: null }))}
 																>
-																	Limpar
+																	{t("common.clear")}
 																</button>
 															)}
 														</div>
@@ -2267,7 +2532,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 
 												<div className="gvh-form-grid-2">
 													<label className="gvh-field">
-														<span>Horas jogadas</span>
+														<span>{L("Horas jogadas", "Hours played")}</span>
 														<input
 															type="number"
 															min={0}
@@ -2282,7 +2547,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 														/>
 													</label>
 													<label className="gvh-field">
-														<span>Vezes que zerei</span>
+														<span>{L("Vezes que zerei", "Times beaten")}</span>
 														<input
 															type="number"
 															min={0}
@@ -2303,7 +2568,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 
 												<div className="gvh-form-grid-3">
 													<div className="gvh-field">
-														<span>Data de início</span>
+														<span>{L("Data de início", "Start date")}</span>
 														<div className="gvh-date-with-today">
 															<input
 																type="date"
@@ -2317,15 +2582,18 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 																className="gvh-today-btn"
 																onClick={() => setForm((p) => ({ ...p, dataInicio: today }))}
 															>
-																Hoje
+																{L("Hoje", "Today")}
 															</button>
 														</div>
 													</div>
 													<div className="gvh-field">
 														<span>
-															Data de término
+															{L("Data de término", "Completion date")}
 															{isLiveService && (
-																<small className="gvh-field-hint"> (opcional — contínuo)</small>
+																<small className="gvh-field-hint">
+																	{" "}
+																	{L("(opcional — contínuo)", "(optional — ongoing)")}
+																</small>
 															)}
 														</span>
 														<div className="gvh-date-with-today">
@@ -2339,12 +2607,12 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 																className="gvh-today-btn"
 																onClick={() => setForm((p) => ({ ...p, dataFim: today }))}
 															>
-																Hoje
+																{L("Hoje", "Today")}
 															</button>
 														</div>
 													</div>
 													<div className="gvh-field">
-														<span>Última sessão</span>
+														<span>{L("Última sessão", "Last session")}</span>
 														<div className="gvh-date-with-today">
 															<input
 																type="date"
@@ -2358,7 +2626,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 																className="gvh-today-btn"
 																onClick={() => setForm((p) => ({ ...p, ultimaSessao: today }))}
 															>
-																Hoje
+																{L("Hoje", "Today")}
 															</button>
 														</div>
 													</div>
@@ -2367,10 +2635,13 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 
 											<div className="gvh-studio-panel">
 												<label className="gvh-field">
-													<span>Observações / Review</span>
+													<span>{L("Observações / Review", "Notes / Review")}</span>
 													<textarea
 														rows={4}
-														placeholder="Suas impressões, memórias, pontos fortes/fracos..."
+														placeholder={L(
+															"Suas impressões, memórias, pontos fortes/fracos...",
+															"Your impressions, memories, pros/cons..."
+														)}
 														value={form.observacoes}
 														onChange={(e) =>
 															setForm((p) => ({ ...p, observacoes: e.target.value }))
@@ -2384,7 +2655,9 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 									{tab === "plataformas" && (
 										<div className="gvh-form-stack">
 											<div className="gvh-studio-panel">
-												<div className="gvh-panel-label">PLATAFORMAS (MULTI-SELECT)</div>
+												<div className="gvh-panel-label">
+													{L("PLATAFORMAS (MULTI-SELECT)", "PLATFORMS (MULTI-SELECT)")}
+												</div>
 												<div className="gvh-platform-picker is-flat">
 													{consoleFamiliesToSelect.map((fam) => (
 														<div key={fam.id} className="gvh-platform-group">
@@ -2393,7 +2666,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 																style={{ color: fam.color }}
 															>
 																<ConsoleFamilyIcon family={fam.id} size={13} />
-																<span>{fam.label}</span>
+																<span>{getFamilyLabel(fam.id)}</span>
 															</div>
 															<div className="gvh-chip-group">
 																{fam.consoles.map((c) => {
@@ -2417,9 +2690,14 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 											</div>
 
 											<div className="gvh-studio-panel">
-												<div className="gvh-panel-label">TIPO DE ENTRADA &amp; JOGO BASE (DLC)</div>
+												<div className="gvh-panel-label">
+													{L(
+														"TIPO DE ENTRADA & JOGO BASE (DLC)",
+														"ENTRY TYPE & BASE GAME (DLC)"
+													)}
+												</div>
 												<div className="gvh-field">
-													<span>Classificação desta nota</span>
+													<span>{L("Classificação desta nota", "Entry classification")}</span>
 													<div className="gvh-chip-group">
 														{GAME_ENTRY_TYPE_OPTIONS.map((opt) => {
 															const active = form.tipoEntrada === opt.value;
@@ -2436,7 +2714,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 																		}))
 																	}
 																>
-																	{opt.label}
+																	{getI18nEntryTypeLabel(opt.value)}
 																</button>
 															);
 														})}
@@ -2445,7 +2723,9 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 
 												{(form.tipoEntrada !== "" || form.jogoBase !== "") && (
 													<div className="gvh-dlc-picker-block">
-														<span className="gvh-dlc-picker-label">Jogo Base vinculado</span>
+														<span className="gvh-dlc-picker-label">
+															{L("Jogo Base vinculado", "Linked Base Game")}
+														</span>
 														{form.jogoBase ? (
 															<div className="gvh-dlc-selected-base">
 																<div className="gvh-dlc-selected-base-info">
@@ -2457,7 +2737,10 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 																	<span>
 																		{resolvedBaseGame
 																			? form.jogoBase
-																			: "Nota não encontrada na biblioteca"}
+																			: L(
+																					"Nota não encontrada na biblioteca",
+																					"Note not found in library"
+																				)}
 																	</span>
 																</div>
 																<button
@@ -2469,7 +2752,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 																	}}
 																>
 																	<XIcon size={12} />
-																	<span>Desvincular</span>
+																	<span>{L("Desvincular", "Unlink")}</span>
 																</button>
 															</div>
 														) : (
@@ -2477,7 +2760,10 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 																<div className="gvh-inline-add">
 																	<input
 																		type="text"
-																		placeholder="Buscar jogo base na biblioteca (ex.: Fallout 4, Batman)..."
+																		placeholder={L(
+																			"Buscar jogo base na biblioteca (ex.: Fallout 4, Batman)...",
+																			"Search base game in library (e.g. Fallout 4, Batman)..."
+																		)}
 																		value={baseGameQuery}
 																		onChange={(e) => setBaseGameQuery(e.target.value)}
 																	/>
@@ -2518,8 +2804,14 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 																) : (
 																	<span className="gvh-muted-note">
 																		{baseGameQuery.trim()
-																			? "Nenhum jogo base correspondente encontrado."
-																			: "Digite parte do nome do jogo base para vincular esta DLC."}
+																			? L(
+																					"Nenhum jogo base correspondente encontrado.",
+																					"No matching base game found."
+																				)
+																			: L(
+																					"Digite parte do nome do jogo base para vincular esta DLC.",
+																					"Type part of the base game name to link this DLC."
+																				)}
 																	</span>
 																)}
 															</>
@@ -2529,7 +2821,12 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 											</div>
 
 											<div className="gvh-studio-panel">
-												<div className="gvh-panel-label">GÊNEROS (PADRÃO RAWG EM INGLÊS)</div>
+												<div className="gvh-panel-label">
+													{L(
+														"GÊNEROS (PADRÃO RAWG EM INGLÊS)",
+														"GENRES (RAWG STANDARD)"
+													)}
+												</div>
 												<div className="gvh-chip-group">
 													{form.generos.map((g) => (
 														<button
@@ -2545,7 +2842,10 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 												<div className="gvh-inline-add">
 													<input
 														type="text"
-														placeholder="Adicionar gênero (ex.: RPG, Action, Horror)..."
+														placeholder={L(
+															"Adicionar gênero (ex.: RPG, Action, Horror)...",
+															"Add genre (e.g. RPG, Action, Horror)..."
+														)}
 														value={genreInput}
 														onChange={(e) => setGenreInput(e.target.value)}
 														onKeyDown={(e) => {
@@ -2560,7 +2860,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 														className="gvh-secondary-btn"
 														onClick={() => addGenre(genreInput)}
 													>
-														Adicionar
+														{t("common.add")}
 													</button>
 												</div>
 												<div className="gvh-chip-group gvh-genre-suggestions">
@@ -2583,10 +2883,17 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 											</div>
 
 											<div className="gvh-studio-panel">
-												<div className="gvh-panel-label">ESTÚDIOS & METADADOS RAWG</div>
+												<div className="gvh-panel-label">
+													{L("ESTÚDIOS & METADADOS RAWG", "STUDIOS & RAWG METADATA")}
+												</div>
 												<div className="gvh-form-grid-2">
 													<label className="gvh-field">
-														<span>Desenvolvedora(s) (separar por vírgula)</span>
+														<span>
+															{L(
+																"Desenvolvedora(s) (separar por vírgula)",
+																"Developer(s) (comma-separated)"
+															)}
+														</span>
 														<input
 															type="text"
 															value={devText}
@@ -2594,7 +2901,12 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 														/>
 													</label>
 													<label className="gvh-field">
-														<span>Publicadora(s) (separar por vírgula)</span>
+														<span>
+															{L(
+																"Publicadora(s) (separar por vírgula)",
+																"Publisher(s) (comma-separated)"
+															)}
+														</span>
 														<input
 															type="text"
 															value={pubText}
@@ -2624,7 +2936,12 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 														/>
 													</label>
 													<label className="gvh-field">
-														<span>Tempo estimado (horas — RAWG)</span>
+														<span>
+															{L(
+																"Tempo estimado (horas — RAWG)",
+																"Estimated playtime (hours — RAWG)"
+															)}
+														</span>
 														<input
 															type="number"
 															min={0}
@@ -2650,9 +2967,11 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 									{tab === "colecao" && (
 										<div className="gvh-form-stack">
 											<div className="gvh-studio-panel">
-												<div className="gvh-panel-label">COLEÇÃO & FINANCEIRO</div>
+												<div className="gvh-panel-label">
+													{L("COLEÇÃO & FINANCEIRO", "COLLECTION & FINANCIAL")}
+												</div>
 												<div className="gvh-field">
-													<span>Formato da mídia</span>
+													<span>{L("Formato da mídia", "Media format")}</span>
 													<div className="gvh-chip-group">
 														{MEDIA_FORMATS.map((mf) => (
 															<button
@@ -2666,7 +2985,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 																	}))
 																}
 															>
-																{mf}
+																{getMediaLabel(mf)}
 															</button>
 														))}
 													</div>
@@ -2674,7 +2993,12 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 
 												<div className="gvh-form-grid-3">
 													<label className="gvh-field">
-														<span>Valor do jogo (R$)</span>
+														<span>
+															{L(
+																`Valor do jogo (${currencySymbol})`,
+																`Retail price (${currencySymbol})`
+															)}
+														</span>
 														<input
 															type="number"
 															min={0}
@@ -2690,7 +3014,12 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 														/>
 													</label>
 													<label className="gvh-field">
-														<span>Valor pago (R$)</span>
+														<span>
+															{L(
+																`Valor pago (${currencySymbol})`,
+																`Amount paid (${currencySymbol})`
+															)}
+														</span>
 														<input
 															type="number"
 															min={0}
@@ -2706,7 +3035,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 														/>
 													</label>
 													<div className="gvh-field">
-														<span>Data de compra</span>
+														<span>{L("Data de compra", "Purchase date")}</span>
 														<div className="gvh-date-with-today">
 															<input
 																type="date"
@@ -2720,7 +3049,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 																className="gvh-today-btn"
 																onClick={() => setForm((p) => ({ ...p, dataCompra: today }))}
 															>
-																Hoje
+																{L("Hoje", "Today")}
 															</button>
 														</div>
 													</div>
@@ -2728,9 +3057,9 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 
 												{savingsInfo && savingsInfo.diff > 0 && (
 													<div className="gvh-savings-callout">
-														Economia nesta compra:{" "}
-														<strong>{formatBRL(savingsInfo.diff)}</strong> ({savingsInfo.pct}% de
-														desconto)
+														{L("Economia nesta compra:", "Saved on this purchase:")}{" "}
+														<strong>{formatCurrency(savingsInfo.diff)}</strong> (
+														{L(`${savingsInfo.pct}% de desconto`, `${savingsInfo.pct}% off`)})
 													</div>
 												)}
 											</div>
@@ -2747,14 +3076,14 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 															className={`gvh-chip ${sgdbKind === "cover" ? "is-active" : ""}`}
 															onClick={() => handleSwitchSgdbKind("cover")}
 														>
-															Pôster Vertical (600×900)
+															{L("Pôster Vertical (600×900)", "Vertical Poster (600×900)")}
 														</button>
 														<button
 															type="button"
 															className={`gvh-chip ${sgdbKind === "hero" ? "is-active" : ""}`}
 															onClick={() => handleSwitchSgdbKind("hero")}
 														>
-															Banner Hero (Opcional)
+															{L("Banner Hero (Opcional)", "Hero Banner (Optional)")}
 														</button>
 													</div>
 
@@ -2762,7 +3091,10 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 														<input
 															type="text"
 															value={sgdbQuery}
-															placeholder="Buscar jogo no SteamGridDB..."
+															placeholder={L(
+																"Buscar jogo no SteamGridDB...",
+																"Search game on SteamGridDB..."
+															)}
 															onChange={(e) => setSgdbQuery(e.target.value)}
 															onKeyDown={(e) => {
 																if (e.key === "Enter") {
@@ -2778,14 +3110,18 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 															onClick={() => void runSgdbSearch(sgdbQuery, sgdbKind)}
 														>
 															<SearchIcon size={14} />
-															<span>{sgdbLoading ? "Buscando..." : "Buscar"}</span>
+															<span>
+																{sgdbLoading ? L("Buscando...", "Searching...") : t("common.search")}
+															</span>
 														</button>
 													</div>
 												</div>
 
 												{sgdbGames.length > 1 && (
 													<div className="gvh-field">
-														<span>Correspondências no SteamGridDB</span>
+														<span>
+															{L("Correspondências no SteamGridDB", "SteamGridDB matches")}
+														</span>
 														<div className="gvh-chip-group">
 															{sgdbGames.slice(0, 6).map((sg) => (
 																<button
@@ -2816,12 +3152,15 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 																className={`gvh-sgdb-item ${downloadingImgId === img.id ? "is-loading" : ""}`}
 																disabled={downloadingImgId !== null}
 																onClick={() => void handlePickSgdbImage(img)}
-																title={`Usar esta arte (${img.width}×${img.height})`}
+																title={L(
+																	`Usar esta arte (${img.width}×${img.height})`,
+																	`Use this artwork (${img.width}×${img.height})`
+																)}
 															>
 																<img src={img.thumb} alt="" loading="lazy" />
 																<span className="gvh-sgdb-dim">
 																	{downloadingImgId === img.id
-																		? "Baixando..."
+																		? L("Baixando...", "Downloading...")
 																		: `${img.width}×${img.height}`}
 																</span>
 															</button>
@@ -2831,20 +3170,28 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 
 												<div className="gvh-form-grid-2">
 													<label className="gvh-field">
-														<span>Caminho da capa (cover)</span>
+														<span>{L("Caminho da capa (cover)", "Cover path (cover)")}</span>
 														<input
 															type="text"
 															value={form.cover}
-															placeholder="assets/covers/meu-jogo.png"
+															placeholder="assets/covers/my-game.png"
 															onChange={(e) => setForm((p) => ({ ...p, cover: e.target.value }))}
 														/>
 													</label>
 													<label className="gvh-field">
-														<span>Caminho do banner hero (opcional)</span>
+														<span>
+															{L(
+																"Caminho do banner hero (opcional)",
+																"Hero banner path (optional)"
+															)}
+														</span>
 														<input
 															type="text"
 															value={form.hero}
-															placeholder="Deixe vazio para backdrop blur automático"
+															placeholder={L(
+																"Deixe vazio para backdrop blur automático",
+																"Leave empty for automatic blurred backdrop"
+															)}
 															onChange={(e) => setForm((p) => ({ ...p, hero: e.target.value }))}
 														/>
 													</label>
@@ -2877,14 +3224,22 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 						{/* Community Rating & Duration Card */}
 						<div className="gvh-studio-panel">
 							<div className="gvh-panel-head">
-								<span className="gvh-panel-label">CRÍTICA & DURAÇÃO</span>
+								<span className="gvh-panel-label">
+									{L("CRÍTICA & DURAÇÃO", "REVIEWS & DURATION")}
+								</span>
 								<button
 									type="button"
 									className={`gvh-mini-square-btn ${rawgSyncing ? "is-spinning" : ""}`}
 									disabled={rawgSyncing}
 									onClick={() => void handleRefreshRawg("scores")}
-									title="Buscar novamente nota da crítica, nota RAWG e tempo estimado"
-									aria-label="Atualizar notas e duração no RAWG"
+									title={L(
+										"Buscar novamente nota da crítica, nota RAWG e tempo estimado",
+										"Refresh critic score, RAWG rating, and estimated playtime"
+									)}
+									aria-label={L(
+										"Atualizar notas e duração no RAWG",
+										"Refresh scores and playtime from RAWG"
+									)}
 								>
 									<RefreshIcon size={13} />
 								</button>
@@ -2925,7 +3280,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 											<strong>{form.rawgRating.toFixed(1)}/5</strong>
 											{form.rawgRatingsCount !== null && form.rawgRatingsCount > 0 && (
 												<small className="gvh-votes-count">
-													({form.rawgRatingsCount.toLocaleString("pt-BR")})
+													({formatNumber(form.rawgRatingsCount, 0)})
 												</small>
 											)}
 										</div>
@@ -2934,7 +3289,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 										<div className="gvh-mc-line">
 											<ClockIcon size={13} />
 											<span>
-												Conclusão:{" "}
+												{L("Conclusão:", "Playtime:")}{" "}
 												<strong>
 													{form.tempoEstimadoHoras !== null && form.tempoEstimadoHoras > 0
 														? `~${form.tempoEstimadoHoras}h`
@@ -2945,7 +3300,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 									)}
 									<div className="gvh-mc-line">
 										<span>
-											Época: <strong>{game.decade}</strong>
+											{L("Época:", "Era:")} <strong>{game.decade}</strong>
 										</span>
 									</div>
 								</div>
@@ -2956,11 +3311,11 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 								<div className="gvh-igdb-ttb-row">
 									<div className="gvh-igdb-ttb-head">
 										<ClockIcon size={11} />
-										<span>TEMPO ESTIMADO (IGDB)</span>
+										<span>{L("TEMPO ESTIMADO (IGDB)", "TIME TO BEAT (IGDB)")}</span>
 									</div>
 									<div className="gvh-igdb-ttb-grid">
 										<div className="gvh-igdb-ttb-cell">
-											<span>Rápido</span>
+											<span>{L("Rápido", "Hastily")}</span>
 											<strong>
 												{form.tempoEstimadoRapido !== null
 													? `~${form.tempoEstimadoRapido}h`
@@ -2968,7 +3323,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 											</strong>
 										</div>
 										<div className="gvh-igdb-ttb-cell is-normal">
-											<span>Normal</span>
+											<span>{L("Normal", "Normally")}</span>
 											<strong>
 												{form.tempoEstimadoHoras !== null && form.tempoEstimadoHoras > 0
 													? `~${form.tempoEstimadoHoras}h`
@@ -3002,10 +3357,15 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 											<strong>{form.steamReviewPercent}%</strong>
 										</span>
 										<div className="gvh-steam-rev-text">
-											<strong>{form.steamReviewDesc || "Análises Steam"}</strong>
+											<strong>
+												{form.steamReviewDesc
+													? getSteamReviewLabel(form.steamReviewDesc)
+													: L("Análises Steam", "Steam Reviews")}
+											</strong>
 											{form.steamReviewCount !== null && form.steamReviewCount > 0 && (
 												<span>
-													{form.steamReviewCount.toLocaleString("pt-BR")} avaliações
+													{formatNumber(form.steamReviewCount, 0)}{" "}
+													{L("avaliações", "reviews")}
 												</span>
 											)}
 										</div>
@@ -3017,17 +3377,22 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 						{/* Clickable Franchise / Dev / Pub Quick Filters (hidden if all empty in Display mode!) */}
 						{(form.franquia.trim() || liveDevs.length > 0 || livePubs.length > 0 || isEditing) && (
 							<div className="gvh-studio-panel">
-								<div className="gvh-panel-label">ESTÚDIOS & SÉRIE</div>
+								<div className="gvh-panel-label">
+									{L("ESTÚDIOS & SÉRIE", "STUDIOS & SERIES")}
+								</div>
 
 								{form.franquia.trim() && (
 									<div className="gvh-sidebar-group">
-										<span className="gvh-sidebar-sublabel">Franquia</span>
+										<span className="gvh-sidebar-sublabel">{L("Franquia", "Franchise")}</span>
 										<div className="gvh-chip-group">
 											<button
 												type="button"
 												className="gvh-chip gvh-filter-link-chip"
 												onClick={() => onQuickFilter({ franquia: form.franquia.trim() })}
-												title={`Filtrar todos os jogos da franquia ${form.franquia.trim()}`}
+												title={L(
+													`Filtrar todos os jogos da franquia ${form.franquia.trim()}`,
+													`Filter all games in franchise ${form.franquia.trim()}`
+												)}
 											>
 												🏷️ {form.franquia.trim()}
 											</button>
@@ -3037,7 +3402,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 
 								{liveDevs.length > 0 && (
 									<div className="gvh-sidebar-group">
-										<span className="gvh-sidebar-sublabel">Desenvolvedora</span>
+										<span className="gvh-sidebar-sublabel">{L("Desenvolvedora", "Developer")}</span>
 										<div className="gvh-chip-group">
 											{liveDevs.map((d) => (
 												<button
@@ -3045,7 +3410,10 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 													type="button"
 													className="gvh-chip gvh-filter-link-chip"
 													onClick={() => onQuickFilter({ dev: d })}
-													title={`Filtrar jogos desenvolvidos por ${d}`}
+													title={L(
+														`Filtrar jogos desenvolvidos por ${d}`,
+														`Filter games developed by ${d}`
+													)}
 												>
 													{d}
 												</button>
@@ -3056,7 +3424,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 
 								{livePubs.length > 0 && (
 									<div className="gvh-sidebar-group">
-										<span className="gvh-sidebar-sublabel">Publicadora</span>
+										<span className="gvh-sidebar-sublabel">{L("Publicadora", "Publisher")}</span>
 										<div className="gvh-chip-group">
 											{livePubs.map((p) => (
 												<button
@@ -3064,7 +3432,10 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 													type="button"
 													className="gvh-chip gvh-filter-link-chip"
 													onClick={() => onQuickFilter({ pub: p })}
-													title={`Filtrar jogos publicados por ${p}`}
+													title={L(
+														`Filtrar jogos publicados por ${p}`,
+														`Filter games published by ${p}`
+													)}
 												>
 													{p}
 												</button>
@@ -3075,7 +3446,8 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 
 								{!form.franquia.trim() && liveDevs.length === 0 && livePubs.length === 0 && (
 									<span className="gvh-muted-note">
-										Preencha franquia ou estúdios em <em>Plataformas & Dados</em>.
+										{L("Preencha franquia ou estúdios em", "Fill franchise or studios under")}{" "}
+										<em>{L("Plataformas & Dados", "Platforms & Data")}</em>.
 									</span>
 								)}
 							</div>
@@ -3084,7 +3456,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 						{/* Curated Lists Panel (clickable chips linking straight to the List) */}
 						{(matchingCuratedLists.length > 0 || form.colecoes.length > 0) && (
 							<div className="gvh-studio-panel">
-								<div className="gvh-panel-label">LISTAS CURADAS</div>
+								<div className="gvh-panel-label">{L("LISTAS CURADAS", "CURATED LISTS")}</div>
 								<div className="gvh-chip-group">
 									{matchingCuratedLists.map((list) => (
 										<button
@@ -3092,7 +3464,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 											type="button"
 											className="gvh-chip gvh-filter-link-chip"
 											onClick={() => onOpenCuratedList(list.filePath)}
-											title={`Abrir lista "${list.title}"`}
+											title={L(`Abrir lista "${list.title}"`, `Open list "${list.title}"`)}
 										>
 											{list.icone || "🏆"} {list.title}
 										</button>
@@ -3110,7 +3482,10 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 												type="button"
 												className="gvh-chip gvh-filter-link-chip"
 												onClick={() => onQuickFilter({ collection: c })}
-												title={`Filtrar jogos na coleção "${c}"`}
+												title={L(
+													`Filtrar jogos na coleção "${c}"`,
+													`Filter games in collection "${c}"`
+												)}
 											>
 												📚 {c}
 											</button>
@@ -3121,15 +3496,19 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 
 						{/* Metadata Source Card (RAWG) */}
 						<div className="gvh-studio-panel">
-							<div className="gvh-panel-label">FONTE DE METADADOS</div>
+							<div className="gvh-panel-label">
+								{L("FONTE DE METADADOS", "METADATA SOURCES")}
+							</div>
 							<div className="gvh-source-row">
 								<div className="gvh-source-status">
 									<div className={`gvh-source-state ${form.rawgId ? "is-connected" : ""}`}>
 										<LinkIcon size={12} />
-										<span>{form.rawgId ? "Conectado" : "Não vinculado"}</span>
+										<span>
+											{form.rawgId ? L("Conectado", "Connected") : L("Não vinculado", "Unlinked")}
+										</span>
 									</div>
 									<span className="gvh-source-id">
-										{form.rawgId ? `RAWG · ${form.rawgId}` : "RAWG pendente"}
+										{form.rawgId ? `RAWG · ${form.rawgId}` : L("RAWG pendente", "RAWG pending")}
 									</span>
 								</div>
 
@@ -3139,7 +3518,10 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 										className={`gvh-mini-square-btn ${rawgSyncing ? "is-spinning" : ""}`}
 										disabled={rawgSyncing}
 										onClick={() => void handleRefreshRawg("full")}
-										title="Sincronizar notas, duração e completar metadados vazios no RAWG"
+										title={L(
+											"Sincronizar notas, duração e completar metadados vazios no RAWG",
+											"Sync scores, playtime, and fill missing metadata from RAWG"
+										)}
 									>
 										<RefreshIcon size={13} />
 									</button>
@@ -3151,7 +3533,10 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 												setShowRawgRelink((v) => !v);
 												setRawgRelinkQuery(form.title || game.title);
 											}}
-											title="Buscar e vincular outro jogo no RAWG"
+											title={L(
+												"Buscar e vincular outro jogo no RAWG",
+												"Search and link another game on RAWG"
+											)}
 										>
 											<SwapIcon size={13} />
 										</button>
@@ -3162,7 +3547,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 											href={`https://rawg.io/games/${form.rawgSlug}`}
 											target="_blank"
 											rel="noopener noreferrer"
-											title="Abrir página do jogo no RAWG.io"
+											title={L("Abrir página do jogo no RAWG.io", "Open game page on RAWG.io")}
 										>
 											<ExternalLinkIcon size={13} />
 										</a>
@@ -3176,7 +3561,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 										<input
 											type="text"
 											className="gvh-sidebar-input"
-											placeholder="Pesquisar no RAWG..."
+											placeholder={L("Pesquisar no RAWG...", "Search on RAWG...")}
 											value={rawgRelinkQuery}
 											onChange={(e) => setRawgRelinkQuery(e.target.value)}
 											onKeyDown={(e) => {
@@ -3191,7 +3576,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 											className="gvh-mini-square-btn"
 											disabled={rawgRelinkSearching}
 											onClick={() => void handleSearchRawgRelink()}
-											title="Buscar no RAWG"
+											title={L("Buscar no RAWG", "Search on RAWG")}
 										>
 											<SearchIcon size={13} />
 										</button>
@@ -3211,7 +3596,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 												>
 													<strong>{item.name}</strong>
 													<span>
-														{item.released ? item.released.slice(0, 4) : "Sem ano"}
+														{item.released ? item.released.slice(0, 4) : L("Sem ano", "No year")}
 														{item.metacritic ? ` · MC ${item.metacritic}` : ""}
 														{item.playtime ? ` · ~${item.playtime}h` : ""}
 													</span>
@@ -3228,10 +3613,14 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 									<div className="gvh-source-status">
 										<div className={`gvh-source-state ${form.steamAppId ? "is-connected" : ""}`}>
 											<SteamIcon size={12} />
-											<span>{form.steamAppId ? "Conectado" : "Não vinculado"}</span>
+											<span>
+												{form.steamAppId ? L("Conectado", "Connected") : L("Não vinculado", "Unlinked")}
+											</span>
 										</div>
 										<span className="gvh-source-id">
-											{form.steamAppId ? `Steam · ${form.steamAppId}` : "Steam AppID pendente"}
+											{form.steamAppId
+												? `Steam · ${form.steamAppId}`
+												: L("Steam AppID pendente", "Steam AppID pending")}
 										</span>
 										{steamAchInfo && (
 											<span className="gvh-source-ach-hint">{steamAchInfo}</span>
@@ -3245,7 +3634,10 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 												className={`gvh-mini-square-btn ${steamSyncing ? "is-spinning" : ""}`}
 												disabled={steamSyncing}
 												onClick={() => void handleSyncSteamSingle()}
-												title="Sincronizar horas, última sessão e conquistas deste jogo na Steam"
+												title={L(
+													"Sincronizar horas, última sessão e conquistas deste jogo na Steam",
+													"Sync playtime, last session, and achievements for this game on Steam"
+												)}
 											>
 												<RefreshIcon size={13} />
 											</button>
@@ -3258,7 +3650,10 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 													setShowSteamLinkBox((v) => !v);
 													setSteamAppIdInput(form.steamAppId ? String(form.steamAppId) : "");
 												}}
-												title="Definir ou alterar Steam AppID manualmente"
+												title={L(
+													"Definir ou alterar Steam AppID manualmente",
+													"Set or change Steam AppID manually"
+												)}
 											>
 												<SwapIcon size={13} />
 											</button>
@@ -3269,7 +3664,10 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 												href={getSteamStoreUrl(form.steamAppId)}
 												target="_blank"
 												rel="noopener noreferrer"
-												title="Abrir página do jogo na loja Steam"
+												title={L(
+													"Abrir página do jogo na loja Steam",
+													"Open game page on Steam store"
+												)}
 											>
 												<ExternalLinkIcon size={13} />
 											</a>
@@ -3284,7 +3682,10 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 										<input
 											type="text"
 											className="gvh-sidebar-input"
-											placeholder="AppID ou URL store.steampowered.com/app/..."
+											placeholder={L(
+												"AppID ou URL store.steampowered.com/app/...",
+												"AppID or store.steampowered.com/app/... URL"
+											)}
 											value={steamAppIdInput}
 											onChange={(e) => setSteamAppIdInput(e.target.value)}
 											onKeyDown={(e) => {
@@ -3303,7 +3704,10 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 										</button>
 									</div>
 									<span className="gvh-muted-note">
-										Cole o número (ex.: 620) ou a URL da loja Steam. Deixe vazio para desvincular.
+										{L(
+											"Cole o número (ex.: 620) ou a URL da loja Steam. Deixe vazio para desvincular.",
+											"Paste the numeric AppID (e.g. 620) or Steam store URL. Leave empty to unlink."
+										)}
 									</span>
 								</div>
 							)}
@@ -3313,10 +3717,12 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 									<div className="gvh-source-status">
 										<div className={`gvh-source-state ${form.igdbId ? "is-connected" : ""}`}>
 											<ClockIcon size={12} />
-											<span>{form.igdbId ? "Conectado" : "Não vinculado"}</span>
+											<span>
+												{form.igdbId ? L("Conectado", "Connected") : L("Não vinculado", "Unlinked")}
+											</span>
 										</div>
 										<span className="gvh-source-id">
-											{form.igdbId ? `IGDB · ${form.igdbId}` : "IGDB pendente"}
+											{form.igdbId ? `IGDB · ${form.igdbId}` : L("IGDB pendente", "IGDB pending")}
 										</span>
 									</div>
 
@@ -3327,7 +3733,10 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 												className={`gvh-mini-square-btn ${igdbSyncing ? "is-spinning" : ""}`}
 												disabled={igdbSyncing}
 												onClick={() => void handleRefreshIgdb()}
-												title="Buscar tempos estimados oficiais (Rápido / Normal / 100%) na IGDB"
+												title={L(
+													"Buscar tempos estimados oficiais (Rápido / Normal / 100%) na IGDB",
+													"Fetch official time-to-beat estimates (Hastily / Normally / 100%) from IGDB"
+												)}
 											>
 												<RefreshIcon size={13} />
 											</button>
@@ -3340,7 +3749,10 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 													setShowIgdbRelink((v) => !v);
 													setIgdbRelinkQuery(form.title || game.title);
 												}}
-												title="Buscar e vincular outro jogo na IGDB"
+												title={L(
+													"Buscar e vincular outro jogo na IGDB",
+													"Search and link another game on IGDB"
+												)}
 											>
 												<SwapIcon size={13} />
 											</button>
@@ -3351,7 +3763,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 												href={getIgdbGameUrl(form.igdbSlug)}
 												target="_blank"
 												rel="noopener noreferrer"
-												title="Abrir página do jogo no IGDB.com"
+												title={L("Abrir página do jogo no IGDB.com", "Open game page on IGDB.com")}
 											>
 												<ExternalLinkIcon size={13} />
 											</a>
@@ -3366,7 +3778,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 										<input
 											type="text"
 											className="gvh-sidebar-input"
-											placeholder="Pesquisar na IGDB..."
+											placeholder={L("Pesquisar na IGDB...", "Search on IGDB...")}
 											value={igdbRelinkQuery}
 											onChange={(e) => setIgdbRelinkQuery(e.target.value)}
 											onKeyDown={(e) => {
@@ -3381,7 +3793,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 											className="gvh-mini-square-btn"
 											disabled={igdbRelinkSearching}
 											onClick={() => void handleSearchIgdbRelink()}
-											title="Buscar na IGDB"
+											title={L("Buscar na IGDB", "Search on IGDB")}
 										>
 											<SearchIcon size={13} />
 										</button>
@@ -3405,7 +3817,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 												>
 													<strong>{item.name}</strong>
 													<span>
-														{item.releaseYear ?? "Sem ano"} · IGDB #{item.id}
+														{item.releaseYear ?? L("Sem ano", "No year")} · IGDB #{item.id}
 													</span>
 												</button>
 											))}
@@ -3423,7 +3835,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 									<input
 										type="text"
 										className="gvh-sidebar-input"
-										placeholder="Adicionar tag e Enter..."
+										placeholder={L("Adicionar tag e Enter...", "Add tag and press Enter...")}
 										value={tagInput}
 										onChange={(e) => setTagInput(e.target.value)}
 										onKeyDown={(e) => {
@@ -3435,22 +3847,22 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 									/>
 								)}
 								<div className="gvh-chip-group">
-									{form.tags.map((t) => (
-										<span key={t} className="gvh-tag-pill">
+									{form.tags.map((tag) => (
+										<span key={tag} className="gvh-tag-pill">
 											<button
 												type="button"
 												className="gvh-tag-pill-text"
-												onClick={() => onQuickFilter({ tag: t })}
-												title={`Filtrar pela tag #${t}`}
+												onClick={() => onQuickFilter({ tag })}
+												title={L(`Filtrar pela tag #${tag}`, `Filter by tag #${tag}`)}
 											>
-												#{t}
+												#{tag}
 											</button>
-											{isEditing && t.toLowerCase() !== "jogo" && (
+											{isEditing && tag.toLowerCase() !== "jogo" && (
 												<button
 													type="button"
 													className="gvh-tag-pill-x"
-													onClick={() => removeTag(t)}
-													aria-label={`Remover tag ${t}`}
+													onClick={() => removeTag(tag)}
+													aria-label={L(`Remover tag ${tag}`, `Remove tag ${tag}`)}
 												>
 													<XIcon size={10} />
 												</button>
@@ -3463,23 +3875,23 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 
 						{/* Dates & File Info Card */}
 						<div className="gvh-studio-panel">
-							<div className="gvh-panel-label">ARQUIVO & DATAS</div>
+							<div className="gvh-panel-label">{L("ARQUIVO & DATAS", "FILE & DATES")}</div>
 							<div className="gvh-dates-list">
 								<div>
-									<span>Arquivo</span>
+									<span>{L("Arquivo", "File")}</span>
 									<strong title={game.fileName}>{game.fileName}</strong>
 								</div>
 								<div>
-									<span>Pasta</span>
+									<span>{L("Pasta", "Folder")}</span>
 									<strong>{folderOnly}</strong>
 								</div>
 								<div>
-									<span>Adicionado</span>
-									<strong>{formatShortDate(game.ctime)}</strong>
+									<span>{L("Adicionado", "Added")}</span>
+									<strong>{formatShortDate(game.ctime, intlLocale)}</strong>
 								</div>
 								<div>
-									<span>Atualizado</span>
-									<strong>{formatShortDate(game.mtime)}</strong>
+									<span>{L("Atualizado", "Updated")}</span>
+									<strong>{formatShortDate(game.mtime, intlLocale)}</strong>
 								</div>
 							</div>
 						</div>

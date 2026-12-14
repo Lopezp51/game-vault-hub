@@ -25,6 +25,8 @@ import {
 	ZapIcon,
 } from "../icons/ConsoleIcons";
 import { PlatinumRibbon, ribbonStaggerFromKey } from "./PlatinumRibbon";
+import { useI18n } from "../../i18n/react";
+import { getIntlLocale } from "../../i18n";
 
 interface AnnualWrappedModalProps {
 	games: GameRecord[];
@@ -34,16 +36,12 @@ interface AnnualWrappedModalProps {
 	onSaveWrappedNote: (filePath: string, content: string) => Promise<void>;
 }
 
-function formatBRL(value: number): string {
-	return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-}
-
-function formatShortIsoPt(iso: string): string {
+function formatDayMonthIso(iso: string, intlLocale: string): string {
 	const m = iso.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
 	if (!m) return iso;
 	const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
 	if (Number.isNaN(d.getTime())) return iso;
-	return d.toLocaleDateString("pt-BR", {
+	return d.toLocaleDateString(intlLocale, {
 		day: "2-digit",
 		month: "short",
 		timeZone: "UTC",
@@ -57,6 +55,17 @@ export const AnnualWrappedModal: React.FC<AnnualWrappedModalProps> = ({
 	onOpenGame,
 	onSaveWrappedNote,
 }) => {
+	const {
+		locale,
+		currency,
+		L,
+		t,
+		formatCurrency,
+		formatCurrencyPerHour,
+		formatNumber,
+		getStatusLabel,
+	} = useI18n();
+	const intlLocale = getIntlLocale(locale);
 	const availableYears = useMemo(() => getAvailableWrappedYears(games), [games]);
 
 	const defaultScope: WrappedScope = useMemo(() => {
@@ -87,7 +96,10 @@ export const AnnualWrappedModal: React.FC<AnnualWrappedModalProps> = ({
 		return () => window.removeEventListener("keydown", handleEsc);
 	}, [onClose]);
 
-	const report = useMemo(() => computeAnnualWrapped(games, scope), [games, scope]);
+	const report = useMemo(
+		() => computeAnnualWrapped(games, scope, locale),
+		[games, scope, locale]
+	);
 
 	const quickYears = availableYears.slice(0, 4);
 	const olderYears = availableYears.slice(4);
@@ -122,13 +134,15 @@ export const AnnualWrappedModal: React.FC<AnnualWrappedModalProps> = ({
 		if (savingNote) return;
 		setSavingNote(true);
 		try {
-			const filePath = resolveWrappedNotePath(scope);
-			const markdown = buildWrappedMarkdown(report);
+			const filePath = resolveWrappedNotePath(scope, locale);
+			const markdown = buildWrappedMarkdown(report, locale, currency);
 			await onSaveWrappedNote(filePath, markdown);
-			new Notice(`Retrospectiva salva em ${filePath}!`, 4500);
+			new Notice(t("notice.wrappedSaved", { path: filePath }), 4500);
 		} catch (err) {
 			new Notice(
-				err instanceof Error ? err.message : "Erro ao salvar nota da retrospectiva."
+				err instanceof Error
+					? err.message
+					: L("Erro ao salvar nota da retrospectiva.", "Failed to save wrapped summary note.")
 			);
 		} finally {
 			setSavingNote(false);
@@ -139,20 +153,24 @@ export const AnnualWrappedModal: React.FC<AnnualWrappedModalProps> = ({
 		const parts: string[] = [];
 		if (report.kpis.platinumCount > 0) {
 			parts.push(
-				`${report.kpis.platinumCount} ${report.kpis.platinumCount === 1 ? "platina" : "platinas"}`
+				`${report.kpis.platinumCount} ${
+					report.kpis.platinumCount === 1
+						? L("platina", "platinum")
+						: L("platinas", "platinums")
+				}`
 			);
 		}
 		if (report.byFamily[0]) {
-			parts.push(`família destaque: ${report.byFamily[0].label}`);
+			parts.push(`${L("família destaque", "top family")}: ${report.byFamily[0].label}`);
 		}
 		if (report.byGenre[0]) {
-			parts.push(`gênero #1: ${report.byGenre[0].label}`);
+			parts.push(`${L("gênero #1", "#1 genre")}: ${report.byGenre[0].label}`);
 		}
 		if (report.peakMonth && scope !== "all") {
-			parts.push(`pico em ${report.peakMonth.fullLabel}`);
+			parts.push(`${L("pico em", "peak in")} ${report.peakMonth.fullLabel}`);
 		}
 		return parts.join(" · ");
-	}, [report, scope]);
+	}, [report, scope, L]);
 
 	return (
 		<div className="gvh-modal-backdrop" onClick={onClose}>
@@ -161,7 +179,7 @@ export const AnnualWrappedModal: React.FC<AnnualWrappedModalProps> = ({
 				onClick={(e) => e.stopPropagation()}
 				role="dialog"
 				aria-modal="true"
-				aria-label={`Retrospectiva Anual — ${report.label}`}
+				aria-label={`${t("toolbar.wrapped")} — ${report.label}`}
 			>
 				{/* ==================== STICKY HEADER ==================== */}
 				<div className="gvh-wrap-header">
@@ -170,11 +188,14 @@ export const AnnualWrappedModal: React.FC<AnnualWrappedModalProps> = ({
 							<SparklesIcon size={17} />
 						</span>
 						<div>
-							<h2 className="gvh-wrap-title">Retrospectiva Gamer</h2>
+							<h2 className="gvh-wrap-title">{t("wrapped.title")}</h2>
 							<span className="gvh-wrap-subtitle">
 								{availableYears.length > 0
-									? `Histórico de ${availableYears[availableYears.length - 1]} a ${availableYears[0]}`
-									: "Sem datas registradas ainda"}
+									? L(
+											`Histórico de ${availableYears[availableYears.length - 1]} a ${availableYears[0]}`,
+											`History from ${availableYears[availableYears.length - 1]} to ${availableYears[0]}`
+										)
+									: L("Sem datas registradas ainda", "No dates recorded yet")}
 							</span>
 						</div>
 					</div>
@@ -188,8 +209,11 @@ export const AnnualWrappedModal: React.FC<AnnualWrappedModalProps> = ({
 								const prev = orderedScopes[currentScopeIdx - 1];
 								if (prev !== undefined) setScope(prev);
 							}}
-							title="Período anterior à esquerda (mais recente)"
-							aria-label="Ano mais recente"
+							title={L(
+								"Período anterior à esquerda (mais recente)",
+								"Previous period to the left (more recent)"
+							)}
+							aria-label={L("Ano mais recente", "More recent year")}
 						>
 							<ChevronLeftIcon size={15} />
 						</button>
@@ -222,9 +246,9 @@ export const AnnualWrappedModal: React.FC<AnnualWrappedModalProps> = ({
 										const v = Number(e.target.value);
 										if (Number.isFinite(v) && v > 0) setScope(v);
 									}}
-									aria-label="Selecionar ano anterior"
+									aria-label={L("Selecionar ano anterior", "Select earlier year")}
 								>
-									<option value="">Outros anos...</option>
+									<option value="">{L("Outros anos...", "Other years...")}</option>
 									{olderYears.map((y) => (
 										<option key={y} value={String(y)}>
 											{y}
@@ -238,7 +262,7 @@ export const AnnualWrappedModal: React.FC<AnnualWrappedModalProps> = ({
 								className={`gvh-wrap-year-pill ${scope === "all" ? "is-active" : ""}`}
 								onClick={() => setScope("all")}
 							>
-								Todos
+								{t("common.all")}
 							</button>
 						</div>
 
@@ -253,8 +277,11 @@ export const AnnualWrappedModal: React.FC<AnnualWrappedModalProps> = ({
 								const next = orderedScopes[currentScopeIdx + 1];
 								if (next !== undefined) setScope(next);
 							}}
-							title="Próximo período à direita (ano anterior / Todos)"
-							aria-label="Ano anterior"
+							title={L(
+								"Próximo período à direita (ano anterior / Todos)",
+								"Next period to the right (earlier year / All)"
+							)}
+							aria-label={L("Ano anterior", "Earlier year")}
 						>
 							<ChevronRightIcon size={15} />
 						</button>
@@ -266,17 +293,24 @@ export const AnnualWrappedModal: React.FC<AnnualWrappedModalProps> = ({
 							className="gvh-secondary-btn"
 							disabled={savingNote || report.kpis.activeCount === 0}
 							onClick={() => void handleSaveNote()}
-							title={`Salvar resumo completo em ${resolveWrappedNotePath(scope)}`}
+							title={L(
+								`Salvar resumo completo em ${resolveWrappedNotePath(scope, locale)}`,
+								`Save full summary to ${resolveWrappedNotePath(scope, locale)}`
+							)}
 						>
 							<FileTextIcon size={13} />
-							<span>{savingNote ? "Salvando..." : "Salvar resumo .md"}</span>
+							<span>
+								{savingNote
+									? L("Salvando...", "Saving...")
+									: L("Salvar resumo .md", "Save .md summary")}
+							</span>
 						</button>
 						<button
 							type="button"
 							className="gvh-modal-close is-static"
 							onClick={onClose}
-							aria-label="Fechar"
-							title="Fechar (Esc)"
+							aria-label={t("common.close")}
+							title={L("Fechar (Esc)", "Close (Esc)")}
 						>
 							<XIcon size={16} />
 						</button>
@@ -307,7 +341,7 @@ export const AnnualWrappedModal: React.FC<AnnualWrappedModalProps> = ({
 								<span className="gvh-wrap-eyebrow">
 									<SparklesIcon size={12} />
 									{scope === "all"
-										? "HISTÓRICO COMPLETO DA COLEÇÃO"
+										? L("HISTÓRICO COMPLETO DA COLEÇÃO", "ALL-TIME COLLECTION HISTORY")
 										: `GAMING WRAPPED · ${scope}`}
 								</span>
 								<h1 className="gvh-wrap-hero-headline">
@@ -315,17 +349,21 @@ export const AnnualWrappedModal: React.FC<AnnualWrappedModalProps> = ({
 										<>
 											<strong>{report.kpis.finishedCount}</strong>{" "}
 											{report.kpis.finishedCount === 1
-												? "jogo finalizado"
-												: "jogos finalizados"}{" "}
-											{scope === "all" ? "registrados" : `em ${scope}`}
+												? L("jogo finalizado", "completed game")
+												: L("jogos finalizados", "completed games")}{" "}
+											{scope === "all"
+												? L("registrados", "recorded")
+												: L(`em ${scope}`, `in ${scope}`)}
 										</>
 									) : (
 										<>
 											<strong>{report.kpis.activeCount}</strong>{" "}
 											{report.kpis.activeCount === 1
-												? "jogo jogado"
-												: "jogos jogados"}{" "}
-											{scope === "all" ? "no histórico" : `em ${scope}`}
+												? L("jogo jogado", "game played")
+												: L("jogos jogados", "games played")}{" "}
+											{scope === "all"
+												? L("no histórico", "all time")
+												: L(`em ${scope}`, `in ${scope}`)}
 										</>
 									)}
 								</h1>
@@ -340,8 +378,11 @@ export const AnnualWrappedModal: React.FC<AnnualWrappedModalProps> = ({
 										<CrownIcon size={13} />
 										<span>
 											{scope === "all"
-												? "MELHORES DE TODOS OS TEMPOS"
-												: `PÓDIO GOTY PESSOAL · ${scope}`}
+												? L("MELHORES DE TODOS OS TEMPOS", "ALL-TIME BEST")
+												: L(
+														`PÓDIO GOTY PESSOAL · ${scope}`,
+														`PERSONAL GOTY PODIUM · ${scope}`
+													)}
 										</span>
 									</div>
 									<div className="gvh-wrap-podium-cards">
@@ -354,7 +395,7 @@ export const AnnualWrappedModal: React.FC<AnnualWrappedModalProps> = ({
 													type="button"
 													className={`gvh-wrap-podium-card is-rank-${rank}`}
 													onClick={() => onOpenGame(game)}
-													title={`Abrir ficha de ${game.title}`}
+													title={L(`Abrir ficha de ${game.title}`, `Open details for ${game.title}`)}
 												>
 													<span className={`gvh-wrap-rank-badge is-rank-${rank}`}>
 														#{rank}
@@ -380,7 +421,7 @@ export const AnnualWrappedModal: React.FC<AnnualWrappedModalProps> = ({
 																<StarIcon size={10} /> {game.nota}
 															</span>
 															{game.platinado && (
-																<span className="is-plat" title="Platinado">
+																<span className="is-plat" title={t("common.platinumed")}>
 																	<PlatinumRibbon
 																		size={15}
 																		animated
@@ -407,7 +448,7 @@ export const AnnualWrappedModal: React.FC<AnnualWrappedModalProps> = ({
 					{/* 2. KPI STRIP */}
 					<section className="gvh-wrap-kpi-grid">
 						<div className="gvh-wrap-kpi-card">
-							<span className="gvh-wrap-kpi-label">Finalizados</span>
+							<span className="gvh-wrap-kpi-label">{L("Finalizados", "Completed")}</span>
 							<strong className="gvh-wrap-kpi-val is-blue">
 								{report.kpis.finishedCount}
 							</strong>
@@ -416,42 +457,54 @@ export const AnnualWrappedModal: React.FC<AnnualWrappedModalProps> = ({
 									<>
 										<PlatinumRibbon size={13} />{" "}
 										{report.kpis.platinumCount}{" "}
-										{report.kpis.platinumCount === 1 ? "platina" : "platinas"}
+										{report.kpis.platinumCount === 1
+											? L("platina", "platinum")
+											: L("platinas", "platinums")}
 									</>
 								) : (
-									"Sem platinas no período"
+									L("Sem platinas no período", "No platinums in period")
 								)}
 							</small>
 						</div>
 
 						<div className="gvh-wrap-kpi-card">
-							<span className="gvh-wrap-kpi-label">Jogos Ativos no Período</span>
+							<span className="gvh-wrap-kpi-label">
+								{L("Jogos Ativos no Período", "Active Games in Period")}
+							</span>
 							<strong className="gvh-wrap-kpi-val is-green">
 								{report.kpis.activeCount}
 							</strong>
 							<small>
 								{report.kpis.playedOnlyCount > 0
-									? `+${report.kpis.playedOnlyCount} em andamento / contínuos`
-									: "Todos com data de conclusão"}
+									? L(
+											`+${report.kpis.playedOnlyCount} em andamento / contínuos`,
+											`+${report.kpis.playedOnlyCount} in progress / ongoing`
+										)
+									: L("Todos com data de conclusão", "All with completion date")}
 							</small>
 						</div>
 
 						<div className="gvh-wrap-kpi-card">
-							<span className="gvh-wrap-kpi-label">Horas Acumuladas</span>
+							<span className="gvh-wrap-kpi-label">
+								{L("Horas Acumuladas", "Accumulated Hours")}
+							</span>
 							<strong className="gvh-wrap-kpi-val">
-								{report.kpis.totalHoursActive.toLocaleString("pt-BR")}h
+								{formatNumber(report.kpis.totalHoursActive)}h
 							</strong>
 							<small>
-								Total acumulado nos jogos do período
+								{L("Total acumulado nos jogos do período", "Total hours across period games")}
 								{report.kpis.totalHoursFinished > 0 &&
 								report.kpis.totalHoursFinished !== report.kpis.totalHoursActive
-									? ` (${report.kpis.totalHoursFinished.toLocaleString("pt-BR")}h zerados)`
+									? L(
+											` (${formatNumber(report.kpis.totalHoursFinished)}h zerados)`,
+											` (${formatNumber(report.kpis.totalHoursFinished)}h completed)`
+										)
 									: ""}
 							</small>
 						</div>
 
 						<div className="gvh-wrap-kpi-card">
-							<span className="gvh-wrap-kpi-label">Nota Média</span>
+							<span className="gvh-wrap-kpi-label">{L("Nota Média", "Average Rating")}</span>
 							<strong
 								className="gvh-wrap-kpi-val"
 								style={{
@@ -467,26 +520,35 @@ export const AnnualWrappedModal: React.FC<AnnualWrappedModalProps> = ({
 							</strong>
 							<small>
 								{report.kpis.ratedCount > 0
-									? `${report.kpis.ratedCount} jogos avaliados`
-									: "Nenhum avaliado"}
+									? L(
+											`${report.kpis.ratedCount} jogos avaliados`,
+											`${report.kpis.ratedCount} games rated`
+										)
+									: L("Nenhum avaliado", "None rated")}
 							</small>
 						</div>
 
 						<div className="gvh-wrap-kpi-card">
-							<span className="gvh-wrap-kpi-label">Compras no Período</span>
+							<span className="gvh-wrap-kpi-label">
+								{L("Compras no Período", "Purchases in Period")}
+							</span>
 							<strong className="gvh-wrap-kpi-val">
 								{report.kpis.purchasedCount > 0
-									? formatBRL(report.kpis.totalPaid)
+									? formatCurrency(report.kpis.totalPaid)
 									: "—"}
 							</strong>
 							<small>
 								{report.kpis.purchasedCount > 0
-									? `${report.kpis.purchasedCount} ${report.kpis.purchasedCount === 1 ? "compra" : "compras"}${
+									? `${report.kpis.purchasedCount} ${
+											report.kpis.purchasedCount === 1
+												? L("compra", "purchase")
+												: L("compras", "purchases")
+										}${
 											report.kpis.totalSavings > 0
-												? ` · economia ${formatBRL(report.kpis.totalSavings)}`
+												? ` · ${L("economia", "saved")} ${formatCurrency(report.kpis.totalSavings)}`
 												: ""
 										}`
-									: "Sem compras registradas"}
+									: L("Sem compras registradas", "No recorded purchases")}
 							</small>
 						</div>
 					</section>
@@ -497,10 +559,16 @@ export const AnnualWrappedModal: React.FC<AnnualWrappedModalProps> = ({
 							<section className="gvh-wrap-panel">
 								<div className="gvh-panel-head">
 									<span className="gvh-panel-label">
-										EVOLUÇÃO HISTÓRICA DE JOGOS FINALIZADOS POR ANO
+										{L(
+											"EVOLUÇÃO HISTÓRICA DE JOGOS FINALIZADOS POR ANO",
+											"YEAR-BY-YEAR COMPLETED GAMES HISTORY"
+										)}
 									</span>
 									<span className="gvh-panel-sub">
-										Clique em qualquer ano para abrir o Wrapped daquele ano
+										{L(
+											"Clique em qualquer ano para abrir o Wrapped daquele ano",
+											"Click any year to open that year's Wrapped"
+										)}
 									</span>
 								</div>
 								<div className="gvh-wrap-bars-chart is-yearly">
@@ -515,7 +583,10 @@ export const AnnualWrappedModal: React.FC<AnnualWrappedModalProps> = ({
 												type="button"
 												className="gvh-wrap-bar-col"
 												onClick={() => setScope(item.year)}
-												title={`${item.year}: ${item.finishedCount} finalizados (${item.platinumCount} platinas)`}
+												title={L(
+													`${item.year}: ${item.finishedCount} finalizados (${item.platinumCount} platinas)`,
+													`${item.year}: ${item.finishedCount} completed (${item.platinumCount} platinums)`
+												)}
 											>
 												<span className="gvh-wrap-bar-num">
 													{item.finishedCount}
@@ -537,7 +608,7 @@ export const AnnualWrappedModal: React.FC<AnnualWrappedModalProps> = ({
 						<section className="gvh-wrap-panel">
 							<div className="gvh-panel-head">
 								<span className="gvh-panel-label">
-									LINHA DO TEMPO MENSAL ({scope})
+									{L(`LINHA DO TEMPO MENSAL (${scope})`, `MONTHLY TIMELINE (${scope})`)}
 								</span>
 								<div className="gvh-wrap-month-head-right">
 									{selectedMonth !== null && (
@@ -546,12 +617,12 @@ export const AnnualWrappedModal: React.FC<AnnualWrappedModalProps> = ({
 											className="gvh-quick-btn"
 											onClick={() => setSelectedMonth(null)}
 										>
-											Mostrar todos os meses
+											{L("Mostrar todos os meses", "Show all months")}
 										</button>
 									)}
 									{report.peakMonth && (
 										<span className="gvh-panel-sub">
-											Pico: {report.peakMonth.fullLabel} ({report.peakMonth.count})
+											{L("Pico", "Peak")}: {report.peakMonth.fullLabel} ({report.peakMonth.count})
 										</span>
 									)}
 								</div>
@@ -576,7 +647,10 @@ export const AnnualWrappedModal: React.FC<AnnualWrappedModalProps> = ({
 													prev === m.month ? null : m.month
 												)
 											}
-											title={`${m.fullLabel}: ${m.count} finalizado(s)`}
+											title={L(
+												`${m.fullLabel}: ${m.count} finalizado(s)`,
+												`${m.fullLabel}: ${m.count} completed`
+											)}
 										>
 											<span className="gvh-wrap-bar-num">
 												{m.count > 0 ? m.count : ""}
@@ -609,7 +683,7 @@ export const AnnualWrappedModal: React.FC<AnnualWrappedModalProps> = ({
 															{m.fullLabel.toUpperCase()}
 														</span>
 														<span className="gvh-wrap-zig-count">
-															{m.count} {m.count === 1 ? "jogo" : "jogos"}
+															{m.count} {m.count === 1 ? t("common.game") : t("common.games")}
 														</span>
 													</div>
 													<div className="gvh-wrap-zig-grid">
@@ -623,7 +697,10 @@ export const AnnualWrappedModal: React.FC<AnnualWrappedModalProps> = ({
 																	type="button"
 																	className="gvh-wrap-mini-card"
 																	onClick={() => onOpenGame(g)}
-																	title={`${g.title} — Finalizado em ${g.dataFim}`}
+																	title={L(
+																		`${g.title} — Finalizado em ${g.dataFim}`,
+																		`${g.title} — Completed on ${g.dataFim}`
+																	)}
 																>
 																	<div className="gvh-wrap-mini-poster">
 																		{g.coverUrl ? (
@@ -646,7 +723,7 @@ export const AnnualWrappedModal: React.FC<AnnualWrappedModalProps> = ({
 																		{g.platinado && (
 																			<span
 																				className="gvh-wrap-mini-plat"
-																				title="Platinado"
+																				title={t("common.platinumed")}
 																			>
 																				<PlatinumRibbon
 																					size={15}
@@ -670,7 +747,7 @@ export const AnnualWrappedModal: React.FC<AnnualWrappedModalProps> = ({
 																		{g.title}
 																	</span>
 																	<span className="gvh-wrap-mini-sub">
-																		{formatShortIsoPt(g.dataFim)}
+																		{formatDayMonthIso(g.dataFim, intlLocale)}
 																		{g.tempoJogadoHoras > 0
 																			? ` · ${g.tempoJogadoHoras}h`
 																			: ""}
@@ -689,7 +766,12 @@ export const AnnualWrappedModal: React.FC<AnnualWrappedModalProps> = ({
 							{report.undatedFinishedGames.length > 0 && selectedMonth === null && (
 								<div className="gvh-wrap-month-group">
 									<div className="gvh-wrap-month-title">
-										<strong>Finalizados em {scope} (sem mês exato)</strong>
+										<strong>
+											{L(
+												`Finalizados em ${scope} (sem mês exato)`,
+												`Completed in ${scope} (no exact month)`
+											)}
+										</strong>
 										<span>{report.undatedFinishedGames.length}</span>
 									</div>
 									<div className="gvh-wrap-poster-row">
@@ -726,8 +808,12 @@ export const AnnualWrappedModal: React.FC<AnnualWrappedModalProps> = ({
 						<section className="gvh-wrap-dual-grid">
 							<div className="gvh-wrap-panel">
 								<div className="gvh-panel-head">
-									<span className="gvh-panel-label">CONSOLES & FAMÍLIAS DOMINANTES</span>
-									<span className="gvh-panel-sub">Jogos ativos no período</span>
+									<span className="gvh-panel-label">
+										{L("CONSOLES & FAMÍLIAS DOMINANTES", "TOP CONSOLES & FAMILIES")}
+									</span>
+									<span className="gvh-panel-sub">
+										{L("Jogos ativos no período", "Active games in period")}
+									</span>
 								</div>
 								<div className="gvh-wrap-dist-list">
 									{report.byFamily.map((item) => (
@@ -761,7 +847,9 @@ export const AnnualWrappedModal: React.FC<AnnualWrappedModalProps> = ({
 
 							<div className="gvh-wrap-panel">
 								<div className="gvh-panel-head">
-									<span className="gvh-panel-label">GÊNEROS DOMINANTES</span>
+									<span className="gvh-panel-label">
+										{L("GÊNEROS DOMINANTES", "TOP GENRES")}
+									</span>
 									<span className="gvh-panel-sub">Top {report.byGenre.length}</span>
 								</div>
 								<div className="gvh-wrap-dist-list">
@@ -793,8 +881,12 @@ export const AnnualWrappedModal: React.FC<AnnualWrappedModalProps> = ({
 						report.records.oldestRetro) && (
 						<section className="gvh-wrap-panel">
 							<div className="gvh-panel-head">
-								<span className="gvh-panel-label">RECORDES DO PERÍODO</span>
-								<span className="gvh-panel-sub">Clique para abrir a ficha</span>
+								<span className="gvh-panel-label">
+									{L("RECORDES DO PERÍODO", "PERIOD RECORDS")}
+								</span>
+								<span className="gvh-panel-sub">
+									{L("Clique para abrir a ficha", "Click to open details")}
+								</span>
 							</div>
 							<div className="gvh-wrap-records-grid">
 								{report.records.longestGame && (
@@ -815,11 +907,14 @@ export const AnnualWrappedModal: React.FC<AnnualWrappedModalProps> = ({
 										</div>
 										<div className="gvh-wrap-record-body">
 											<span className="gvh-wrap-record-eyebrow">
-												<ClockIcon size={11} /> MAIS LONGO
+												<ClockIcon size={11} /> {L("MAIS LONGO", "LONGEST GAME")}
 											</span>
 											<strong>{report.records.longestGame.game.title}</strong>
 											<span className="gvh-wrap-record-metric is-amber">
-												{report.records.longestGame.hours}h jogadas
+												{L(
+													`${report.records.longestGame.hours}h jogadas`,
+													`${report.records.longestGame.hours}h played`
+												)}
 											</span>
 										</div>
 									</button>
@@ -845,11 +940,14 @@ export const AnnualWrappedModal: React.FC<AnnualWrappedModalProps> = ({
 										</div>
 										<div className="gvh-wrap-record-body">
 											<span className="gvh-wrap-record-eyebrow">
-												<ZapIcon size={11} /> ZERE RÁPIDO
+												<ZapIcon size={11} /> {L("ZERE RÁPIDO", "QUICK CLEAR")}
 											</span>
 											<strong>{report.records.shortestFinished.game.title}</strong>
 											<span className="gvh-wrap-record-metric is-sky">
-												Finalizado em {report.records.shortestFinished.hours}h
+												{L(
+													`Finalizado em ${report.records.shortestFinished.hours}h`,
+													`Completed in ${report.records.shortestFinished.hours}h`
+												)}
 											</span>
 										</div>
 									</button>
@@ -875,13 +973,14 @@ export const AnnualWrappedModal: React.FC<AnnualWrappedModalProps> = ({
 										</div>
 										<div className="gvh-wrap-record-body">
 											<span className="gvh-wrap-record-eyebrow">
-												<SparklesIcon size={11} /> MELHOR CUSTO-BENEFÍCIO
+												<SparklesIcon size={11} />{" "}
+												{L("MELHOR CUSTO-BENEFÍCIO", "BEST VALUE PER HOUR")}
 											</span>
 											<strong>{report.records.bestValuePerHour.game.title}</strong>
 											<span className="gvh-wrap-record-metric is-green">
-												{formatBRL(report.records.bestValuePerHour.costPerHour)}/h ·{" "}
-												{formatBRL(report.records.bestValuePerHour.paid)} em{" "}
-												{report.records.bestValuePerHour.hours}h
+												{formatCurrencyPerHour(report.records.bestValuePerHour.costPerHour)} ·{" "}
+												{formatCurrency(report.records.bestValuePerHour.paid)}{" "}
+												{L("em", "in")} {report.records.bestValuePerHour.hours}h
 											</span>
 										</div>
 									</button>
@@ -905,11 +1004,15 @@ export const AnnualWrappedModal: React.FC<AnnualWrappedModalProps> = ({
 										</div>
 										<div className="gvh-wrap-record-body">
 											<span className="gvh-wrap-record-eyebrow">
-												<CalendarIcon size={11} /> CLÁSSICO MAIS ANTIGO
+												<CalendarIcon size={11} />{" "}
+												{L("CLÁSSICO MAIS ANTIGO", "OLDEST CLASSIC")}
 											</span>
 											<strong>{report.records.oldestRetro.game.title}</strong>
 											<span className="gvh-wrap-record-metric is-purple">
-												Lançado em {report.records.oldestRetro.releaseYear}
+												{L(
+													`Lançado em ${report.records.oldestRetro.releaseYear}`,
+													`Released in ${report.records.oldestRetro.releaseYear}`
+												)}
 											</span>
 										</div>
 									</button>
@@ -923,10 +1026,14 @@ export const AnnualWrappedModal: React.FC<AnnualWrappedModalProps> = ({
 						<section className="gvh-wrap-panel">
 							<div className="gvh-panel-head">
 								<span className="gvh-panel-label">
-									TAMBÉM JOGADOS NO PERÍODO ({report.playedOnlyGames.length})
+									{L("TAMBÉM JOGADOS NO PERÍODO", "ALSO PLAYED IN PERIOD")} (
+									{report.playedOnlyGames.length})
 								</span>
 								<span className="gvh-panel-sub">
-									Baseado em última sessão (sem data de conclusão no período)
+									{L(
+										"Baseado em última sessão (sem data de conclusão no período)",
+										"Based on last session (no completion date in period)"
+									)}
 								</span>
 							</div>
 							<div className="gvh-wrap-played-grid">
@@ -957,7 +1064,7 @@ export const AnnualWrappedModal: React.FC<AnnualWrappedModalProps> = ({
 														size={10}
 														color={stDef.color}
 													/>
-													{stDef.label}
+													{getStatusLabel(g.status)}
 													{g.tempoJogadoHoras > 0
 														? ` · ${g.tempoJogadoHoras}h`
 														: ""}
@@ -975,7 +1082,8 @@ export const AnnualWrappedModal: React.FC<AnnualWrappedModalProps> = ({
 						<section className="gvh-wrap-panel">
 							<div className="gvh-panel-head">
 								<span className="gvh-panel-label">
-									COMPRAS REGISTRADAS ({report.purchasedGames.length})
+									{L("COMPRAS REGISTRADAS", "RECORDED PURCHASES")} (
+									{report.purchasedGames.length})
 								</span>
 								<button
 									type="button"
@@ -983,8 +1091,11 @@ export const AnnualWrappedModal: React.FC<AnnualWrappedModalProps> = ({
 									onClick={() => setShowPurchases((v) => !v)}
 								>
 									{showPurchases
-										? "Ocultar lista de compras"
-										: `Ver lista (${formatBRL(report.kpis.totalPaid)})`}
+										? L("Ocultar lista de compras", "Hide purchase list")
+										: L(
+												`Ver lista (${formatCurrency(report.kpis.totalPaid)})`,
+												`View list (${formatCurrency(report.kpis.totalPaid)})`
+											)}
 								</button>
 							</div>
 							{showPurchases && (
@@ -1003,7 +1114,7 @@ export const AnnualWrappedModal: React.FC<AnnualWrappedModalProps> = ({
 												{g.title}
 											</strong>
 											<span className="gvh-wrap-purchase-val">
-												{g.valorPago !== null ? formatBRL(g.valorPago) : "—"}
+												{g.valorPago !== null ? formatCurrency(g.valorPago) : "—"}
 											</span>
 										</button>
 									))}

@@ -35,7 +35,8 @@ import type { TriagePresetId } from "../data/quickTriage";
 import { computeFranchiseSummary, isDlcEntry } from "../data/franchiseAndDlc";
 import { getGameLinkStem } from "../data/curatedLists";
 import { ListChecksIcon } from "./icons/ConsoleIcons";
-import { getFamilyDef } from "../data/consoles";
+import { getIntlLocale } from "../i18n";
+import { useI18n } from "../i18n/react";
 import { resolveHubPlatformTheme } from "../data/platformTheme";
 import type { SteamSingleSyncResult } from "../data/steamSyncService";
 import type { SaveLocalAssetOptions } from "../data/gameWriter";
@@ -141,6 +142,7 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 	onCreateGameCanvas,
 	onRenderMarkdown,
 }) => {
+	const { locale, L, getFamilyLabel } = useI18n();
 	const [filter, setFilter] = useState<FilterState>(DEFAULT_FILTER_STATE);
 	const [viewMode, setViewMode] = useState<ViewMode>(settings.defaultViewMode);
 	const [activeTab, setActiveTab] = useState<HubTabId>(
@@ -256,8 +258,8 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 		for (const g of games) {
 			if (g.franquia) set.add(g.franquia);
 		}
-		return Array.from(set).sort((a, b) => a.localeCompare(b, "pt-BR"));
-	}, [games]);
+		return Array.from(set).sort((a, b) => a.localeCompare(b, getIntlLocale(locale)));
+	}, [games, locale]);
 
 	const availableTags = useMemo(() => {
 		const set = new Set<string>();
@@ -266,8 +268,8 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 				if (t.toLowerCase() !== "jogo") set.add(t);
 			}
 		}
-		return Array.from(set).sort((a, b) => a.localeCompare(b, "pt-BR"));
-	}, [games]);
+		return Array.from(set).sort((a, b) => a.localeCompare(b, getIntlLocale(locale)));
+	}, [games, locale]);
 
 	const unassignedCount = useMemo(
 		() => games.reduce((acc, g) => acc + (g.plataformas.length === 0 ? 1 : 0), 0),
@@ -398,9 +400,9 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 
 	const activeScopeLabel = useMemo(() => {
 		if (filter.subConsole) return filter.subConsole;
-		if (filter.family !== "all") return getFamilyDef(filter.family).label;
+		if (filter.family !== "all") return getFamilyLabel(filter.family);
 		return null;
-	}, [filter.family, filter.subConsole]);
+	}, [filter.family, filter.subConsole, getFamilyLabel]);
 
 	const hasAnyModalOpen = Boolean(
 		activeDetailGame || showAddModal || showTriageModal || showWrappedModal
@@ -559,12 +561,14 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 							<strong>
 								{unassignedCount}{" "}
 								{unassignedCount === 1
-									? "jogo sem plataforma cadastrada"
-									: "jogos sem plataforma cadastrada"}
+									? L("jogo sem plataforma cadastrada", "game without a platform")
+									: L("jogos sem plataforma cadastrada", "games without a platform")}
 							</strong>
 							<span>
-								Classifique vários em segundos usando 1 clique, teclas 1–9 ou seleção em
-								lote.
+								{L(
+									"Classifique vários em segundos usando 1 clique, teclas 1–9 ou seleção em lote.",
+									"Classify multiple games in seconds with 1 click, keys 1–9, or batch selection."
+								)}
 							</span>
 						</div>
 					</div>
@@ -574,7 +578,7 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 						onClick={() => handleOpenTriage("unassigned")}
 					>
 						<ListChecksIcon size={14} />
-						<span>Abrir Triagem Rápida</span>
+						<span>{L("Abrir Triagem Rápida", "Open Quick Triage")}</span>
 					</button>
 				</div>
 			)}

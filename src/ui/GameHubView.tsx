@@ -6,6 +6,7 @@ import type { CuratedListDraft, GameEditableFields, GameRecord } from "../types/
 import type { SaveLocalAssetOptions } from "../data/gameWriter";
 import type { DiaryEntryInput, NotebookTemplateId } from "../data/gameNotebook";
 import { GameHubApp } from "./GameHubApp";
+import { I18nProvider } from "../i18n/react";
 
 export const VIEW_TYPE_GAME_HUB = "game-vault-hub-view";
 
@@ -90,7 +91,14 @@ export class GameHubView extends ItemView {
 		const games = this.plugin.indexService.getAllGames();
 
 		this.root.render(
-			React.createElement(GameHubApp, {
+			React.createElement(
+				I18nProvider,
+				{
+					language: this.plugin.settings.language,
+					currency: this.plugin.settings.currency,
+					systemLanguage: this.plugin.getObsidianLanguage(),
+				},
+				React.createElement(GameHubApp, {
 				games,
 				settings: this.plugin.settings,
 				externalAddTrigger: this.addTrigger,
@@ -260,6 +268,7 @@ export class GameHubView extends ItemView {
 					await MarkdownRenderer.render(this.app, markdown, containerEl, sourcePath, this);
 				},
 			})
+			)
 		);
 	}
 }

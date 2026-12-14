@@ -32,6 +32,8 @@ import {
 	TrashIcon,
 	XIcon,
 } from "../icons/ConsoleIcons";
+import { getIntlLocale } from "../../i18n";
+import { useI18n } from "../../i18n/react";
 
 interface CuratedListsViewProps {
 	lists: CuratedListRecord[];
@@ -100,6 +102,7 @@ export const CuratedListsView: React.FC<CuratedListsViewProps> = ({
 	onOpenListInLibrary,
 	onOpenListNote,
 }) => {
+	const { locale, t, L, formatHours, getStatusLabel } = useI18n();
 	const [isCreatingNew, setIsCreatingNew] = useState(false);
 	const [isEditing, setIsEditing] = useState(false);
 	const [draft, setDraft] = useState<CuratedListDraft>(() => createEmptyDraft());
@@ -111,7 +114,10 @@ export const CuratedListsView: React.FC<CuratedListsViewProps> = ({
 	const [dragIndex, setDragIndex] = useState<number | null>(null);
 	const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
 
-	const templates = useMemo(() => getCuratedListTemplates(), []);
+	const templates = useMemo(
+		() => getCuratedListTemplates(new Date().getFullYear(), locale),
+		[locale]
+	);
 
 	const selectedList = useMemo(
 		() =>
@@ -184,10 +190,13 @@ export const CuratedListsView: React.FC<CuratedListsViewProps> = ({
 				const aStarts = a.title.toLowerCase().startsWith(q) ? 0 : 1;
 				const bStarts = b.title.toLowerCase().startsWith(q) ? 0 : 1;
 				if (aStarts !== bStarts) return aStarts - bStarts;
-				return (b.nota ?? -1) - (a.nota ?? -1) || a.title.localeCompare(b.title, "pt-BR");
+				return (
+					(b.nota ?? -1) - (a.nota ?? -1) ||
+					a.title.localeCompare(b.title, getIntlLocale(locale))
+				);
 			})
 			.slice(0, 8);
-	}, [addQuery, allGames, existingKeysInDraft]);
+	}, [addQuery, allGames, existingKeysInDraft, locale]);
 
 	const handleStartCreate = (template?: CuratedListTemplate) => {
 		onSelectList(null);
@@ -223,7 +232,7 @@ export const CuratedListsView: React.FC<CuratedListsViewProps> = ({
 
 	const handleSave = async () => {
 		if (!draft.title.trim()) {
-			new Notice("Informe um título para a lista.");
+			new Notice(L("Informe um título para a lista.", "Please enter a title for the list."));
 			return;
 		}
 		setSaving(true);
@@ -234,9 +243,9 @@ export const CuratedListsView: React.FC<CuratedListsViewProps> = ({
 			setAddQuery("");
 			setConfirmTrash(false);
 			onSelectList(saved.filePath);
-			new Notice(`Lista "${saved.title}" salva!`);
+			new Notice(t("notice.listSaved", { title: saved.title }));
 		} catch (err) {
-			new Notice(err instanceof Error ? err.message : "Erro ao salvar lista.");
+			new Notice(err instanceof Error ? err.message : L("Erro ao salvar lista.", "Error saving list."));
 		} finally {
 			setSaving(false);
 		}
@@ -256,9 +265,13 @@ export const CuratedListsView: React.FC<CuratedListsViewProps> = ({
 			setIsCreatingNew(false);
 			setConfirmTrash(false);
 			onSelectList(null);
-			new Notice(`Lista "${title}" movida para a lixeira.`);
+			new Notice(
+				L(`Lista "${title}" movida para a lixeira.`, `List "${title}" moved to trash.`)
+			);
 		} catch (err) {
-			new Notice(err instanceof Error ? err.message : "Erro ao excluir lista.");
+			new Notice(
+				err instanceof Error ? err.message : L("Erro ao excluir lista.", "Error deleting list.")
+			);
 		} finally {
 			setSaving(false);
 		}
@@ -296,7 +309,9 @@ export const CuratedListsView: React.FC<CuratedListsViewProps> = ({
 
 	// ==================== DETAIL / EDITOR VIEW ====================
 	if (isCreatingNew || selectedList) {
-		const displayTitle = isEditing ? draft.title || "Nova Lista" : selectedList?.title || "";
+		const displayTitle = isEditing
+			? draft.title || L("Nova Lista", "New List")
+			: selectedList?.title || "";
 		const displayDesc = isEditing ? draft.descricao : selectedList?.descricao || "";
 		const displayIcon = isEditing ? draft.icone : selectedList?.icone || "🏆";
 		const displayRanked = isEditing ? draft.ranked : Boolean(selectedList?.ranked);
@@ -316,30 +331,34 @@ export const CuratedListsView: React.FC<CuratedListsViewProps> = ({
 						}}
 					>
 						<ChevronLeftIcon size={14} />
-						<span>Todas as listas</span>
+						<span>{L("Todas as listas", "All lists")}</span>
 					</button>
 
 					<div className="gvh-list-topbar-actions">
 						{!isEditing && selectedList && (
 							<>
-								<div className="gvh-list-layout-toggle" role="group" aria-label="Formato da lista">
+								<div
+									className="gvh-list-layout-toggle"
+									role="group"
+									aria-label={L("Formato da lista", "List layout")}
+								>
 									<button
 										type="button"
 										className={`gvh-list-layout-btn ${layout === "ranked-rows" ? "is-active" : ""}`}
 										onClick={() => setLayout("ranked-rows")}
-										title="Visualização editorial detalhada"
+										title={L("Visualização editorial detalhada", "Detailed editorial view")}
 									>
 										<ListIcon size={13} />
-										<span>Detalhada</span>
+										<span>{L("Detalhada", "Detailed")}</span>
 									</button>
 									<button
 										type="button"
 										className={`gvh-list-layout-btn ${layout === "grid" ? "is-active" : ""}`}
 										onClick={() => setLayout("grid")}
-										title="Grade de pôsteres"
+										title={L("Grade de pôsteres", "Poster grid")}
 									>
 										<GridIcon size={13} />
-										<span>Pôsteres</span>
+										<span>{L("Pôsteres", "Posters")}</span>
 									</button>
 								</div>
 
@@ -347,19 +366,25 @@ export const CuratedListsView: React.FC<CuratedListsViewProps> = ({
 									type="button"
 									className="gvh-secondary-btn"
 									onClick={() => onOpenListInLibrary(selectedList.title)}
-									title="Abrir estes jogos com os filtros completos na aba Biblioteca"
+									title={L(
+										"Abrir estes jogos com os filtros completos na aba Biblioteca",
+										"Open these games with full filters in the Library tab"
+									)}
 								>
-									<span>Ver na Biblioteca</span>
+									<span>{L("Ver na Biblioteca", "View in Library")}</span>
 								</button>
 
 								<button
 									type="button"
 									className="gvh-secondary-btn"
 									onClick={() => onOpenListNote(selectedList.filePath)}
-									title="Abrir nota Markdown desta lista no Obsidian"
+									title={L(
+										"Abrir nota Markdown desta lista no Obsidian",
+										"Open this list's Markdown note in Obsidian"
+									)}
 								>
 									<FileTextIcon size={13} />
-									<span>Nota .md</span>
+									<span>{L("Nota .md", ".md Note")}</span>
 								</button>
 
 								<button
@@ -368,7 +393,7 @@ export const CuratedListsView: React.FC<CuratedListsViewProps> = ({
 									onClick={handleEnterEdit}
 								>
 									<EditIcon size={13} />
-									<span>Editar lista</span>
+									<span>{L("Editar lista", "Edit list")}</span>
 								</button>
 							</>
 						)}
@@ -383,7 +408,11 @@ export const CuratedListsView: React.FC<CuratedListsViewProps> = ({
 										onClick={() => void handleTrash()}
 									>
 										<TrashIcon size={13} />
-										<span>{confirmTrash ? "Confirmar exclusão?" : "Excluir lista"}</span>
+										<span>
+											{confirmTrash
+												? L("Confirmar exclusão?", "Confirm delete?")
+												: L("Excluir lista", "Delete list")}
+										</span>
 									</button>
 								)}
 								<button
@@ -392,7 +421,7 @@ export const CuratedListsView: React.FC<CuratedListsViewProps> = ({
 									disabled={saving}
 									onClick={handleCancelEdit}
 								>
-									Cancelar
+									{t("common.cancel")}
 								</button>
 								<button
 									type="button"
@@ -400,7 +429,9 @@ export const CuratedListsView: React.FC<CuratedListsViewProps> = ({
 									disabled={saving}
 									onClick={() => void handleSave()}
 								>
-									<span>{saving ? "Salvando..." : "Salvar lista"}</span>
+									<span>
+										{saving ? L("Salvando...", "Saving...") : L("Salvar lista", "Save list")}
+									</span>
 								</button>
 							</>
 						)}
@@ -418,10 +449,14 @@ export const CuratedListsView: React.FC<CuratedListsViewProps> = ({
 						<div className="gvh-list-hero-main">
 							<div className="gvh-list-hero-badges">
 								<span className={`gvh-list-mode-badge ${displayRanked ? "is-ranked" : ""}`}>
-									{displayRanked ? "🏆 Ranking Ordenado" : "📚 Prateleira Curada"}
+									{displayRanked
+										? L("🏆 Ranking Ordenado", "🏆 Ranked List")
+										: L("📚 Prateleira Curada", "📚 Curated Shelf")}
 								</span>
 								{displayDestaque && (
-									<span className="gvh-list-featured-badge">★ Destaque na Vitrine</span>
+									<span className="gvh-list-featured-badge">
+										{L("★ Destaque na Vitrine", "★ Featured on Showcase")}
+									</span>
 								)}
 							</div>
 
@@ -436,20 +471,25 @@ export const CuratedListsView: React.FC<CuratedListsViewProps> = ({
 						<div className="gvh-list-hero-stats">
 							<div className="gvh-list-stat-pill">
 								<strong>{activeStats.totalItems}</strong>
-								<span>{activeStats.totalItems === 1 ? "jogo" : "jogos"}</span>
+								<span>{activeStats.totalItems === 1 ? t("common.game") : t("common.games")}</span>
 							</div>
 							{activeStats.resolvedCount > 0 && (
 								<div className="gvh-list-stat-pill">
 									<strong>
 										{activeStats.finishedCount}/{activeStats.resolvedCount}
 									</strong>
-									<span>finalizados ({activeStats.completionPercent}%)</span>
+									<span>
+										{L(
+											`finalizados (${activeStats.completionPercent}%)`,
+											`completed (${activeStats.completionPercent}%)`
+										)}
+									</span>
 								</div>
 							)}
 							{activeStats.totalHours > 0 && (
 								<div className="gvh-list-stat-pill">
 									<ClockIcon size={12} />
-									<strong>{activeStats.totalHours.toLocaleString("pt-BR")}h</strong>
+									<strong>{formatHours(activeStats.totalHours)}</strong>
 								</div>
 							)}
 							{activeStats.averageRating !== null && (
@@ -458,7 +498,7 @@ export const CuratedListsView: React.FC<CuratedListsViewProps> = ({
 									<strong style={{ color: getRatingColor(activeStats.averageRating) }}>
 										{activeStats.averageRating}
 									</strong>
-									<span>média</span>
+									<span>{L("média", "avg")}</span>
 								</div>
 							)}
 						</div>
@@ -471,10 +511,13 @@ export const CuratedListsView: React.FC<CuratedListsViewProps> = ({
 						<div className="gvh-list-editor-meta">
 							<div className="gvh-list-editor-row">
 								<label className="gvh-field gvh-list-field-grow">
-									<span>Título da lista</span>
+									<span>{L("Título da lista", "List title")}</span>
 									<input
 										type="text"
-										placeholder="Ex.: Top 10 da Vida, GOTY 2026, Clássicos da Infância..."
+										placeholder={L(
+											"Ex.: Top 10 da Vida, GOTY 2026, Clássicos da Infância...",
+											"e.g., All-Time Top 10, GOTY 2026, Childhood Classics..."
+										)}
 										value={draft.title}
 										onChange={(e) => setDraft((p) => ({ ...p, title: e.target.value }))}
 									/>
@@ -485,33 +528,42 @@ export const CuratedListsView: React.FC<CuratedListsViewProps> = ({
 										type="button"
 										className={`gvh-list-toggle-chip ${draft.ranked ? "is-active" : ""}`}
 										onClick={() => setDraft((p) => ({ ...p, ranked: !p.ranked }))}
-										title="Exibe posições numeradas #1, #2, #3 com medalhas de pódio"
+										title={L(
+											"Exibe posições numeradas #1, #2, #3 com medalhas de pódio",
+											"Shows numbered #1, #2, #3 positions with podium medals"
+										)}
 									>
-										<span>🏆 Lista Rankeada (#1, #2, #3)</span>
+										<span>{L("🏆 Lista Rankeada (#1, #2, #3)", "🏆 Ranked List (#1, #2, #3)")}</span>
 									</button>
 									<button
 										type="button"
 										className={`gvh-list-toggle-chip ${draft.destaque ? "is-active" : ""}`}
 										onClick={() => setDraft((p) => ({ ...p, destaque: !p.destaque }))}
-										title="Mostra esta lista em destaque na aba Vitrine"
+										title={L(
+											"Mostra esta lista em destaque na aba Vitrine",
+											"Feature this list on the Showcase tab"
+										)}
 									>
-										<span>★ Destacar na Vitrine</span>
+										<span>{L("★ Destacar na Vitrine", "★ Feature on Showcase")}</span>
 									</button>
 								</div>
 							</div>
 
 							<label className="gvh-field">
-								<span>Descrição curta (opcional)</span>
+								<span>{L("Descrição curta (opcional)", "Short description (optional)")}</span>
 								<input
 									type="text"
-									placeholder="Uma frase sobre o critério ou clima desta lista..."
+									placeholder={L(
+										"Uma frase sobre o critério ou clima desta lista...",
+										"A short line about the theme or criteria of this list..."
+									)}
 									value={draft.descricao}
 									onChange={(e) => setDraft((p) => ({ ...p, descricao: e.target.value }))}
 								/>
 							</label>
 
 							<div className="gvh-field">
-								<span>Ícone da lista</span>
+								<span>{L("Ícone da lista", "List icon")}</span>
 								<div className="gvh-list-icon-picker">
 									{LIST_ICON_PRESETS.map((ic) => (
 										<button
@@ -533,7 +585,10 @@ export const CuratedListsView: React.FC<CuratedListsViewProps> = ({
 								<SearchIcon size={14} />
 								<input
 									type="text"
-									placeholder="Buscar jogo na sua coleção para adicionar à lista..."
+									placeholder={L(
+										"Buscar jogo na sua coleção para adicionar à lista...",
+										"Search your collection to add a game to this list..."
+									)}
 									value={addQuery}
 									onChange={(e) => setAddQuery(e.target.value)}
 								/>
@@ -542,7 +597,7 @@ export const CuratedListsView: React.FC<CuratedListsViewProps> = ({
 										type="button"
 										className="gvh-list-clear-search"
 										onClick={() => setAddQuery("")}
-										aria-label="Limpar busca"
+										aria-label={L("Limpar busca", "Clear search")}
 									>
 										<XIcon size={12} />
 									</button>
@@ -578,7 +633,7 @@ export const CuratedListsView: React.FC<CuratedListsViewProps> = ({
 												</span>
 											</div>
 											<span className="gvh-list-adder-plus">
-												<PlusIcon size={13} /> Adicionar
+												<PlusIcon size={13} /> {t("common.add")}
 											</span>
 										</button>
 									))}
@@ -587,7 +642,10 @@ export const CuratedListsView: React.FC<CuratedListsViewProps> = ({
 
 							{addQuery.trim().length > 0 && addCandidates.length === 0 && (
 								<div className="gvh-list-adder-empty">
-									Nenhum outro jogo correspondente encontrado na biblioteca.
+									{L(
+										"Nenhum outro jogo correspondente encontrado na biblioteca.",
+										"No other matching games found in your library."
+									)}
 								</div>
 							)}
 						</div>
@@ -596,16 +654,25 @@ export const CuratedListsView: React.FC<CuratedListsViewProps> = ({
 						<div className="gvh-list-edit-items">
 							<div className="gvh-list-edit-items-head">
 								<span>
-									JOGOS NA LISTA ({draft.items.length})
+									{L(
+										`JOGOS NA LISTA (${draft.items.length})`,
+										`GAMES IN LIST (${draft.items.length})`
+									)}
 								</span>
 								<span className="gvh-list-edit-hint">
-									Arraste pela alça ⋮⋮ ou use ↑ / ↓ para reordenar
+									{L(
+										"Arraste pela alça ⋮⋮ ou use ↑ / ↓ para reordenar",
+										"Drag the ⋮⋮ handle or use ↑ / ↓ to reorder"
+									)}
 								</span>
 							</div>
 
 							{activeEntries.length === 0 ? (
 								<div className="gvh-list-empty-box">
-									Nenhum jogo adicionado ainda. Use o campo de busca acima para montar sua lista!
+									{L(
+										"Nenhum jogo adicionado ainda. Use o campo de busca acima para montar sua lista!",
+										"No games added yet. Use the search box above to build your list!"
+									)}
 								</div>
 							) : (
 								<div className="gvh-list-edit-rows">
@@ -637,7 +704,10 @@ export const CuratedListsView: React.FC<CuratedListsViewProps> = ({
 													setDragOverIndex(null);
 												}}
 											>
-												<span className="gvh-list-drag-handle" title="Arrastar para reordenar">
+												<span
+													className="gvh-list-drag-handle"
+													title={L("Arrastar para reordenar", "Drag to reorder")}
+												>
 													⋮⋮
 												</span>
 
@@ -659,13 +729,18 @@ export const CuratedListsView: React.FC<CuratedListsViewProps> = ({
 													<div className="gvh-list-edit-title-line">
 														<strong>{g ? g.title : entry.item.linkTarget}</strong>
 														{!g && (
-															<span className="gvh-list-missing-tag">Nota não encontrada</span>
+															<span className="gvh-list-missing-tag">
+																{L("Nota não encontrada", "Note not found")}
+															</span>
 														)}
 													</div>
 													<input
 														type="text"
 														className="gvh-list-note-input"
-														placeholder="Comentário curto opcional (ex.: Melhor narrativa, Boss fight épico...)"
+														placeholder={L(
+															"Comentário curto opcional (ex.: Melhor narrativa, Boss fight épico...)",
+															"Optional short comment (e.g., Best narrative, Epic boss fight...)"
+														)}
 														value={entry.item.note}
 														onChange={(e) => handleUpdateItemNote(idx, e.target.value)}
 													/>
@@ -677,7 +752,7 @@ export const CuratedListsView: React.FC<CuratedListsViewProps> = ({
 														className="gvh-list-order-btn"
 														disabled={idx === 0}
 														onClick={() => handleMoveItem(idx, idx - 1)}
-														title="Subir posição"
+														title={L("Subir posição", "Move up")}
 													>
 														↑
 													</button>
@@ -686,7 +761,7 @@ export const CuratedListsView: React.FC<CuratedListsViewProps> = ({
 														className="gvh-list-order-btn"
 														disabled={idx === activeEntries.length - 1}
 														onClick={() => handleMoveItem(idx, idx + 1)}
-														title="Descer posição"
+														title={L("Descer posição", "Move down")}
 													>
 														↓
 													</button>
@@ -694,7 +769,7 @@ export const CuratedListsView: React.FC<CuratedListsViewProps> = ({
 														type="button"
 														className="gvh-list-remove-btn"
 														onClick={() => handleRemoveItem(idx)}
-														title="Remover da lista"
+														title={L("Remover da lista", "Remove from list")}
 													>
 														<XIcon size={13} />
 													</button>
@@ -711,10 +786,10 @@ export const CuratedListsView: React.FC<CuratedListsViewProps> = ({
 					<div className="gvh-list-display-body">
 						{activeEntries.length === 0 ? (
 							<div className="gvh-list-empty-box">
-								<p>Esta lista ainda não tem jogos.</p>
+								<p>{L("Esta lista ainda não tem jogos.", "This list has no games yet.")}</p>
 								<button type="button" className="gvh-add-btn" onClick={handleEnterEdit}>
 									<PlusIcon size={14} />
-									<span>Adicionar jogos agora</span>
+									<span>{L("Adicionar jogos agora", "Add games now")}</span>
 								</button>
 							</div>
 						) : layout === "grid" ? (
@@ -732,7 +807,11 @@ export const CuratedListsView: React.FC<CuratedListsViewProps> = ({
 											onClick={() => {
 												if (g) onOpenGame(g);
 											}}
-											title={g ? `Abrir ${g.title}` : "Nota não encontrada no Vault"}
+											title={
+												g
+													? L(`Abrir ${g.title}`, `Open ${g.title}`)
+													: L("Nota não encontrada no Vault", "Note not found in Vault")
+											}
 										>
 											<div className="gvh-list-poster-cover">
 												{g?.coverUrl ? (
@@ -766,7 +845,7 @@ export const CuratedListsView: React.FC<CuratedListsViewProps> = ({
 												) : g?.releaseYear ? (
 													<span className="gvh-list-poster-meta">
 														{g.releaseYear}
-														{g.tempoJogadoHoras > 0 ? ` · ${g.tempoJogadoHoras}h` : ""}
+														{g.tempoJogadoHoras > 0 ? ` · ${formatHours(g.tempoJogadoHoras)}` : ""}
 													</span>
 												) : null}
 											</div>
@@ -827,13 +906,15 @@ export const CuratedListsView: React.FC<CuratedListsViewProps> = ({
 																	size={11}
 																	color={statusDef.color}
 																/>
-																{statusDef.label}
+																{getStatusLabel(g.status)}
 															</span>
 														)}
 														{g.plataformas.length > 0 && (
 															<span>{g.plataformas.slice(0, 3).join(" · ")}</span>
 														)}
-														{g.tempoJogadoHoras > 0 && <span>{g.tempoJogadoHoras}h</span>}
+														{g.tempoJogadoHoras > 0 && (
+															<span>{formatHours(g.tempoJogadoHoras)}</span>
+														)}
 													</div>
 												)}
 
@@ -878,11 +959,19 @@ export const CuratedListsView: React.FC<CuratedListsViewProps> = ({
 		<div className="gvh-list-page">
 			<div className="gvh-list-overview-head">
 				<div>
-					<h2 className="gvh-list-overview-title">Listas Curadas &amp; Prateleiras</h2>
+					<h2 className="gvh-list-overview-title">
+						{L("Listas Curadas & Prateleiras", "Curated Lists & Shelves")}
+					</h2>
 					<p className="gvh-list-overview-sub">
 						{lists.length === 0
-							? "Crie rankings pessoais (Top 10, GOTY) e prateleiras temáticas salvas como notas Markdown no seu Vault."
-							: `${lists.length} ${lists.length === 1 ? "lista salva" : "listas salvas"} em Markdown com [[wikilinks]] no seu Vault.`}
+							? L(
+									"Crie rankings pessoais (Top 10, GOTY) e prateleiras temáticas salvas como notas Markdown no seu Vault.",
+									"Create personal rankings (Top 10, GOTY) and themed shelves saved as Markdown notes in your Vault."
+								)
+							: L(
+									`${lists.length} ${lists.length === 1 ? "lista salva" : "listas salvas"} em Markdown com [[wikilinks]] no seu Vault.`,
+									`${lists.length} ${lists.length === 1 ? "list" : "lists"} saved as Markdown with [[wikilinks]] in your Vault.`
+								)}
 					</p>
 				</div>
 
@@ -894,7 +983,7 @@ export const CuratedListsView: React.FC<CuratedListsViewProps> = ({
 							onClick={() => setShowTemplates((v) => !v)}
 						>
 							<SparklesIcon size={13} />
-							<span>Modelos prontos</span>
+							<span>{L("Modelos prontos", "Starter templates")}</span>
 						</button>
 					)}
 					<button
@@ -903,7 +992,7 @@ export const CuratedListsView: React.FC<CuratedListsViewProps> = ({
 						onClick={() => handleStartCreate()}
 					>
 						<PlusIcon size={14} />
-						<span>Nova Lista</span>
+						<span>{L("Nova Lista", "New List")}</span>
 					</button>
 				</div>
 			</div>
@@ -935,10 +1024,12 @@ export const CuratedListsView: React.FC<CuratedListsViewProps> = ({
 								<div className="gvh-list-card-mosaic-scrim" />
 								<div className="gvh-list-card-badges">
 									<span className={`gvh-list-mode-badge ${list.ranked ? "is-ranked" : ""}`}>
-										{list.ranked ? "🏆 Ranking" : "📚 Prateleira"}
+										{list.ranked ? L("🏆 Ranking", "🏆 Ranking") : L("📚 Prateleira", "📚 Shelf")}
 									</span>
 									{list.destaque && (
-										<span className="gvh-list-featured-badge">★ Vitrine</span>
+										<span className="gvh-list-featured-badge">
+											{L("★ Vitrine", "★ Showcase")}
+										</span>
 									)}
 								</div>
 							</div>
@@ -954,11 +1045,14 @@ export const CuratedListsView: React.FC<CuratedListsViewProps> = ({
 								<div className="gvh-list-card-footer">
 									<span>
 										<strong>{stats.totalItems}</strong>{" "}
-										{stats.totalItems === 1 ? "jogo" : "jogos"}
+										{stats.totalItems === 1 ? t("common.game") : t("common.games")}
 									</span>
 									{stats.resolvedCount > 0 && (
 										<span>
-											{stats.finishedCount}/{stats.resolvedCount} zerados
+											{L(
+												`${stats.finishedCount}/${stats.resolvedCount} zerados`,
+												`${stats.finishedCount}/${stats.resolvedCount} completed`
+											)}
 										</span>
 									)}
 									{stats.averageRating !== null && (
@@ -978,7 +1072,12 @@ export const CuratedListsView: React.FC<CuratedListsViewProps> = ({
 				<div className="gvh-list-templates-section">
 					<div className="gvh-list-templates-head">
 						<SparklesIcon size={14} />
-						<span>COMEÇAR COM UM MODELO PRONTO (1 CLIQUE)</span>
+						<span>
+							{L(
+								"COMEÇAR COM UM MODELO PRONTO (1 CLIQUE)",
+								"START FROM A TEMPLATE (1 CLICK)"
+							)}
+						</span>
 					</div>
 					<div className="gvh-list-templates-grid">
 						{availableTemplates.map((tpl) => (
@@ -991,7 +1090,7 @@ export const CuratedListsView: React.FC<CuratedListsViewProps> = ({
 								<div className="gvh-list-template-top">
 									<span className="gvh-list-template-emoji">{tpl.icone}</span>
 									<span className={`gvh-list-mode-badge ${tpl.ranked ? "is-ranked" : ""}`}>
-										{tpl.ranked ? "Ranking" : "Prateleira"}
+										{tpl.ranked ? L("Ranking", "Ranking") : L("Prateleira", "Shelf")}
 									</span>
 								</div>
 								<strong className="gvh-list-template-title">{tpl.title}</strong>

@@ -1,4 +1,5 @@
 import { sanitizeFileName } from "./frontmatterNormalizer";
+import { bi, getActiveLocale, type ResolvedLocale } from "../i18n";
 
 export type DiaryEntryTag = "checkpoint" | "session" | "milestone";
 export type NotebookTemplateId = "diary" | "runs" | "tech";
@@ -27,64 +28,141 @@ export interface NotebookTemplateDef {
 export const DIARY_SECTION_HEADING = "## Diário de Campanha";
 export const CANVAS_SECTION_HEADING = "## Mapas & Canvas";
 
+const DIARY_HEADING_RE = /^##\s+(Di[aá]rio de Campanha|Campaign Diary)\s*$/i;
+const NOTES_HEADING_RE = /^##\s+(Minhas Observa[cç][oõ]es|My Notes)\s*$/i;
+const CANVAS_HEADING_RE = /^##\s+(Mapas|Maps)\s*&\s*Canvas\s*$/i;
+
+const TEMPLATE_EXISTING_HEADING_RE: Record<NotebookTemplateId, RegExp> = {
+	diary: /^##\s+(Di[aá]rio de Campanha|Campaign Diary)\s*$/im,
+	runs: /^##\s+(M[uú]ltiplas Zeradas(?:\s*\(Runs\))?|Multiple Playthroughs(?:\s*\(Runs\))?)\s*$/im,
+	tech: /^##\s+(Setup T[eé]cnico\s*&\s*Mods|Technical Setup\s*&\s*Mods)\s*$/im,
+};
+
+export function getDiarySectionHeading(locale: ResolvedLocale = getActiveLocale()): string {
+	return bi("## Diário de Campanha", "## Campaign Diary", locale);
+}
+
+export function getCanvasSectionHeading(locale: ResolvedLocale = getActiveLocale()): string {
+	return bi("## Mapas & Canvas", "## Maps & Canvas", locale);
+}
+
+export function getDiaryTagDefs(
+	locale: ResolvedLocale = getActiveLocale()
+): Record<DiaryEntryTag, { icon: string; label: string; placeholder: string }> {
+	return {
+		checkpoint: {
+			icon: "📍",
+			label: bi("Onde parei", "Where I left off", locale),
+			placeholder: bi(
+				"Ex.: Cheguei no Ato 3, falta falar com o ferreiro antes da torre...",
+				"e.g. Reached Act 3, need to talk to the blacksmith before the tower...",
+				locale
+			),
+		},
+		session: {
+			icon: "📝",
+			label: bi("Sessão", "Session", locale),
+			placeholder: bi(
+				"Ex.: Explorei a região sul e melhorei a arma principal...",
+				"e.g. Explored the southern region and upgraded my main weapon...",
+				locale
+			),
+		},
+		milestone: {
+			icon: "🏆",
+			label: bi("Marco", "Milestone", locale),
+			placeholder: bi(
+				"Ex.: Derrotei a Malenia solo / Zerei a campanha principal!",
+				"e.g. Defeated Malenia solo / Finished the main campaign!",
+				locale
+			),
+		},
+	};
+}
+
 export const DIARY_TAG_DEFS: Record<
 	DiaryEntryTag,
 	{ icon: string; label: string; placeholder: string }
-> = {
-	checkpoint: {
-		icon: "📍",
-		label: "Onde parei",
-		placeholder: "Ex.: Cheguei no Ato 3, falta falar com o ferreiro antes da torre...",
-	},
-	session: {
-		icon: "📝",
-		label: "Sessão",
-		placeholder: "Ex.: Explorei a região sul e melhorei a arma principal...",
-	},
-	milestone: {
-		icon: "🏆",
-		label: "Marco",
-		placeholder: "Ex.: Derrotei a Malenia solo / Zerei a campanha principal!",
-	},
-};
+> = getDiaryTagDefs("pt-BR");
 
-export const NOTEBOOK_TEMPLATES: NotebookTemplateDef[] = [
-	{
-		id: "diary",
-		label: "Diário de Campanha",
-		heading: DIARY_SECTION_HEADING,
-		description: "Registros datados de progresso e onde parei.",
-		body: `${DIARY_SECTION_HEADING}\n\n- **Início:** `,
-	},
-	{
-		id: "runs",
-		label: "Múltiplas Zeradas (Runs)",
-		heading: "## Múltiplas Zeradas",
-		description: "Tabela para registrar cada zerada, console, build e nota.",
-		body: [
-			"## Múltiplas Zeradas",
-			"",
-			"| Run | Ano | Console | Build / Dificuldade | Horas | Nota | Notas |",
-			"| :---: | :---: | :--- | :--- | :---: | :---: | :--- |",
-			"| 1ª | | | | | | |",
-		].join("\n"),
-	},
-	{
-		id: "tech",
-		label: "Setup Técnico / Mods",
-		heading: "## Setup Técnico & Mods",
-		description: "Emulador, versão, tradução, mods essenciais e caminho do save.",
-		body: [
-			"## Setup Técnico & Mods",
-			"",
-			"- **Emulador / Versão:** ",
-			"- **Tradução / Patch:** ",
-			"- **Mods essenciais:** ",
-			"- **Local do Save:** ",
-			"- **Configurações / Notas:** ",
-		].join("\n"),
-	},
-];
+export function getNotebookTemplates(
+	locale: ResolvedLocale = getActiveLocale()
+): NotebookTemplateDef[] {
+	const diaryHeading = getDiarySectionHeading(locale);
+	const runsHeading = bi("## Múltiplas Zeradas", "## Multiple Playthroughs (Runs)", locale);
+	const techHeading = bi("## Setup Técnico & Mods", "## Technical Setup & Mods", locale);
+	return [
+		{
+			id: "diary",
+			label: bi("Diário de Campanha", "Campaign Diary", locale),
+			heading: diaryHeading,
+			description: bi(
+				"Registros datados de progresso e onde parei.",
+				"Dated logs of progress and where you left off.",
+				locale
+			),
+			body: `${diaryHeading}\n\n- **${bi("Início", "Start", locale)}:** `,
+		},
+		{
+			id: "runs",
+			label: bi("Múltiplas Zeradas (Runs)", "Multiple Playthroughs (Runs)", locale),
+			heading: runsHeading,
+			description: bi(
+				"Tabela para registrar cada zerada, console, build e nota.",
+				"Table to track each playthrough, platform, build, and rating.",
+				locale
+			),
+			body:
+				locale === "pt-BR"
+					? [
+							runsHeading,
+							"",
+							"| Run | Ano | Console | Build / Dificuldade | Horas | Nota | Notas |",
+							"| :---: | :---: | :--- | :--- | :---: | :---: | :--- |",
+							"| 1ª | | | | | | |",
+						].join("\n")
+					: [
+							runsHeading,
+							"",
+							"| Run | Year | Platform | Build / Difficulty | Hours | Rating | Notes |",
+							"| :---: | :---: | :--- | :--- | :---: | :---: | :--- |",
+							"| 1st | | | | | | |",
+						].join("\n"),
+		},
+		{
+			id: "tech",
+			label: bi("Setup Técnico / Mods", "Technical Setup & Mods", locale),
+			heading: techHeading,
+			description: bi(
+				"Emulador, versão, tradução, mods essenciais e caminho do save.",
+				"Emulator, version, translation patch, essential mods, and save path.",
+				locale
+			),
+			body:
+				locale === "pt-BR"
+					? [
+							techHeading,
+							"",
+							"- **Emulador / Versão:** ",
+							"- **Tradução / Patch:** ",
+							"- **Mods essenciais:** ",
+							"- **Local do Save:** ",
+							"- **Configurações / Notas:** ",
+						].join("\n")
+					: [
+							techHeading,
+							"",
+							"- **Emulator / Version:** ",
+							"- **Translation / Patch:** ",
+							"- **Essential Mods:** ",
+							"- **Save Location:** ",
+							"- **Settings / Notes:** ",
+						].join("\n"),
+		},
+	];
+}
+
+export const NOTEBOOK_TEMPLATES: NotebookTemplateDef[] = getNotebookTemplates("pt-BR");
 
 function normalizeCompareText(value: string): string {
 	return value
@@ -106,7 +184,7 @@ export function stripFrontmatterAndLeadingTitle(markdown: string): string {
 
 /**
  * Extracts body content suitable for display inside GameDetailModal.
- * Automatically suppresses a `## Minhas Observações` section ONLY when its text
+ * Automatically suppresses a `## Minhas Observações` / `## My Notes` section ONLY when its text
  * is an exact duplicate of `frontmatterObservacoes` (already shown in the card above).
  */
 export function extractDisplayBody(
@@ -125,7 +203,7 @@ export function extractDisplayBody(
 
 	while (i < lines.length) {
 		const line = lines[i];
-		if (/^##\s+Minhas Observa[cç][oõ]es\s*$/i.test(line.trim())) {
+		if (NOTES_HEADING_RE.test(line.trim())) {
 			let j = i + 1;
 			while (j < lines.length && !/^##\s+/.test(lines[j].trim())) {
 				j += 1;
@@ -151,16 +229,19 @@ export function formatDiaryLine(entry: DiaryEntryInput): string {
 }
 
 /**
- * Extracts the most recent bullet entry from `## Diário de Campanha`, if present.
+ * Extracts the most recent bullet entry from `## Diário de Campanha` or `## Campaign Diary`, if present.
  */
-export function extractLatestDiaryEntry(markdown: string): ParsedDiaryEntry | null {
+export function extractLatestDiaryEntry(
+	markdown: string,
+	locale: ResolvedLocale = getActiveLocale()
+): ParsedDiaryEntry | null {
 	const body = stripFrontmatterAndLeadingTitle(markdown);
 	if (!body) return null;
 
 	const lines = body.split("\n");
 	let start = -1;
 	for (let i = 0; i < lines.length; i += 1) {
-		if (/^##\s+Di[aá]rio de Campanha\s*$/i.test(lines[i].trim())) {
+		if (DIARY_HEADING_RE.test(lines[i].trim())) {
 			start = i + 1;
 			break;
 		}
@@ -173,8 +254,8 @@ export function extractLatestDiaryEntry(markdown: string): ParsedDiaryEntry | nu
 		if (/^##\s+/.test(trimmed)) break;
 		if (/^[-*]\s+/.test(trimmed)) {
 			const clean = trimmed.replace(/^[-*]\s+/, "").trim();
-			// Skip empty template placeholder like "**Início:**"
-			if (clean && !/^\*\*In[ií]cio:\*\*\s*$/.test(clean)) {
+			// Skip empty template placeholder like "**Início:**" or "**Start:**"
+			if (clean && !/^\*\*(In[ií]cio|Start):\*\*\s*$/.test(clean)) {
 				lastBullet = clean;
 			}
 		}
@@ -187,7 +268,11 @@ export function extractLatestDiaryEntry(markdown: string): ParsedDiaryEntry | nu
 	if (structured) {
 		const icon = structured[2] || "📝";
 		const tagLabel =
-			icon === "📍" ? "Onde parei" : icon === "🏆" ? "Marco" : "Sessão";
+			icon === "📍"
+				? bi("Onde parei", "Where I left off", locale)
+				: icon === "🏆"
+					? bi("Marco", "Milestone", locale)
+					: bi("Sessão", "Session", locale);
 		return {
 			date: structured[1],
 			icon,
@@ -199,18 +284,19 @@ export function extractLatestDiaryEntry(markdown: string): ParsedDiaryEntry | nu
 	return {
 		date: "",
 		icon: "📝",
-		tagLabel: "Diário",
+		tagLabel: bi("Diário", "Diary", locale),
 		text: lastBullet.replace(/\*\*/g, "").trim(),
 	};
 }
 
 /**
- * Appends a dated diary entry under `## Diário de Campanha`, creating the section
+ * Appends a dated diary entry under `## Diário de Campanha` / `## Campaign Diary`, creating the section
  * if it does not yet exist, while keeping all other sections intact.
  */
 export function appendDiaryEntryToMarkdown(
 	markdown: string,
-	entry: DiaryEntryInput
+	entry: DiaryEntryInput,
+	locale: ResolvedLocale = getActiveLocale()
 ): string {
 	const cleanText = entry.text.trim();
 	if (!cleanText) return markdown;
@@ -222,7 +308,7 @@ export function appendDiaryEntryToMarkdown(
 	const lines = normalized.split("\n");
 	let sectionIdx = -1;
 	for (let i = 0; i < lines.length; i += 1) {
-		if (/^##\s+Di[aá]rio de Campanha\s*$/i.test(lines[i].trim())) {
+		if (DIARY_HEADING_RE.test(lines[i].trim())) {
 			sectionIdx = i;
 			break;
 		}
@@ -231,7 +317,7 @@ export function appendDiaryEntryToMarkdown(
 	let result: string;
 	if (sectionIdx === -1) {
 		const trimmedEnd = normalized.replace(/\s+$/, "");
-		result = `${trimmedEnd}\n\n${DIARY_SECTION_HEADING}\n\n${formatted}\n`;
+		result = `${trimmedEnd}\n\n${getDiarySectionHeading(locale)}\n\n${formatted}\n`;
 	} else {
 		let nextHeadingIdx = lines.length;
 		for (let i = sectionIdx + 1; i < lines.length; i += 1) {
@@ -272,19 +358,19 @@ export function appendDiaryEntryToMarkdown(
  */
 export function insertTemplateSection(
 	markdown: string,
-	templateId: NotebookTemplateId
+	templateId: NotebookTemplateId,
+	locale: ResolvedLocale = getActiveLocale()
 ): { content: string; inserted: boolean; heading: string } {
-	const def = NOTEBOOK_TEMPLATES.find((t) => t.id === templateId);
+	const def = getNotebookTemplates(locale).find((t) => t.id === templateId);
 	if (!def) {
 		return { content: markdown, inserted: false, heading: "" };
 	}
 
 	const lineBreak = markdown.includes("\r\n") ? "\r\n" : "\n";
 	const normalized = markdown.replace(/\r\n/g, "\n");
-	const escapedHeading = def.heading.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-	const headingRegex = new RegExp(`^${escapedHeading}\\s*$`, "im");
+	const existingRegex = TEMPLATE_EXISTING_HEADING_RE[templateId];
 
-	if (headingRegex.test(normalized)) {
+	if (existingRegex.test(normalized)) {
 		return { content: markdown, inserted: false, heading: def.heading };
 	}
 
@@ -297,21 +383,33 @@ export function insertTemplateSection(
 	};
 }
 
-export function resolveGameCanvasPath(gameFilePath: string, gameTitle: string): string {
+export function resolveGameCanvasPath(
+	gameFilePath: string,
+	gameTitle: string,
+	locale: ResolvedLocale = getActiveLocale()
+): string {
 	const normPath = gameFilePath.replace(/\\/g, "/");
 	const lastSlash = normPath.lastIndexOf("/");
 	const folder = lastSlash > 0 ? normPath.slice(0, lastSlash) : "";
-	const fileName = `${sanitizeFileName(gameTitle)} - Mapa.canvas`;
+	const suffix = bi("Mapa", "Map", locale);
+	const fileName = `${sanitizeFileName(gameTitle)} - ${suffix}.canvas`;
 	return folder ? `${folder}/${fileName}` : fileName;
 }
 
-export function buildInitialGameCanvasJson(gameTitle: string): string {
+export function buildInitialGameCanvasJson(
+	gameTitle: string,
+	locale: ResolvedLocale = getActiveLocale()
+): string {
 	const payload = {
 		nodes: [
 			{
 				id: "gvh-root-node",
 				type: "text",
-				text: `# ${gameTitle}\n\nUse este Canvas para conectar **lore**, **escolhas de RPG**, **pistas** ou **mapas mentais**.`,
+				text: `# ${gameTitle}\n\n${bi(
+					"Use este Canvas para conectar **lore**, **escolhas de RPG**, **pistas** ou **mapas mentais**.",
+					"Use this Canvas to connect **lore**, **RPG choices**, **clues**, or **mind maps**.",
+					locale
+				)}`,
 				x: -180,
 				y: -80,
 				width: 360,
@@ -327,10 +425,12 @@ export function buildInitialGameCanvasJson(gameTitle: string): string {
 export function appendCanvasLinkToMarkdown(
 	markdown: string,
 	canvasFilePath: string,
-	gameTitle: string
+	gameTitle: string,
+	locale: ResolvedLocale = getActiveLocale()
 ): string {
 	const normalizedPath = canvasFilePath.replace(/\\/g, "/");
-	const linkLine = `- [[${normalizedPath}|Mapa / Canvas — ${gameTitle}]]`;
+	const linkLabel = bi(`Mapa / Canvas — ${gameTitle}`, `Map / Canvas — ${gameTitle}`, locale);
+	const linkLine = `- [[${normalizedPath}|${linkLabel}]]`;
 
 	if (markdown.includes(normalizedPath)) {
 		return markdown;
@@ -342,7 +442,7 @@ export function appendCanvasLinkToMarkdown(
 
 	let sectionIdx = -1;
 	for (let i = 0; i < lines.length; i += 1) {
-		if (/^##\s+Mapas\s*&\s*Canvas\s*$/i.test(lines[i].trim())) {
+		if (CANVAS_HEADING_RE.test(lines[i].trim())) {
 			sectionIdx = i;
 			break;
 		}
@@ -351,7 +451,7 @@ export function appendCanvasLinkToMarkdown(
 	let result: string;
 	if (sectionIdx === -1) {
 		const trimmedEnd = normalized.replace(/\s+$/, "");
-		result = `${trimmedEnd}\n\n${CANVAS_SECTION_HEADING}\n\n${linkLine}\n`;
+		result = `${trimmedEnd}\n\n${getCanvasSectionHeading(locale)}\n\n${linkLine}\n`;
 	} else {
 		let nextHeadingIdx = lines.length;
 		for (let i = sectionIdx + 1; i < lines.length; i += 1) {
