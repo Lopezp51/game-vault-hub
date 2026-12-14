@@ -62,6 +62,12 @@ test("normalizeSettings migra cardSize legado e limita faixas numéricas com seg
 	assert.equal(helpers.normalizeSettings({ showLiveServiceBadge: false }).showLiveServiceBadge, false);
 	assert.equal(clamped.dynamicPlatformTheme, true);
 	assert.equal(helpers.normalizeSettings({ dynamicPlatformTheme: false }).dynamicPlatformTheme, false);
+	assert.equal(clamped.language, "auto");
+	assert.equal(helpers.normalizeSettings({ language: "en" }).language, "en");
+	assert.equal(helpers.normalizeSettings({ language: "fr" }).language, "auto");
+	assert.equal(clamped.currency, "auto");
+	assert.equal(helpers.normalizeSettings({ currency: "USD" }).currency, "USD");
+	assert.equal(helpers.normalizeSettings({ currency: "JPY" }).currency, "auto");
 });
 
 test("computeGridPreviewMetrics calcula colunas e dimensões 2:3 nos modos width e columns", () => {

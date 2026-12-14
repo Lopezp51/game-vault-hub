@@ -15,7 +15,7 @@
 
 </div>
 
-> **Language note:** The plugin's in-app UI and YAML keys are currently written in **Brazilian Portuguese (PT-BR)**, with full multi-language UI support (`i18n` selector for EN / PT-BR) planned in [`TODO.md`](./TODO.md). All RAWG genres follow the English standard (`Action`, `RPG`, `Horror`, etc.).
+> **Bilingual UI & Multi-Currency (`v1.0.0`):** Full native **English** and **Português (BR)** interface with automatic Obsidian language detection (`Auto` / `Português (BR)` / `English`) and selectable display currency (`Auto` / `BRL R$` / `USD $` / `EUR €`). Canonical YAML frontmatter keys remain 100% backward-compatible (with bilingual reading of status & media values), and all RAWG genres follow the English standard (`Action`, `RPG`, `Horror`, etc.).
 
 ---
 
@@ -413,7 +413,7 @@ The games that left the deepest mark on me.
 
 Accessible via **Obsidian Settings → Game Vault Hub** or the Hub toolbar gear icon (supports both **Tabs** and **Scrollable List** layouts):
 
-1. **Geral:** Accent color presets & custom color picker, open in Showcase vs. Library, default view mode, card click action (*Open Modal* vs. *Open `.md` Note*), hide empty platforms/sub-consoles, **hide DLCs from main grid & stats**, and safe reset (optionally preserving API keys).
+1. **General (`Geral`):** **Language & Region** selector (`Auto` / `Português (BR)` / `English` + `Auto` / `BRL` / `USD` / `EUR` currency), Accent color presets & custom color picker, **Dynamic Platform Theme** toggle with live platform color preview (adapting subtle Hub, Showcase & Modal accents to PlayStation, Xbox, Nintendo, PC, GameCube, SNES, PS5, Steam Deck, Dreamcast, VR, etc.), open in Showcase vs. Library, default view mode, card click action (*Open Modal* vs. *Open `.md` Note*), hide empty platforms/sub-consoles, **hide DLCs from main grid & stats**, and safe reset (optionally preserving API keys).
 2. **Cards & Grid:** Live interactive preview using a real game from your vault, responsive **Card Width (px)** or **Fixed Columns** wireframe sizing, grid gap, border radius, individual badge toggles (Status, Rating, Platform, Hours, Favorite, Platinum, Live Service), and Favorite/Platinum card highlights.
 3. **Biblioteca:** Autocomplete vault folder pickers for Games, Covers, Heroes, Manuals, Gallery, and Curated Lists, plus subfolder rule for new games (*By Decade*, *By Console Family*, or *Flat Folder*) and global `type: jogo` indexing toggle.
 4. **Integrações:** Sub-tabs for **APIs** (RAWG, IGDB, SteamGridDB, Steam with live status indicators & connection tests), **Sincronização** (Steam playtime/achievements preview + missing game importer + IGDB batch Time-to-Beat updater), and **Compras & Recibos** (assisted purchase price/date importer).

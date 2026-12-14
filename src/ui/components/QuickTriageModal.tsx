@@ -15,7 +15,6 @@ import {
 	computeTopQuickConsoles,
 	computeTriagePresetCounts,
 	createEmptyBulkDraft,
-	describeBulkDraft,
 	getSelectableConsoleFamilies,
 	hasBulkDraftChanges,
 	type BulkEditDraft,
@@ -23,6 +22,7 @@ import {
 	type TriagePresetId,
 	type TriageUndoEntry,
 } from "../../data/quickTriage";
+import { useI18n } from "../../i18n/react";
 import {
 	CheckCircleIcon,
 	CheckIcon,
@@ -64,6 +64,7 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 	onBatchSaveGames,
 	onOpenFullModal,
 }) => {
+	const { L, t, getStatusLabel, getMediaLabel, getFamilyLabel } = useI18n();
 	const [preset, setPreset] = useState<TriagePresetId>(initialPreset);
 	const [mode, setMode] = useState<TriageMode>("flashcard");
 	const [search, setSearch] = useState("");
@@ -175,7 +176,7 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 			if (patch.platinado !== undefined) before.platinado = game.platinado;
 
 			setBusy(true);
-			setBusyText(`Salvando ${game.title}...`);
+			setBusyText(L(`Salvando ${game.title}...`, `Saving ${game.title}...`));
 			try {
 				await onSaveGame(game.filePath, patch);
 				pushUndo(`${game.title} → ${labelSuffix}`, [{ filePath: game.filePath, before }]);
@@ -186,13 +187,17 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 					setCursorIndex((idx) => (idx + 1) % queue.length);
 				}
 			} catch (err) {
-				new Notice(err instanceof Error ? err.message : "Erro ao salvar alterações.");
+				new Notice(
+					err instanceof Error
+						? err.message
+						: L("Erro ao salvar alterações.", "Failed to save changes.")
+				);
 			} finally {
 				setBusy(false);
 				setBusyText("");
 			}
 		},
-		[busy, onSaveGame, preset, queue.length]
+		[busy, onSaveGame, preset, queue.length, L]
 	);
 
 	const handleFlashcardConsoleClick = useCallback(
@@ -232,10 +237,10 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 		void applyFlashcardPatch(
 			currentGame,
 			{ plataformas: stagedPlatforms },
-			stagedPlatforms.length > 0 ? stagedPlatforms.join(" + ") : "Sem plataforma",
+			stagedPlatforms.length > 0 ? stagedPlatforms.join(" + ") : t("common.noPlatform"),
 			true
 		);
-	}, [currentGame, busy, hasStagedPlatformDiff, stagedPlatforms, applyFlashcardPatch]);
+	}, [currentGame, busy, hasStagedPlatformDiff, stagedPlatforms, applyFlashcardPatch, t]);
 
 	const handleSkipCurrent = useCallback(() => {
 		if (!currentGame || queue.length <= 1) return;
@@ -253,7 +258,7 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 		if (busy || undoStack.length === 0) return;
 		const [latest, ...rest] = undoStack;
 		setBusy(true);
-		setBusyText(`Desfazendo: ${latest.label}...`);
+		setBusyText(L(`Desfazendo: ${latest.label}...`, `Undoing: ${latest.label}...`));
 		try {
 			await onBatchSaveGames(
 				latest.items.map((item) => ({
@@ -263,14 +268,18 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 			);
 			setUndoStack(rest);
 			setSavedCount((c) => Math.max(0, c - latest.items.length));
-			new Notice(`Desfeito: ${latest.label}`);
+			new Notice(L(`Desfeito: ${latest.label}`, `Undone: ${latest.label}`));
 		} catch (err) {
-			new Notice(err instanceof Error ? err.message : "Erro ao desfazer última ação.");
+			new Notice(
+				err instanceof Error
+					? err.message
+					: L("Erro ao desfazer última ação.", "Failed to undo last action.")
+			);
 		} finally {
 			setBusy(false);
 			setBusyText("");
 		}
-	}, [busy, undoStack, onBatchSaveGames]);
+	}, [busy, undoStack, onBatchSaveGames, L]);
 
 	// Keyboard shortcuts (Esc, Ctrl+Z, 1-9, Arrows, Enter)
 	useEffect(() => {
@@ -371,11 +380,53 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 		[selectedGames, bulkDraft]
 	);
 
+	const formatBulkSummary = useCallback(
+		(draft: BulkEditDraft, count: number): string => {
+			const parts: string[] = [];
+			if (draft.platforms.length > 0) {
+				parts.push(draft.platforms.join(" + "));
+			}
+			if (draft.status !== null) {
+				parts.push(draft.status ? getStatusLabel(draft.status) : t("common.noStatus"));
+			}
+			if (draft.nota !== null) {
+				parts.push(
+					draft.nota === "" ? L("Limpar nota", "Clear rating") : `★ ${draft.nota}`
+				);
+			}
+			if (draft.midiaJogo !== null) {
+				parts.push(
+					draft.midiaJogo
+						? L(`Mídia ${getMediaLabel(draft.midiaJogo)}`, `${getMediaLabel(draft.midiaJogo)} media`)
+						: L("Sem mídia", "No media")
+				);
+			}
+			if (draft.favorito !== null) {
+				parts.push(
+					draft.favorito ? t("common.favorite") : L("Remover favorito", "Remove favorite")
+				);
+			}
+			if (draft.platinado !== null) {
+				parts.push(
+					draft.platinado ? t("common.platinumed") : L("Remover platina", "Remove platinum")
+				);
+			}
+			const target =
+				count === 1
+					? L("1 jogo", "1 game")
+					: L(`${count} jogos`, `${count} games`);
+			return `${target} → ${parts.join(" · ")}`;
+		},
+		[L, t, getStatusLabel, getMediaLabel]
+	);
+
 	const handleApplyBulk = async () => {
 		if (busy || bulkPlan.length === 0) return;
-		const summary = describeBulkDraft(bulkDraft, bulkPlan.length);
+		const summary = formatBulkSummary(bulkDraft, bulkPlan.length);
 		setBusy(true);
-		setBusyText(`Aplicando em ${bulkPlan.length} jogos...`);
+		setBusyText(
+			L(`Aplicando em ${bulkPlan.length} jogos...`, `Applying to ${bulkPlan.length} games...`)
+		);
 		try {
 			await onBatchSaveGames(
 				bulkPlan.map((p) => ({
@@ -391,9 +442,13 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 			setSelectedPaths(new Set());
 			setLastClickedIdx(null);
 			setBulkDraft(createEmptyBulkDraft());
-			new Notice(`Atualizado em lote: ${summary}`);
+			new Notice(L(`Atualizado em lote: ${summary}`, `Batch updated: ${summary}`));
 		} catch (err) {
-			new Notice(err instanceof Error ? err.message : "Erro ao aplicar alterações em lote.");
+			new Notice(
+				err instanceof Error
+					? err.message
+					: L("Erro ao aplicar alterações em lote.", "Failed to apply batch changes.")
+			);
 		} finally {
 			setBusy(false);
 			setBusyText("");
@@ -421,7 +476,7 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 				onClick={(e) => e.stopPropagation()}
 				role="dialog"
 				aria-modal="true"
-				aria-label="Triagem Rápida e Edição em Lote"
+				aria-label={L("Triagem Rápida e Edição em Lote", "Quick Triage & Batch Edit")}
 			>
 				{/* ==================== HEADER ==================== */}
 				<div className="gvh-triage-header">
@@ -431,12 +486,20 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 								<ListChecksIcon size={17} />
 							</span>
 							<div>
-								<h2 className="gvh-triage-title">Triagem Rápida & Edição em Lote</h2>
+								<h2 className="gvh-triage-title">
+									{L("Triagem Rápida & Edição em Lote", "Quick Triage & Batch Edit")}
+								</h2>
 								<span className="gvh-triage-subtitle">
 									{savedCount > 0
-										? `${savedCount} ${savedCount === 1 ? "jogo salvo" : "jogos salvos"} nesta sessão · `
+										? L(
+												`${savedCount} ${savedCount === 1 ? "jogo salvo" : "jogos salvos"} nesta sessão · `,
+												`${savedCount} ${savedCount === 1 ? "game saved" : "games saved"} this session · `
+											)
 										: ""}
-									{queue.length} {queue.length === 1 ? "jogo na fila" : "jogos na fila"}
+									{L(
+										`${queue.length} ${queue.length === 1 ? "jogo na fila" : "jogos na fila"}`,
+										`${queue.length} ${queue.length === 1 ? "game in queue" : "games in queue"}`
+									)}
 								</span>
 							</div>
 						</div>
@@ -451,7 +514,7 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 									onClick={() => setMode("flashcard")}
 								>
 									<ZapIcon size={13} />
-									<span>Fila Rápida</span>
+									<span>{L("Fila Rápida", "Quick Queue")}</span>
 								</button>
 								<button
 									type="button"
@@ -461,7 +524,7 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 									onClick={() => setMode("bulk")}
 								>
 									<ListChecksIcon size={13} />
-									<span>Seleção em Lote</span>
+									<span>{L("Seleção em Lote", "Batch Selection")}</span>
 								</button>
 							</div>
 
@@ -469,8 +532,8 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 								type="button"
 								className="gvh-modal-close is-static"
 								onClick={onClose}
-								aria-label="Fechar"
-								title="Fechar (Esc)"
+								aria-label={t("common.close")}
+								title={L("Fechar (Esc)", "Close (Esc)")}
 							>
 								<XIcon size={16} />
 							</button>
@@ -481,10 +544,10 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 						<div className="gvh-triage-preset-pills">
 							{(
 								[
-									["unassigned", "Sem Plataforma", presetCounts.unassigned],
-									["missing-rating", "Sem Nota", presetCounts.missingRating],
-									["missing-status", "Sem Status", presetCounts.missingStatus],
-									["current-filter", "Filtro Atual", presetCounts.currentFilter],
+									["unassigned", t("common.noPlatform"), presetCounts.unassigned],
+									["missing-rating", t("common.noRating"), presetCounts.missingRating],
+									["missing-status", t("common.noStatus"), presetCounts.missingStatus],
+									["current-filter", L("Filtro Atual", "Current Filter"), presetCounts.currentFilter],
 								] as Array<[TriagePresetId, string, number]>
 							).map(([id, label, count]) => (
 								<button
@@ -503,7 +566,10 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 							<SearchIcon size={13} />
 							<input
 								type="text"
-								placeholder="Filtrar fila por título, ano, estúdio..."
+								placeholder={L(
+									"Filtrar fila por título, ano, estúdio...",
+									"Filter queue by title, year, studio..."
+								)}
 								value={search}
 								onChange={(e) => {
 									setSearch(e.target.value);
@@ -515,7 +581,7 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 									type="button"
 									className="gvh-triage-search-clear"
 									onClick={() => setSearch("")}
-									aria-label="Limpar busca"
+									aria-label={L("Limpar busca", "Clear search")}
 								>
 									<XIcon size={12} />
 								</button>
@@ -533,13 +599,19 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 							</span>
 							<h3>
 								{search
-									? "Nenhum jogo encontrado nessa busca"
-									: "Fila zerada! Tudo em dia por aqui"}
+									? L("Nenhum jogo encontrado nessa busca", "No games found for this search")
+									: L("Fila zerada! Tudo em dia por aqui", "Queue cleared! All caught up")}
 							</h3>
 							<p>
 								{search
-									? "Limpe o filtro de texto ou troque de fila no topo para continuar."
-									: "Todos os jogos desta fila já foram classificados. Você pode escolher outra fila acima ou fechar a janela."}
+									? L(
+											"Limpe o filtro de texto ou troque de fila no topo para continuar.",
+											"Clear the text filter or switch queues at the top to continue."
+										)
+									: L(
+											"Todos os jogos desta fila já foram classificados. Você pode escolher outra fila acima ou fechar a janela.",
+											"All games in this queue have been triaged. Pick another queue above or close this window."
+										)}
 							</p>
 							{search && (
 								<button
@@ -547,7 +619,7 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 									className="gvh-secondary-btn"
 									onClick={() => setSearch("")}
 								>
-									Limpar busca
+									{L("Limpar busca", "Clear search")}
 								</button>
 							)}
 						</div>
@@ -558,7 +630,7 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 							<div className="gvh-triage-card-col">
 								<div className="gvh-triage-progress-row">
 									<span className="gvh-triage-counter-pill">
-										{safeIndex + 1} de {queue.length}
+										{L(`${safeIndex + 1} de ${queue.length}`, `${safeIndex + 1} of ${queue.length}`)}
 									</span>
 									<div className="gvh-triage-nav-btns">
 										<button
@@ -568,18 +640,18 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 											onClick={() =>
 												setCursorIndex((idx) => (idx - 1 + queue.length) % queue.length)
 											}
-											title="Anterior (←)"
+											title={`${t("common.previous")} (←)`}
 										>
-											<ChevronLeftIcon size={13} /> Anterior
+											<ChevronLeftIcon size={13} /> {t("common.previous")}
 										</button>
 										<button
 											type="button"
 											className="gvh-quick-btn"
 											disabled={queue.length <= 1 || busy}
 											onClick={handleSkipCurrent}
-											title="Mover para o final da fila (→)"
+											title={L("Mover para o final da fila (→)", "Move to end of queue (→)")}
 										>
-											Pular <ChevronRightIcon size={13} />
+											{L("Pular", "Skip")} <ChevronRightIcon size={13} />
 										</button>
 									</div>
 								</div>
@@ -600,7 +672,7 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 												family={currentFamily?.id ?? "unassigned"}
 												size={44}
 											/>
-											<span>Sem capa</span>
+											<span>{t("common.noCover")}</span>
 										</div>
 									)}
 								</div>
@@ -615,7 +687,12 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 											<span>{currentGame.dev.slice(0, 2).join(", ")}</span>
 										)}
 										{currentGame.tempoJogadoHoras > 0 && (
-											<span>{currentGame.tempoJogadoHoras}h jogadas</span>
+											<span>
+												{L(
+													`${currentGame.tempoJogadoHoras}h jogadas`,
+													`${currentGame.tempoJogadoHoras}h played`
+												)}
+											</span>
 										)}
 									</div>
 
@@ -627,7 +704,7 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 												</span>
 											))
 										) : (
-											<span className="gvh-triage-tag is-warn">Sem Plataforma</span>
+											<span className="gvh-triage-tag is-warn">{t("common.noPlatform")}</span>
 										)}
 										{currentGame.status && (
 											<span
@@ -639,7 +716,7 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 													size={11}
 													color={getStatusDef(currentGame.status).color}
 												/>
-												{getStatusDef(currentGame.status).label}
+												{getStatusLabel(currentGame.status)}
 											</span>
 										)}
 										{currentGame.nota !== null && (
@@ -658,7 +735,7 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 										onClick={() => onOpenFullModal(currentGame)}
 									>
 										<EditIcon size={13} />
-										<span>Abrir ficha completa</span>
+										<span>{L("Abrir ficha completa", "Open full details")}</span>
 									</button>
 								</div>
 							</div>
@@ -670,12 +747,18 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 									<div className="gvh-triage-deck-head">
 										<div>
 											<span className="gvh-panel-label">
-												PLATAFORMAS / CONSOLES RÁPIDOS
+												{L("PLATAFORMAS / CONSOLES RÁPIDOS", "QUICK PLATFORMS / CONSOLES")}
 											</span>
 											<span className="gvh-triage-deck-hint">
 												{autoAdvance
-													? "1 clique (ou tecla 1–9) salva e avança · Shift+Clique combina múltiplos"
-													: "Modo multi-console: marque os consoles e clique em Salvar & Próximo"}
+													? L(
+															"1 clique (ou tecla 1–9) salva e avança · Shift+Clique combina múltiplos",
+															"1 click (or keys 1–9) saves & advances · Shift+Click combines multiple"
+														)
+													: L(
+															"Modo multi-console: marque os consoles e clique em Salvar & Próximo",
+															"Multi-console mode: select consoles and click Save & Next"
+														)}
 											</span>
 										</div>
 
@@ -685,7 +768,7 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 												checked={autoAdvance}
 												onChange={(e) => setAutoAdvance(e.target.checked)}
 											/>
-											<span>Auto-avançar</span>
+											<span>{L("Auto-avançar", "Auto-advance")}</span>
 										</label>
 									</div>
 
@@ -701,7 +784,10 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 													onClick={(e) =>
 														handleFlashcardConsoleClick(consoleName, e.shiftKey)
 													}
-													title={`Atalho: tecla ${idx + 1} (Shift+${idx + 1} para combinar)`}
+													title={L(
+														`Atalho: tecla ${idx + 1} (Shift+${idx + 1} para combinar)`,
+														`Shortcut: key ${idx + 1} (Shift+${idx + 1} to combine)`
+													)}
 												>
 													<kbd className="gvh-triage-kbd">{idx + 1}</kbd>
 													<span className="gvh-triage-console-name">
@@ -720,8 +806,8 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 											onClick={() => setShowAllConsoles((v) => !v)}
 										>
 											{showAllConsoles
-												? "Ocultar todos os consoles"
-												: "+ Todos os consoles por família"}
+												? L("Ocultar todos os consoles", "Hide all consoles")
+												: L("+ Todos os consoles por família", "+ All consoles by family")}
 										</button>
 
 										{hasStagedPlatformDiff && (
@@ -732,7 +818,12 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 												onClick={handleSaveStagedPlatforms}
 											>
 												<CheckIcon size={13} />
-												<span>Salvar consoles & Próximo (Enter)</span>
+												<span>
+													{L(
+														"Salvar consoles & Próximo (Enter)",
+														"Save consoles & Next (Enter)"
+													)}
+												</span>
 											</button>
 										)}
 									</div>
@@ -746,7 +837,7 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 														style={{ color: fam.color }}
 													>
 														<ConsoleFamilyIcon family={fam.id} size={12} />
-														{fam.label}
+														{getFamilyLabel(fam.id)}
 													</span>
 													<div className="gvh-triage-fam-chips">
 														{fam.consoles.map((c) => {
@@ -776,7 +867,10 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 								<div className="gvh-triage-deck-panel">
 									<div className="gvh-triage-deck-head">
 										<span className="gvh-panel-label">
-											AJUSTES RÁPIDOS OPCIONAIS (SALVA NA HORA)
+											{L(
+												"AJUSTES RÁPIDOS OPCIONAIS (SALVA NA HORA)",
+												"OPTIONAL QUICK ADJUSTMENTS (SAVES INSTANTLY)"
+											)}
 										</span>
 									</div>
 
@@ -796,7 +890,7 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 															void applyFlashcardPatch(
 																currentGame,
 																{ status: nextStatus },
-																nextStatus || "Sem status",
+																nextStatus ? getStatusLabel(nextStatus) : t("common.noStatus"),
 																autoAdvance && preset === "missing-status"
 															);
 														}}
@@ -806,7 +900,7 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 															size={11}
 															color={st.color}
 														/>
-														<span>{st.label}</span>
+														<span>{getStatusLabel(st.value)}</span>
 													</button>
 												);
 											})}
@@ -814,7 +908,7 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 									</div>
 
 									<div className="gvh-triage-quick-block">
-										<span className="gvh-triage-quick-label">Nota</span>
+										<span className="gvh-triage-quick-label">{L("Nota", "Rating")}</span>
 										<div className="gvh-chip-group">
 											{QUICK_RATINGS.map((r) => {
 												const active = currentGame.nota === r;
@@ -829,7 +923,7 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 															void applyFlashcardPatch(
 																currentGame,
 																{ nota: nextNota },
-																nextNota === null ? "Sem nota" : `★ ${nextNota}`,
+																nextNota === null ? t("common.noRating") : `★ ${nextNota}`,
 																autoAdvance && preset === "missing-rating"
 															);
 														}}
@@ -843,7 +937,7 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 
 									<div className="gvh-triage-quick-inline">
 										<div className="gvh-triage-quick-block">
-											<span className="gvh-triage-quick-label">Mídia</span>
+											<span className="gvh-triage-quick-label">{L("Mídia", "Media")}</span>
 											<div className="gvh-chip-group">
 												{MEDIA_FORMATS.map((mf) => {
 													const active = currentGame.midiaJogo === mf;
@@ -857,12 +951,14 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 																void applyFlashcardPatch(
 																	currentGame,
 																	{ midiaJogo: active ? "" : mf },
-																	active ? "Sem mídia" : `Mídia ${mf}`,
+																	active
+																		? L("Sem mídia", "No media")
+																		: L(`Mídia ${getMediaLabel(mf)}`, `${getMediaLabel(mf)} media`),
 																	false
 																)
 															}
 														>
-															{mf}
+															{getMediaLabel(mf)}
 														</button>
 													);
 												})}
@@ -870,7 +966,7 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 										</div>
 
 										<div className="gvh-triage-quick-block">
-											<span className="gvh-triage-quick-label">Destaques</span>
+											<span className="gvh-triage-quick-label">{L("Destaques", "Highlights")}</span>
 											<div className="gvh-chip-group">
 												<button
 													type="button"
@@ -880,12 +976,15 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 														void applyFlashcardPatch(
 															currentGame,
 															{ favorito: !currentGame.favorito },
-															!currentGame.favorito ? "Favorito" : "Remover favorito",
+															!currentGame.favorito
+																? t("common.favorite")
+																: L("Remover favorito", "Remove favorite"),
 															false
 														)
 													}
 												>
-													<HeartIcon size={11} filled={currentGame.favorito} /> Favorito
+													<HeartIcon size={11} filled={currentGame.favorito} />{" "}
+													{t("common.favorite")}
 												</button>
 												<button
 													type="button"
@@ -895,16 +994,18 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 														void applyFlashcardPatch(
 															currentGame,
 															{ platinado: !currentGame.platinado },
-															!currentGame.platinado ? "Platinado" : "Remover platina",
+															!currentGame.platinado
+																? t("common.platinumed")
+																: L("Remover platina", "Remove platinum"),
 															false
 														)
 													}
 												>
 													<PlatinumRibbon
-													size={14}
-													muted={!currentGame.platinado}
-												/>{" "}
-												Platinado
+														size={14}
+														muted={!currentGame.platinado}
+													/>{" "}
+													{t("common.platinumed")}
 												</button>
 											</div>
 										</div>
@@ -924,7 +1025,7 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 											setSelectedPaths(new Set(queue.map((g) => g.filePath)))
 										}
 									>
-										Selecionar todos ({queue.length})
+										{L(`Selecionar todos (${queue.length})`, `Select all (${queue.length})`)}
 									</button>
 									{selectedPaths.size > 0 && (
 										<button
@@ -935,15 +1036,20 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 												setLastClickedIdx(null);
 											}}
 										>
-											Limpar seleção
+											{L("Limpar seleção", "Clear selection")}
 										</button>
 									)}
 									<span className="gvh-triage-bulk-hint">
-										Dica: use <strong>Shift + Clique</strong> para marcar um intervalo
+										{L("Dica: use", "Tip: use")}{" "}
+										<strong>{L("Shift + Clique", "Shift + Click")}</strong>{" "}
+										{L("para marcar um intervalo", "to select a range")}
 									</span>
 								</div>
 								<span className="gvh-triage-counter-pill">
-									{selectedPaths.size} selecionado{selectedPaths.size === 1 ? "" : "s"}
+									{L(
+										`${selectedPaths.size} selecionado${selectedPaths.size === 1 ? "" : "s"}`,
+										`${selectedPaths.size} selected`
+									)}
 								</span>
 							</div>
 
@@ -967,7 +1073,7 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 													e.stopPropagation();
 													handleToggleBulkRow(idx, game.filePath, e.shiftKey);
 												}}
-												aria-label={`Selecionar ${game.title}`}
+												aria-label={L(`Selecionar ${game.title}`, `Select ${game.title}`)}
 											/>
 
 											<div className="gvh-triage-bulk-thumb">
@@ -1002,7 +1108,7 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 													</span>
 												) : (
 													<span className="gvh-triage-tag is-warn">
-														Sem Plataforma
+														{t("common.noPlatform")}
 													</span>
 												)}
 												{game.status && (
@@ -1015,7 +1121,7 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 															size={10}
 															color={statusDef.color}
 														/>
-														{statusDef.label}
+														{getStatusLabel(game.status)}
 													</span>
 												)}
 												{game.nota !== null && (
@@ -1035,7 +1141,7 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 													e.stopPropagation();
 													onOpenFullModal(game);
 												}}
-												title="Abrir ficha completa"
+												title={L("Abrir ficha completa", "Open full details")}
 											>
 												<EditIcon size={12} />
 											</button>
@@ -1049,7 +1155,9 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 								<div className="gvh-triage-bulk-composer-top">
 									<div className="gvh-triage-bulk-consoles">
 										<div className="gvh-triage-bulk-sec-head">
-											<span className="gvh-panel-label">CONSOLES A APLICAR</span>
+											<span className="gvh-panel-label">
+												{L("CONSOLES A APLICAR", "CONSOLES TO APPLY")}
+											</span>
 											<div className="gvh-triage-pmode-pills">
 												<button
 													type="button"
@@ -1058,7 +1166,7 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 														setBulkDraft((d) => ({ ...d, platformMode: "add" }))
 													}
 												>
-													Adicionar
+													{t("common.add")}
 												</button>
 												<button
 													type="button"
@@ -1067,14 +1175,14 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 														setBulkDraft((d) => ({ ...d, platformMode: "replace" }))
 													}
 												>
-													Substituir
+													{L("Substituir", "Replace")}
 												</button>
 												<button
 													type="button"
 													className="gvh-quick-btn"
 													onClick={() => setShowAllBulkConsoles((v) => !v)}
 												>
-													{showAllBulkConsoles ? "Menos" : "+ Todos"}
+													{showAllBulkConsoles ? L("Menos", "Less") : `+ ${t("common.all")}`}
 												</button>
 											</div>
 										</div>
@@ -1100,7 +1208,7 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 															className="gvh-triage-fam-label"
 															style={{ color: fam.color }}
 														>
-															{fam.label}
+															{getFamilyLabel(fam.id)}
 														</span>
 														<div className="gvh-triage-fam-chips">
 															{fam.consoles.map((c) => (
@@ -1133,18 +1241,18 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 													}));
 												}}
 											>
-												<option value="__keep__">Não alterar</option>
+												<option value="__keep__">{L("Não alterar", "Keep unchanged")}</option>
 												{GAME_STATUSES.map((st) => (
 													<option key={st.value} value={st.value}>
-														{st.label}
+														{getStatusLabel(st.value)}
 													</option>
 												))}
-												<option value="">Limpar status</option>
+												<option value="">{L("Limpar status", "Clear status")}</option>
 											</select>
 										</label>
 
 										<label className="gvh-triage-mini-select">
-											<span>Mídia</span>
+											<span>{L("Mídia", "Media")}</span>
 											<select
 												value={
 													bulkDraft.midiaJogo === null ? "__keep__" : bulkDraft.midiaJogo
@@ -1157,18 +1265,18 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 													}));
 												}}
 											>
-												<option value="__keep__">Não alterar</option>
+												<option value="__keep__">{L("Não alterar", "Keep unchanged")}</option>
 												{MEDIA_FORMATS.map((mf) => (
 													<option key={mf} value={mf}>
-														{mf}
+														{getMediaLabel(mf)}
 													</option>
 												))}
-												<option value="">Limpar mídia</option>
+												<option value="">{L("Limpar mídia", "Clear media")}</option>
 											</select>
 										</label>
 
 										<label className="gvh-triage-mini-select">
-											<span>Nota</span>
+											<span>{L("Nota", "Rating")}</span>
 											<select
 												value={
 													bulkDraft.nota === null
@@ -1190,13 +1298,13 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 													}));
 												}}
 											>
-												<option value="__keep__">Não alterar</option>
+												<option value="__keep__">{L("Não alterar", "Keep unchanged")}</option>
 												{QUICK_RATINGS.map((r) => (
 													<option key={r} value={String(r)}>
 														★ {r}
 													</option>
 												))}
-												<option value="__clear__">Limpar nota</option>
+												<option value="__clear__">{L("Limpar nota", "Clear rating")}</option>
 											</select>
 										</label>
 									</div>
@@ -1205,12 +1313,24 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 								<div className="gvh-triage-bulk-apply-row">
 									<span className="gvh-triage-bulk-preview-text">
 										{selectedPaths.size === 0
-											? "Selecione um ou mais jogos na lista acima."
+											? L(
+													"Selecione um ou mais jogos na lista acima.",
+													"Select one or more games from the list above."
+												)
 											: !hasBulkDraftChanges(bulkDraft)
-												? `${selectedPaths.size} selecionado(s) — escolha ao menos um console ou campo para aplicar.`
+												? L(
+														`${selectedPaths.size} selecionado(s) — escolha ao menos um console ou campo para aplicar.`,
+														`${selectedPaths.size} selected — choose at least one console or field to apply.`
+													)
 												: bulkPlan.length === 0
-													? "Os jogos selecionados já possuem esses valores."
-													: `Pronto para aplicar: ${describeBulkDraft(bulkDraft, bulkPlan.length)}`}
+													? L(
+															"Os jogos selecionados já possuem esses valores.",
+															"Selected games already have those values."
+														)
+													: L(
+															`Pronto para aplicar: ${formatBulkSummary(bulkDraft, bulkPlan.length)}`,
+															`Ready to apply: ${formatBulkSummary(bulkDraft, bulkPlan.length)}`
+														)}
 									</span>
 
 									<button
@@ -1222,8 +1342,11 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 										<CheckIcon size={14} />
 										<span>
 											{busy
-												? busyText || "Salvando..."
-												: `Aplicar a ${bulkPlan.length} ${bulkPlan.length === 1 ? "jogo" : "jogos"}`}
+												? busyText || L("Salvando...", "Saving...")
+												: L(
+														`Aplicar a ${bulkPlan.length} ${bulkPlan.length === 1 ? "jogo" : "jogos"}`,
+														`Apply to ${bulkPlan.length} ${bulkPlan.length === 1 ? "game" : "games"}`
+													)}
 										</span>
 									</button>
 								</div>
@@ -1240,13 +1363,13 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 							className="gvh-secondary-btn gvh-triage-undo-btn"
 							disabled={!latestUndo || busy}
 							onClick={() => void handleUndo()}
-							title="Desfazer última alteração (Ctrl+Z)"
+							title={L("Desfazer última alteração (Ctrl+Z)", "Undo last change (Ctrl+Z)")}
 						>
 							<RotateCcwIcon size={13} />
 							<span>
 								{latestUndo
-									? `Desfazer: ${latestUndo.label}`
-									: "Desfazer último (Ctrl+Z)"}
+									? L(`Desfazer: ${latestUndo.label}`, `Undo: ${latestUndo.label}`)
+									: L("Desfazer último (Ctrl+Z)", "Undo last (Ctrl+Z)")}
 							</span>
 						</button>
 						{busy && busyText && (
@@ -1261,19 +1384,19 @@ export const QuickTriageModal: React.FC<QuickTriageModalProps> = ({
 									<kbd>1</kbd>–<kbd>9</kbd> console
 								</span>
 								<span>
-									<kbd>→</kbd> pular
+									<kbd>→</kbd> {L("pular", "skip")}
 								</span>
 								<span>
-									<kbd>Ctrl+Z</kbd> desfazer
+									<kbd>Ctrl+Z</kbd> {L("desfazer", "undo")}
 								</span>
 							</>
 						) : (
 							<>
 								<span>
-									<kbd>Shift+Clique</kbd> intervalo
+									<kbd>{L("Shift+Clique", "Shift+Click")}</kbd> {L("intervalo", "range")}
 								</span>
 								<span>
-									<kbd>Ctrl+Z</kbd> desfazer lote
+									<kbd>Ctrl+Z</kbd> {L("desfazer lote", "undo batch")}
 								</span>
 							</>
 						)}

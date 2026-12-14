@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import type { ClassifiedManual } from "../../data/gameMedia";
 import { BookOpenIcon, ExternalLinkIcon, FileTextIcon, XIcon } from "../icons/ConsoleIcons";
+import { useI18n } from "../../i18n/react";
 
 interface ManualReaderOverlayProps {
 	gameTitle: string;
@@ -17,6 +18,7 @@ export const ManualReaderOverlay: React.FC<ManualReaderOverlayProps> = ({
 	onClose,
 	onOpenExternalOrTab,
 }) => {
+	const { L } = useI18n();
 	const [imageZoomed, setImageZoomed] = useState(false);
 
 	useEffect(() => {
@@ -32,8 +34,8 @@ export const ManualReaderOverlay: React.FC<ManualReaderOverlayProps> = ({
 	}, [onClose]);
 
 	const openBtnLabel = manual.isExternal
-		? "Abrir no navegador"
-		: "Abrir em aba do Obsidian";
+		? L("Abrir no navegador", "Open in browser")
+		: L("Abrir em aba do Obsidian", "Open in Obsidian tab");
 
 	const isPdf = manual.kind === "local-pdf" || manual.kind === "external-pdf";
 	const isImage = manual.kind === "local-image";
@@ -52,7 +54,7 @@ export const ManualReaderOverlay: React.FC<ManualReaderOverlayProps> = ({
 				onClick={(e) => e.stopPropagation()}
 				role="dialog"
 				aria-modal="true"
-				aria-label={`Manual de ${gameTitle}`}
+				aria-label={L(`Manual de ${gameTitle}`, `${gameTitle} manual`)}
 			>
 				<div className="gvh-manual-header">
 					<div className="gvh-manual-title-wrap">
@@ -60,7 +62,9 @@ export const ManualReaderOverlay: React.FC<ManualReaderOverlayProps> = ({
 							<BookOpenIcon size={16} />
 						</span>
 						<div className="gvh-manual-title-text">
-							<span className="gvh-manual-eyebrow">MANUAL DO JOGO · {gameTitle}</span>
+							<span className="gvh-manual-eyebrow">
+								{L("MANUAL DO JOGO", "GAME MANUAL")} · {gameTitle}
+							</span>
 							<strong className="gvh-manual-heading">{manual.displayLabel}</strong>
 						</div>
 					</div>
@@ -72,7 +76,7 @@ export const ManualReaderOverlay: React.FC<ManualReaderOverlayProps> = ({
 								className="gvh-secondary-btn"
 								onClick={() => setImageZoomed((z) => !z)}
 							>
-								{imageZoomed ? "Ajustar à tela" : "Zoom 100%"}
+								{imageZoomed ? L("Ajustar à tela", "Fit to screen") : L("Zoom 100%", "100% Zoom")}
 							</button>
 						)}
 						<button
@@ -81,8 +85,11 @@ export const ManualReaderOverlay: React.FC<ManualReaderOverlayProps> = ({
 							onClick={onOpenExternalOrTab}
 							title={
 								manual.isExternal
-									? "Abrir link do manual no navegador padrão"
-									: "Abrir este arquivo no leitor nativo de PDF/mídia em uma nova aba do Obsidian"
+									? L("Abrir link do manual no navegador padrão", "Open manual link in default browser")
+									: L(
+											"Abrir este arquivo no leitor nativo de PDF/mídia em uma nova aba do Obsidian",
+											"Open this file in Obsidian's native PDF/media viewer in a new tab"
+										)
 							}
 						>
 							{manual.isExternal ? (
@@ -96,8 +103,8 @@ export const ManualReaderOverlay: React.FC<ManualReaderOverlayProps> = ({
 							type="button"
 							className="gvh-modal-close is-static"
 							onClick={onClose}
-							aria-label="Fechar manual"
-							title="Fechar leitor (Esc)"
+							aria-label={L("Fechar manual", "Close manual")}
+							title={L("Fechar leitor (Esc)", "Close reader (Esc)")}
 						>
 							<XIcon size={16} />
 						</button>
@@ -107,8 +114,12 @@ export const ManualReaderOverlay: React.FC<ManualReaderOverlayProps> = ({
 				{manual.isExternal && (
 					<div className="gvh-manual-hint-bar">
 						<span>
-							Visualização externa ({manual.src}). Se o site bloquear exibição embutida, use{" "}
-							<strong>Abrir no navegador</strong>.
+							{L("Visualização externa", "External preview")} ({manual.src}).{" "}
+							{L(
+								"Se o site bloquear exibição embutida, use",
+								"If the site blocks embedded viewing, use"
+							)}{" "}
+							<strong>{L("Abrir no navegador", "Open in browser")}</strong>.
 						</span>
 					</div>
 				)}
@@ -134,8 +145,14 @@ export const ManualReaderOverlay: React.FC<ManualReaderOverlayProps> = ({
 							<BookOpenIcon size={36} />
 							<strong>
 								{resolvedUrl
-									? "Pré-visualização embutida indisponível para este formato"
-									: "Arquivo do manual não encontrado no cofre"}
+									? L(
+											"Pré-visualização embutida indisponível para este formato",
+											"Embedded preview unavailable for this format"
+										)
+									: L(
+											"Arquivo do manual não encontrado no cofre",
+											"Manual file not found in vault"
+										)}
 							</strong>
 							<code>{manual.src}</code>
 							<button

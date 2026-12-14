@@ -9,6 +9,7 @@ import type {
 	SubfolderRule,
 	ViewMode,
 } from "../types/game";
+import type { CurrencyPreference, LanguagePreference } from "../i18n/types";
 import { DEFAULT_SETTINGS } from "../types/game";
 
 /**
@@ -127,6 +128,18 @@ function asSettingsLayoutMode(value: unknown): SettingsLayoutMode {
 	return value === "tabs" || value === "list" ? value : DEFAULT_SETTINGS.settingsLayoutMode;
 }
 
+function asLanguagePreference(value: unknown): LanguagePreference {
+	return value === "auto" || value === "pt-BR" || value === "en"
+		? value
+		: DEFAULT_SETTINGS.language;
+}
+
+function asCurrencyPreference(value: unknown): CurrencyPreference {
+	return value === "auto" || value === "BRL" || value === "USD" || value === "EUR"
+		? value
+		: DEFAULT_SETTINGS.currency;
+}
+
 function asPositiveIntArray(value: unknown): number[] {
 	if (!Array.isArray(value)) return [];
 	const out: number[] = [];
@@ -185,6 +198,8 @@ export function normalizeSettings(raw: unknown): GameVaultSettings {
 		galleryFolder: asNonEmptyFolder(src.galleryFolder, DEFAULT_SETTINGS.galleryFolder),
 		listsFolder: asNonEmptyFolder(src.listsFolder, DEFAULT_SETTINGS.listsFolder),
 		indexAllTypeJogo: asBoolean(src.indexAllTypeJogo, DEFAULT_SETTINGS.indexAllTypeJogo),
+		language: asLanguagePreference(src.language),
+		currency: asCurrencyPreference(src.currency),
 		accentColor: isValidHexColor(src.accentColor) ? src.accentColor.trim().toLowerCase() : DEFAULT_SETTINGS.accentColor,
 		dynamicPlatformTheme: asBoolean(src.dynamicPlatformTheme, DEFAULT_SETTINGS.dynamicPlatformTheme),
 		openInShowcase: asBoolean(src.openInShowcase, DEFAULT_SETTINGS.openInShowcase),

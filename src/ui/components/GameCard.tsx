@@ -19,6 +19,7 @@ import {
 	StatusIcon,
 } from "../icons/ConsoleIcons";
 import { PlatinumRibbon, ribbonStaggerFromKey } from "./PlatinumRibbon";
+import { useI18n } from "../../i18n/react";
 
 interface GameCardProps {
 	game: GameRecord;
@@ -37,6 +38,7 @@ export const GameCard: React.FC<GameCardProps> = React.memo(({
 	onOpenNote,
 	isPreview = false,
 }) => {
+	const { t, L, formatHours, getStatusLabel } = useI18n();
 	const primaryFamily = getFamilyDef(game.consoleFamilies[0] ?? "unassigned");
 	const statusDef = getStatusDef(game.status);
 	const ratingColor = getRatingColor(game.nota);
@@ -99,7 +101,7 @@ export const GameCard: React.FC<GameCardProps> = React.memo(({
 					<div className="gvh-list-title">
 						<span>{game.title}</span>
 						{showLiveBadge && isLiveService && (
-							<span title="Live Service">
+							<span title={t("common.liveService")}>
 								<InfinityIcon size={12} className="gvh-icon-live" />
 							</span>
 						)}
@@ -140,14 +142,14 @@ export const GameCard: React.FC<GameCardProps> = React.memo(({
 					{game.status ? (
 						<span className="gvh-status-pill" style={{ "--gvh-status-color": statusDef.color } as React.CSSProperties}>
 							<StatusIcon status={game.status} size={11} color={statusDef.color} />
-							{statusDef.label}
+							{getStatusLabel(game.status)}
 						</span>
 					) : (
 						<span className="gvh-muted-dash">—</span>
 					)}
 				</div>
 				<div className="gvh-list-hours">
-					{game.tempoJogadoHoras > 0 ? `${game.tempoJogadoHoras}h` : "—"}
+					{game.tempoJogadoHoras > 0 ? formatHours(game.tempoJogadoHoras) : "—"}
 				</div>
 				<div className="gvh-list-rating">
 					{game.nota !== null ? (
@@ -162,7 +164,7 @@ export const GameCard: React.FC<GameCardProps> = React.memo(({
 					<button
 						type="button"
 						className="gvh-action-mini"
-						title="Editar detalhes"
+						title={L("Editar detalhes", "Edit details")}
 						onClick={() => onOpenDetail(game, "geral")}
 					>
 						<EditIcon size={13} />
@@ -170,7 +172,7 @@ export const GameCard: React.FC<GameCardProps> = React.memo(({
 					<button
 						type="button"
 						className="gvh-action-mini"
-						title="Buscar capa no SteamGridDB"
+						title={L("Buscar capa no SteamGridDB", "Find cover on SteamGridDB")}
 						onClick={() => onOpenDetail(game, "midia")}
 					>
 						<ImageIcon size={13} />
@@ -178,7 +180,7 @@ export const GameCard: React.FC<GameCardProps> = React.memo(({
 					<button
 						type="button"
 						className="gvh-action-mini"
-						title="Abrir nota Markdown"
+						title={L("Abrir nota Markdown", "Open Markdown note")}
 						onClick={() => onOpenNote(game)}
 					>
 						<FileTextIcon size={13} />
@@ -226,7 +228,7 @@ export const GameCard: React.FC<GameCardProps> = React.memo(({
 						{settings.showStatusBadge && game.status && (
 							<span className="gvh-status-pill" style={{ "--gvh-status-color": statusDef.color } as React.CSSProperties}>
 								<StatusIcon status={game.status} size={11} color={statusDef.color} />
-								{statusDef.label}
+								{getStatusLabel(game.status)}
 							</span>
 						)}
 						{settings.showPlatformBadge &&
@@ -237,27 +239,30 @@ export const GameCard: React.FC<GameCardProps> = React.memo(({
 							))}
 						{settings.showHoursBadge && game.tempoJogadoHoras > 0 && (
 							<span className="gvh-hours-chip">
-								<ClockIcon size={11} /> {game.tempoJogadoHoras}h
+								<ClockIcon size={11} /> {formatHours(game.tempoJogadoHoras)}
 							</span>
 						)}
 						{showPlatBadge && game.platinado && (
-							<span className="gvh-highlight-pill is-plat" title="Platinado">
+							<span className="gvh-highlight-pill is-plat" title={t("common.platinumed")}>
 								<PlatinumRibbon
 									size={15}
 									animated
 									stagger={ribbonStaggerFromKey(game.filePath)}
 								/>{" "}
-								Platinado
+								{t("common.platinumed")}
 							</span>
 						)}
 						{showFavBadge && game.favorito && (
-							<span className="gvh-highlight-pill is-fav" title="Favorito">
-								<HeartIcon size={11} /> Favorito
+							<span className="gvh-highlight-pill is-fav" title={t("common.favorite")}>
+								<HeartIcon size={11} /> {t("common.favorite")}
 							</span>
 						)}
 						{showStandaloneLivePill && (
-							<span className="gvh-highlight-pill is-live" title="Live Service / Contínuo">
-								<InfinityIcon size={11} /> Live Service
+							<span
+								className="gvh-highlight-pill is-live"
+								title={`${t("common.liveService")} / ${t("common.continuous")}`}
+							>
+								<InfinityIcon size={11} /> {t("common.liveService")}
 							</span>
 						)}
 					</div>
@@ -277,13 +282,13 @@ export const GameCard: React.FC<GameCardProps> = React.memo(({
 					{!isPreview && (
 						<div className="gvh-hcard-actions" onClick={(e) => e.stopPropagation()}>
 							<button type="button" className="gvh-quick-btn" onClick={() => onOpenDetail(game, "geral")}>
-								<EditIcon size={12} /> Editar
+								<EditIcon size={12} /> {t("common.edit")}
 							</button>
 							<button type="button" className="gvh-quick-btn" onClick={() => onOpenDetail(game, "midia")}>
-								<ImageIcon size={12} /> Capa
+								<ImageIcon size={12} /> {L("Capa", "Cover")}
 							</button>
 							<button type="button" className="gvh-quick-btn" onClick={() => onOpenNote(game)}>
-								<FileTextIcon size={12} /> Nota
+								<FileTextIcon size={12} /> {L("Nota", "Note")}
 							</button>
 						</div>
 					)}
@@ -317,7 +322,7 @@ export const GameCard: React.FC<GameCardProps> = React.memo(({
 								style={{ "--gvh-status-color": statusDef.color } as React.CSSProperties}
 							>
 								<StatusIcon status={game.status} size={11} color={statusDef.color} />
-								{statusDef.label}
+								{getStatusLabel(game.status)}
 							</span>
 						)}
 						{((showPlatBadge && game.platinado) ||
@@ -325,23 +330,26 @@ export const GameCard: React.FC<GameCardProps> = React.memo(({
 							showStandaloneLivePill) && (
 							<div className="gvh-card-flags-row">
 								{showPlatBadge && game.platinado && (
-									<span className="gvh-card-flag-pill is-plat" title="Platinado">
+									<span className="gvh-card-flag-pill is-plat" title={t("common.platinumed")}>
 										<PlatinumRibbon
 											size={15}
 											animated
 											stagger={ribbonStaggerFromKey(game.filePath)}
 										/>
-										<span>Platina</span>
+										<span>{t("common.platinum")}</span>
 									</span>
 								)}
 								{showFavBadge && game.favorito && (
-									<span className="gvh-card-flag-pill is-fav" title="Favorito">
+									<span className="gvh-card-flag-pill is-fav" title={t("common.favorite")}>
 										<HeartIcon size={11} />
-										{!(showPlatBadge && game.platinado) && <span>Favorito</span>}
+										{!(showPlatBadge && game.platinado) && <span>{t("common.favorite")}</span>}
 									</span>
 								)}
 								{showStandaloneLivePill && (
-									<span className="gvh-card-flag-pill is-live" title="Live Service / Contínuo">
+									<span
+										className="gvh-card-flag-pill is-live"
+										title={`${t("common.liveService")} / ${t("common.continuous")}`}
+									>
 										<InfinityIcon size={11} />
 										{!(showPlatBadge && game.platinado) &&
 											!(showFavBadge && game.favorito) && <span>Live</span>}
@@ -377,11 +385,11 @@ export const GameCard: React.FC<GameCardProps> = React.memo(({
 						{game.title}
 					</div>
 					<div className="gvh-card-sub">
-						<span>{game.releaseYear ?? "Sem ano"}</span>
+						<span>{game.releaseYear ?? L("Sem ano", "No year")}</span>
 						<div className="gvh-card-sub-right">
 							{settings.showHoursBadge && game.tempoJogadoHoras > 0 && (
 								<span className="gvh-card-hours">
-									<ClockIcon size={11} /> {game.tempoJogadoHoras}h
+									<ClockIcon size={11} /> {formatHours(game.tempoJogadoHoras)}
 								</span>
 							)}
 							{!isPreview && (
@@ -389,8 +397,8 @@ export const GameCard: React.FC<GameCardProps> = React.memo(({
 									<button
 										type="button"
 										className="gvh-corner-icon-btn"
-										title="Trocar capa (SteamGridDB)"
-										aria-label="Trocar capa"
+										title={L("Trocar capa (SteamGridDB)", "Change cover (SteamGridDB)")}
+										aria-label={L("Trocar capa", "Change cover")}
 										onClick={() => onOpenDetail(game, "midia")}
 									>
 										<ImageIcon size={12} />
@@ -398,8 +406,8 @@ export const GameCard: React.FC<GameCardProps> = React.memo(({
 									<button
 										type="button"
 										className="gvh-corner-icon-btn"
-										title="Abrir nota .md"
-										aria-label="Abrir nota Markdown"
+										title={t("common.openNote")}
+										aria-label={L("Abrir nota Markdown", "Open Markdown note")}
 										onClick={() => onOpenNote(game)}
 									>
 										<FileTextIcon size={12} />

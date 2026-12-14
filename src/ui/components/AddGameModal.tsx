@@ -25,6 +25,7 @@ import {
 	searchSteamGridDbGames,
 } from "../../providers/steamGridDbProvider";
 import { ConsoleFamilyIcon, SearchIcon, StarIcon, StatusIcon, XIcon } from "../icons/ConsoleIcons";
+import { useI18n } from "../../i18n/react";
 
 interface AddGameModalProps {
 	settings: GameVaultSettings;
@@ -43,6 +44,15 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 	onClose,
 	onCreateGame,
 }) => {
+	const {
+		currencySymbol,
+		L,
+		t,
+		getStatusLabel,
+		getMediaLabel,
+		getModeLabel,
+		getFamilyLabel,
+	} = useI18n();
 	const [mode, setMode] = useState<AddMode>(settings.rawgApiKey.trim() ? "api" : "manual");
 	const [query, setQuery] = useState("");
 	const [searching, setSearching] = useState(false);
@@ -78,10 +88,19 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 			const list = await searchRawgGames(query, settings.rawgApiKey);
 			setResults(list);
 			if (list.length === 0) {
-				setSearchError(`Nenhum jogo encontrado no RAWG para "${query}".`);
+				setSearchError(
+					L(
+						`Nenhum jogo encontrado no RAWG para "${query}".`,
+						`No games found on RAWG for "${query}".`
+					)
+				);
 			}
 		} catch (err) {
-			setSearchError(err instanceof Error ? err.message : "Erro ao buscar no RAWG.");
+			setSearchError(
+				err instanceof Error
+					? err.message
+					: L("Erro ao buscar no RAWG.", "Error searching RAWG.")
+			);
 		} finally {
 			setSearching(false);
 		}
@@ -160,7 +179,11 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 				setSelectedCoverUrl(details.backgroundImage ?? null);
 			}
 		} catch (err) {
-			setSearchError(err instanceof Error ? err.message : "Erro ao carregar detalhes.");
+			setSearchError(
+				err instanceof Error
+					? err.message
+					: L("Erro ao carregar detalhes.", "Error loading details.")
+			);
 		} finally {
 			setLoadingDetails(false);
 		}
@@ -174,7 +197,12 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 			setSgdbCovers(grids);
 			if (grids[0]?.url) setSelectedCoverUrl(grids[0].url);
 		} catch {
-			new Notice("Erro ao carregar capas desse item no SteamGridDB.");
+			new Notice(
+				L(
+					"Erro ao carregar capas desse item no SteamGridDB.",
+					"Failed to load covers for this item on SteamGridDB."
+				)
+			);
 		}
 	};
 
@@ -189,7 +217,7 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 
 	const handleSubmit = async () => {
 		if (!form.title.trim()) {
-			new Notice("Informe o título do jogo.");
+			new Notice(L("Informe o título do jogo.", "Please enter the game title."));
 			return;
 		}
 		setSaving(true);
@@ -206,10 +234,12 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 					.filter(Boolean),
 			};
 			await onCreateGame(finalFields, selectedCoverUrl, selectedRawg?.descriptionRaw);
-			new Notice(`"${finalFields.title}" adicionado à coleção!`);
+			new Notice(t("notice.createdGame", { title: finalFields.title }));
 			onClose();
 		} catch (err) {
-			new Notice(err instanceof Error ? err.message : "Erro ao criar jogo.");
+			new Notice(
+				err instanceof Error ? err.message : L("Erro ao criar jogo.", "Failed to create game.")
+			);
 		} finally {
 			setSaving(false);
 		}
@@ -225,12 +255,17 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 			<div className="gvh-modal gvh-add-modal" onClick={(e) => e.stopPropagation()}>
 				<div className="gvh-add-header">
 					<div>
-						<h2>Adicionar Novo Jogo</h2>
+						<h2>{L("Adicionar Novo Jogo", "Add New Game")}</h2>
 						<p className="gvh-muted-note">
-							Destino: <code>{targetFolderPreview}/</code>
+							{L("Destino", "Destination")}: <code>{targetFolderPreview}/</code>
 						</p>
 					</div>
-					<button type="button" className="gvh-modal-close is-static" onClick={onClose}>
+					<button
+						type="button"
+						className="gvh-modal-close is-static"
+						onClick={onClose}
+						aria-label={t("common.close")}
+					>
 						<XIcon size={18} />
 					</button>
 				</div>
@@ -241,14 +276,14 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 						className={`gvh-tab-btn ${mode === "api" ? "is-active" : ""}`}
 						onClick={() => setMode("api")}
 					>
-						Buscar via RAWG + SteamGridDB
+						{L("Buscar via RAWG + SteamGridDB", "Search via RAWG + SteamGridDB")}
 					</button>
 					<button
 						type="button"
 						className={`gvh-tab-btn ${mode === "manual" ? "is-active" : ""}`}
 						onClick={() => setMode("manual")}
 					>
-						Cadastro Manual
+						{L("Cadastro Manual", "Manual Entry")}
 					</button>
 				</div>
 
@@ -257,16 +292,30 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 						<div className="gvh-form-stack">
 							{!settings.rawgApiKey.trim() && (
 								<div className="gvh-warn-box">
-									Configure sua <strong>RAWG API Key</strong> (e opcionalmente sua{" "}
-									<strong>SteamGridDB API Key</strong>) em{" "}
-									<em>Configurações → Game Vault Hub</em> para buscar jogos automaticamente.
+									{L("Configure sua", "Configure your")}{" "}
+									<strong>RAWG API Key</strong>{" "}
+									{L("(e opcionalmente sua", "(and optionally your")}{" "}
+									<strong>SteamGridDB API Key</strong>) {L("em", "in")}{" "}
+									<em>
+										{L(
+											"Configurações → Game Vault Hub",
+											"Settings → Game Vault Hub"
+										)}
+									</em>{" "}
+									{L(
+										"para buscar jogos automaticamente.",
+										"to search games automatically."
+									)}
 								</div>
 							)}
 
 							<div className="gvh-inline-add">
 								<input
 									type="text"
-									placeholder="Digite o nome do jogo (ex.: Elden Ring, Hollow Knight, Chrono Trigger)..."
+									placeholder={L(
+										"Digite o nome do jogo (ex.: Elden Ring, Hollow Knight, Chrono Trigger)...",
+										"Type the game name (e.g. Elden Ring, Hollow Knight, Chrono Trigger)..."
+									)}
 									value={query}
 									autoFocus
 									onChange={(e) => setQuery(e.target.value)}
@@ -284,7 +333,7 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 									onClick={() => void handleSearchRawg()}
 								>
 									<SearchIcon size={14} />
-									<span>{searching ? "Buscando..." : "Buscar"}</span>
+									<span>{searching ? L("Buscando...", "Searching...") : t("common.search")}</span>
 								</button>
 							</div>
 
@@ -310,7 +359,7 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 											<div className="gvh-rawg-info">
 												<strong>{item.name}</strong>
 												<div className="gvh-rawg-meta">
-													<span>{item.released ? item.released.slice(0, 4) : "Sem data"}</span>
+													<span>{item.released ? item.released.slice(0, 4) : L("Sem data", "No date")}</span>
 													{item.metacritic && (
 														<span className="gvh-metacritic">MC {item.metacritic}</span>
 													)}
@@ -333,7 +382,10 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 
 							{loadingDetails && (
 								<div className="gvh-loading-box">
-									Carregando metadados do RAWG e capas verticais do SteamGridDB...
+									{L(
+										"Carregando metadados do RAWG e capas verticais do SteamGridDB...",
+										"Loading RAWG metadata and SteamGridDB vertical covers..."
+									)}
 								</div>
 							)}
 
@@ -346,7 +398,7 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 											className="gvh-link-btn"
 											onClick={() => setSelectedRawg(null)}
 										>
-											← Voltar aos resultados da busca
+											← {L("Voltar aos resultados da busca", "Back to search results")}
 										</button>
 									</div>
 
@@ -357,13 +409,15 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 												{selectedCoverUrl ? (
 													<img src={selectedCoverUrl} alt={form.title} />
 												) : (
-													<div className="gvh-add-cover-empty">Sem capa selecionada</div>
+													<div className="gvh-add-cover-empty">
+														{L("Sem capa selecionada", "No cover selected")}
+													</div>
 												)}
 											</div>
 
 											<div className="gvh-field">
 												<span>
-													Capas SteamGridDB 600×900{" "}
+													{L("Capas SteamGridDB 600×900", "SteamGridDB 600×900 Covers")}{" "}
 													{sgdbCovers.length > 0 ? `(${sgdbCovers.length})` : ""}
 												</span>
 												{sgdbGames.length > 1 && (
@@ -396,7 +450,7 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 															type="button"
 															className={`gvh-sgdb-mini ${selectedCoverUrl === selectedRawg.backgroundImage ? "is-selected" : ""}`}
 															onClick={() => setSelectedCoverUrl(selectedRawg.backgroundImage)}
-															title="Usar imagem padrão do RAWG"
+															title={L("Usar imagem padrão do RAWG", "Use default RAWG image")}
 														>
 															<img src={selectedRawg.backgroundImage} alt="RAWG" />
 															<span className="gvh-sgdb-mini-tag">RAWG</span>
@@ -407,7 +461,7 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 														className={`gvh-sgdb-mini is-none ${selectedCoverUrl === null ? "is-selected" : ""}`}
 														onClick={() => setSelectedCoverUrl(null)}
 													>
-														Sem capa
+														{t("common.noCover")}
 													</button>
 												</div>
 											</div>
@@ -417,7 +471,7 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 										<div className="gvh-form-stack">
 											<div className="gvh-form-grid-2">
 												<label className="gvh-field">
-													<span>Título</span>
+													<span>{L("Título", "Title")}</span>
 													<input
 														type="text"
 														value={form.title}
@@ -425,7 +479,7 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 													/>
 												</label>
 												<label className="gvh-field">
-													<span>Lançamento</span>
+													<span>{L("Lançamento", "Release date")}</span>
 													<input
 														type="date"
 														value={form.dataLancamento}
@@ -437,7 +491,12 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 											</div>
 
 											<div className="gvh-field">
-												<span>Plataforma(s) onde você tem/joga</span>
+												<span>
+													{L(
+														"Plataforma(s) onde você tem/joga",
+														"Platform(s) where you own/play it"
+													)}
+												</span>
 												{selectedRawg.platforms.length > 0 && (
 													<div className="gvh-chip-group">
 														{selectedRawg.platforms.map((pl) => {
@@ -456,13 +515,18 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 													</div>
 												)}
 												<details className="gvh-details-more">
-													<summary>Escolher outras plataformas ({form.plataformas.length} selecionadas)</summary>
+													<summary>
+														{L(
+															`Escolher outras plataformas (${form.plataformas.length} selecionadas)`,
+															`Choose other platforms (${form.plataformas.length} selected)`
+														)}
+													</summary>
 													<div className="gvh-platform-picker">
 														{consoleFamiliesToSelect.map((fam) => (
 															<div key={fam.id} className="gvh-platform-group">
 																<div className="gvh-platform-group-title" style={{ color: fam.color }}>
 																	<ConsoleFamilyIcon family={fam.id} size={12} />
-																	<span>{fam.label}</span>
+																	<span>{getFamilyLabel(fam.id)}</span>
 																</div>
 																<div className="gvh-chip-group">
 																	{fam.consoles.map((c) => (
@@ -494,7 +558,7 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 															onClick={() => setForm((p) => ({ ...p, status: st.value }))}
 														>
 															<StatusIcon status={st.value} size={11} color={st.color} />
-															{st.label}
+															{getStatusLabel(st.value)}
 														</button>
 													))}
 												</div>
@@ -502,7 +566,7 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 
 											<div className="gvh-form-grid-3">
 												<label className="gvh-field">
-													<span>Nota (0–10)</span>
+													<span>{L("Nota (0–10)", "Rating (0–10)")}</span>
 													<input
 														type="number"
 														min={0}
@@ -522,7 +586,7 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 													/>
 												</label>
 												<label className="gvh-field">
-													<span>Mídia</span>
+													<span>{L("Mídia", "Media")}</span>
 													<select
 														value={form.midiaJogo}
 														onChange={(e) => setForm((p) => ({ ...p, midiaJogo: e.target.value }))}
@@ -530,13 +594,18 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 														<option value="">—</option>
 														{MEDIA_FORMATS.map((mf) => (
 															<option key={mf} value={mf}>
-																{mf}
+																{getMediaLabel(mf)}
 															</option>
 														))}
 													</select>
 												</label>
 												<label className="gvh-field">
-													<span>Valor pago (R$)</span>
+													<span>
+														{L(
+															`Valor pago (${currencySymbol})`,
+															`Amount paid (${currencySymbol})`
+														)}
+													</span>
 													<input
 														type="number"
 														min={0}
@@ -555,7 +624,7 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 
 											<div className="gvh-form-grid-2">
 												<label className="gvh-field">
-													<span>Franquia</span>
+													<span>{L("Franquia", "Franchise")}</span>
 													<input
 														type="text"
 														value={form.franquia}
@@ -563,7 +632,7 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 													/>
 												</label>
 												<label className="gvh-field">
-													<span>Modo</span>
+													<span>{L("Modo", "Mode")}</span>
 													<select
 														value={form.modo}
 														onChange={(e) => setForm((p) => ({ ...p, modo: e.target.value }))}
@@ -571,7 +640,7 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 														<option value="">—</option>
 														{GAME_MODES.map((m) => (
 															<option key={m} value={m}>
-																{m}
+																{getModeLabel(m)}
 															</option>
 														))}
 													</select>
@@ -579,7 +648,7 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 											</div>
 
 											<div className="gvh-field">
-												<span>Gêneros RAWG</span>
+												<span>{L("Gêneros RAWG", "RAWG Genres")}</span>
 												<div className="gvh-chip-group">
 													{form.generos.map((g) => (
 														<button
@@ -615,16 +684,16 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 						<div className="gvh-form-stack">
 							<div className="gvh-form-grid-2">
 								<label className="gvh-field">
-									<span>Título *</span>
+									<span>{L("Título *", "Title *")}</span>
 									<input
 										type="text"
-										placeholder="Nome do jogo"
+										placeholder={L("Nome do jogo", "Game title")}
 										value={form.title}
 										onChange={(e) => setForm((p) => ({ ...p, title: e.target.value }))}
 									/>
 								</label>
 								<label className="gvh-field">
-									<span>Data de lançamento</span>
+									<span>{L("Data de lançamento", "Release date")}</span>
 									<input
 										type="date"
 										value={form.dataLancamento}
@@ -634,13 +703,13 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 							</div>
 
 							<div className="gvh-field">
-								<span>Plataformas</span>
+								<span>{L("Plataformas", "Platforms")}</span>
 								<div className="gvh-platform-picker">
 									{consoleFamiliesToSelect.map((fam) => (
 										<div key={fam.id} className="gvh-platform-group">
 											<div className="gvh-platform-group-title" style={{ color: fam.color }}>
 												<ConsoleFamilyIcon family={fam.id} size={12} />
-												<span>{fam.label}</span>
+												<span>{getFamilyLabel(fam.id)}</span>
 											</div>
 											<div className="gvh-chip-group">
 												{fam.consoles.map((c) => (
@@ -671,7 +740,7 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 											onClick={() => setForm((p) => ({ ...p, status: st.value }))}
 										>
 											<StatusIcon status={st.value} size={11} color={st.color} />
-											{st.label}
+											{getStatusLabel(st.value)}
 										</button>
 									))}
 								</div>
@@ -679,7 +748,7 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 
 							<div className="gvh-form-grid-3">
 								<label className="gvh-field">
-									<span>Franquia</span>
+									<span>{L("Franquia", "Franchise")}</span>
 									<input
 										type="text"
 										value={form.franquia}
@@ -687,7 +756,7 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 									/>
 								</label>
 								<label className="gvh-field">
-									<span>Desenvolvedora</span>
+									<span>{L("Desenvolvedora", "Developer")}</span>
 									<input
 										type="text"
 										value={devText}
@@ -695,7 +764,7 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 									/>
 								</label>
 								<label className="gvh-field">
-									<span>Publicadora</span>
+									<span>{L("Publicadora", "Publisher")}</span>
 									<input
 										type="text"
 										value={pubText}
@@ -706,7 +775,7 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 
 							<div className="gvh-form-grid-3">
 								<label className="gvh-field">
-									<span>Nota (0–10)</span>
+									<span>{L("Nota (0–10)", "Rating (0–10)")}</span>
 									<input
 										type="number"
 										min={0}
@@ -725,7 +794,7 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 									/>
 								</label>
 								<label className="gvh-field">
-									<span>Horas jogadas</span>
+									<span>{L("Horas jogadas", "Hours played")}</span>
 									<input
 										type="number"
 										min={0}
@@ -737,7 +806,7 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 									/>
 								</label>
 								<label className="gvh-field">
-									<span>Mídia</span>
+									<span>{L("Mídia", "Media")}</span>
 									<select
 										value={form.midiaJogo}
 										onChange={(e) => setForm((p) => ({ ...p, midiaJogo: e.target.value }))}
@@ -745,7 +814,7 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 										<option value="">—</option>
 										{MEDIA_FORMATS.map((mf) => (
 											<option key={mf} value={mf}>
-												{mf}
+												{getMediaLabel(mf)}
 											</option>
 										))}
 									</select>
@@ -753,7 +822,7 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 							</div>
 
 							<label className="gvh-field">
-								<span>Observações</span>
+								<span>{L("Observações", "Notes")}</span>
 								<textarea
 									rows={3}
 									value={form.observacoes}
@@ -768,16 +837,23 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 					<span className="gvh-muted-note">
 						{selectedCoverUrl ? (
 							<>
-								<StarIcon size={12} /> A capa escolhida será salva localmente em{" "}
+								<StarIcon size={12} />{" "}
+								{L(
+									"A capa escolhida será salva localmente em",
+									"The chosen cover will be saved locally to"
+								)}{" "}
 								<code>{settings.coversFolder}/</code>
 							</>
 						) : (
-							"Você poderá adicionar/trocar a capa pelo SteamGridDB a qualquer momento."
+							L(
+								"Você poderá adicionar/trocar a capa pelo SteamGridDB a qualquer momento.",
+								"You can add or change the cover via SteamGridDB at any time."
+							)
 						)}
 					</span>
 					<div className="gvh-modal-footer-right">
 						<button type="button" className="gvh-secondary-btn" onClick={onClose}>
-							Cancelar
+							{t("common.cancel")}
 						</button>
 						<button
 							type="button"
@@ -785,7 +861,11 @@ export const AddGameModal: React.FC<AddGameModalProps> = ({
 							disabled={saving || (mode === "api" && !selectedRawg) || !form.title.trim()}
 							onClick={() => void handleSubmit()}
 						>
-							<span>{saving ? "Criando nota..." : "Salvar no Vault"}</span>
+							<span>
+								{saving
+									? L("Criando nota...", "Creating note...")
+									: L("Salvar no Vault", "Save to Vault")}
+							</span>
 						</button>
 					</div>
 				</div>

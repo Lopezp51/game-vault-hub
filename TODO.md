@@ -100,7 +100,7 @@ Pendências e próximas etapas planejadas para o projeto:
 ## Ajustes & Polimentos Pontuais (Pós-Roadmap)
 - [x] **Atalhos rápidos de Nota Pessoal (0 a 10):** ampliados os botões rápidos de nota no modal de edição (`GameDetailModal`) e na Triagem Rápida (`QuickTriageModal`) para começar desde o **`1`** (`1, 2, 3, 4, 5, 6, 7, 7.5, 8, 8.5, 9, 9.5, 10`).
 - [x] **Tema dinâmico atmosférico por plataforma (família + sub-consoles icônicos):** adaptação automática de `--gvh-accent`, contraste WCAG (`--gvh-accent-fg`) e brilho ambiental sutil no header, Vitrine e ficha do jogo (`GameDetailModal`) com retorno ao padrão em *Todos*/*Listas* e toggle + faixa de preview em **Configurações → Geral**.
-- [ ] **Internacionalização (i18n) com seletor de idioma (`PT-BR` / `English`):** adicionar seletor de idioma em **Configurações → Geral** (com opção automática seguindo o idioma do Obsidian ou seleção manual PT-BR / EN) para traduzir toda a interface, menus, abas, rótulos de status, comandos e notificações, preservando 100% a compatibilidade com o esquema YAML existente das notas.
+- [x] **Internacionalização (i18n) com seletor de idioma (`PT-BR` / `English`):** adicionar seletor de idioma em **Configurações → Geral** (com opção automática seguindo o idioma do Obsidian ou seleção manual PT-BR / EN) e seletor de moeda (`Auto` / `BRL R$` / `USD $` / `EUR €`) para traduzir toda a interface, menus, abas, rótulos de status, comandos, notificações e geradores `.md`, preservando 100% a compatibilidade com o esquema YAML existente das notas (com leitura bilíngue de status e mídia).
 
 ---
 
