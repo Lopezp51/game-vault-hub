@@ -30,6 +30,7 @@ import {
 	TrophyIcon,
 } from "../icons/ConsoleIcons";
 import { PlatinumRibbon, ribbonStaggerFromKey } from "./PlatinumRibbon";
+import { useI18n } from "../../i18n/react";
 
 interface ShowcaseViewProps {
 	games: GameRecord[];
@@ -44,25 +45,6 @@ interface ShowcaseViewProps {
 	onOpenListsTab: () => void;
 }
 
-function formatShortIsoPt(iso: string): string {
-	const m = iso.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
-	if (!m) return iso;
-	const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
-	if (Number.isNaN(d.getTime())) return iso;
-	return d.toLocaleDateString("pt-BR", {
-		day: "2-digit",
-		month: "short",
-		year: "numeric",
-		timeZone: "UTC",
-	});
-}
-
-function formatHoursCompact(hours: number): string {
-	if (!hours || hours <= 0) return "0h";
-	if (hours >= 100) return `${Math.round(hours).toLocaleString("pt-BR")}h`;
-	return `${Number(hours.toFixed(1)).toLocaleString("pt-BR")}h`;
-}
-
 function formatRankTone(rank: number): string {
 	if (rank === 1) return "is-gold";
 	if (rank === 2) return "is-silver";
@@ -75,20 +57,23 @@ interface MissingCoverCtaProps {
 	compact?: boolean;
 }
 
-const MissingCoverCta: React.FC<MissingCoverCtaProps> = ({ onClick, compact = false }) => (
-	<button
-		type="button"
-		className={`gvh-missing-cover-cta ${compact ? "is-compact" : ""}`}
-		title="Buscar e adicionar capa pelo SteamGridDB"
-		onClick={(e) => {
-			e.stopPropagation();
-			onClick(e);
-		}}
-	>
-		<ImageIcon size={compact ? 11 : 12} />
-		<span>{compact ? "Capa" : "Adicionar capa"}</span>
-	</button>
-);
+const MissingCoverCta: React.FC<MissingCoverCtaProps> = ({ onClick, compact = false }) => {
+	const { L } = useI18n();
+	return (
+		<button
+			type="button"
+			className={`gvh-missing-cover-cta ${compact ? "is-compact" : ""}`}
+			title={L("Buscar e adicionar capa pelo SteamGridDB", "Search and add cover from SteamGridDB")}
+			onClick={(e) => {
+				e.stopPropagation();
+				onClick(e);
+			}}
+		>
+			<ImageIcon size={compact ? 11 : 12} />
+			<span>{compact ? L("Capa", "Cover") : L("Adicionar capa", "Add cover")}</span>
+		</button>
+	);
+};
 
 interface CapsuleCardProps {
 	game: GameRecord;
@@ -97,6 +82,7 @@ interface CapsuleCardProps {
 
 /** Steam / PS5 style 16:9 widescreen capsule for Jogando Agora */
 const PlayingCapsuleCard: React.FC<CapsuleCardProps> = ({ game, onOpenDetail }) => {
+	const { L, formatHours, formatIsoDate, getStatusLabel } = useI18n();
 	const primaryFamily = getFamilyDef(game.consoleFamilies[0] ?? "unassigned");
 	const statusDef = getStatusDef(game.status);
 	const playtime = getPlaytimeTier(game.tempoJogadoHoras);
@@ -138,7 +124,7 @@ const PlayingCapsuleCard: React.FC<CapsuleCardProps> = ({ game, onOpenDetail }) 
 					style={{ "--gvh-status-color": statusDef.color } as React.CSSProperties}
 				>
 					<StatusIcon status={game.status} size={11} color={statusDef.color} />
-					{statusDef.label}
+					{getStatusLabel(game.status)}
 				</span>
 
 				<div className="gvh-capsule-top-right">
@@ -161,16 +147,19 @@ const PlayingCapsuleCard: React.FC<CapsuleCardProps> = ({ game, onOpenDetail }) 
 						)}
 						{game.tempoJogadoHoras > 0 && (
 							<span className="gvh-capsule-hours" style={{ color: playtime.color }}>
-								<ClockIcon size={11} /> {formatHoursCompact(game.tempoJogadoHoras)}
+								<ClockIcon size={11} /> {formatHours(game.tempoJogadoHoras)}
 							</span>
 						)}
 						{game.steamPlaytime2WeeksHours !== null && game.steamPlaytime2WeeksHours > 0 && (
-							<span className="gvh-14d-pill" title="Tempo jogado na Steam nos últimos 14 dias">
-								14d: {formatHoursCompact(game.steamPlaytime2WeeksHours)}
+							<span
+								className="gvh-14d-pill"
+								title={L("Tempo jogado na Steam nos últimos 14 dias", "Steam playtime in the last 14 days")}
+							>
+								14d: {formatHours(game.steamPlaytime2WeeksHours)}
 							</span>
 						)}
 						{game.ultimaSessao && (
-							<span className="gvh-capsule-date">• {formatShortIsoPt(game.ultimaSessao)}</span>
+							<span className="gvh-capsule-date">• {formatIsoDate(game.ultimaSessao)}</span>
 						)}
 					</div>
 					<h4 className="gvh-capsule-title" title={game.title}>
@@ -197,18 +186,24 @@ const PlayingCapsuleCard: React.FC<CapsuleCardProps> = ({ game, onOpenDetail }) 
 						<div className="gvh-capsule-stats-line">
 							{game.tempoJogadoHoras > 0 ? (
 								<span className="gvh-capsule-hours" style={{ color: playtime.color }}>
-									<ClockIcon size={11} /> {formatHoursCompact(game.tempoJogadoHoras)} jogadas
+									<ClockIcon size={11} /> {formatHours(game.tempoJogadoHoras)}{" "}
+									{L("jogadas", "played")}
 								</span>
 							) : (
-								<span className="gvh-capsule-date">Recém iniciado</span>
+								<span className="gvh-capsule-date">{L("Recém iniciado", "Just started")}</span>
 							)}
 							{game.steamPlaytime2WeeksHours !== null && game.steamPlaytime2WeeksHours > 0 && (
-								<span className="gvh-14d-pill" title="Tempo jogado na Steam nos últimos 14 dias">
-									14d: {formatHoursCompact(game.steamPlaytime2WeeksHours)}
+								<span
+									className="gvh-14d-pill"
+									title={L("Tempo jogado na Steam nos últimos 14 dias", "Steam playtime in the last 14 days")}
+								>
+									14d: {formatHours(game.steamPlaytime2WeeksHours)}
 								</span>
 							)}
 							{game.ultimaSessao && (
-								<span className="gvh-capsule-date">Sessão {formatShortIsoPt(game.ultimaSessao)}</span>
+								<span className="gvh-capsule-date">
+									{L("Sessão", "Session")} {formatIsoDate(game.ultimaSessao)}
+								</span>
 							)}
 						</div>
 					</div>
@@ -232,6 +227,7 @@ const BentoRankCard: React.FC<BentoRankCardProps> = ({
 	isLead = false,
 	onOpenDetail,
 }) => {
+	const { t, formatHours, getStatusLabel } = useI18n();
 	const primaryFamily = getFamilyDef(game.consoleFamilies[0] ?? "unassigned");
 	const playtime = getPlaytimeTier(game.tempoJogadoHoras);
 	const ratingColor = getRatingColor(game.nota);
@@ -278,7 +274,7 @@ const BentoRankCard: React.FC<BentoRankCardProps> = ({
 				<div className="gvh-capsule-top-right">
 					{isNoArt && <MissingCoverCta onClick={() => onOpenDetail(game, "midia")} compact={!isLead} />}
 					{game.platinado && (
-						<span className="gvh-card-flag-pill is-plat" title="Platinado">
+						<span className="gvh-card-flag-pill is-plat" title={t("common.platinumed")}>
 							<PlatinumRibbon
 								size={15}
 								animated
@@ -287,7 +283,7 @@ const BentoRankCard: React.FC<BentoRankCardProps> = ({
 						</span>
 					)}
 					{game.favorito && (
-						<span className="gvh-card-flag-pill is-fav" title="Favorito">
+						<span className="gvh-card-flag-pill is-fav" title={t("common.favorite")}>
 							<HeartIcon size={10} />
 						</span>
 					)}
@@ -309,7 +305,7 @@ const BentoRankCard: React.FC<BentoRankCardProps> = ({
 				<div className="gvh-bento-info">
 					<div className="gvh-bento-hours-wrap">
 						<strong className="gvh-bento-hours" style={{ color: playtime.color }}>
-							{formatHoursCompact(game.tempoJogadoHoras)}
+							{formatHours(game.tempoJogadoHoras)}
 						</strong>
 					</div>
 					<h4 className="gvh-bento-title" title={game.title}>
@@ -322,7 +318,7 @@ const BentoRankCard: React.FC<BentoRankCardProps> = ({
 						{isLead && game.status && (
 							<span className="gvh-bento-status-inline">
 								<StatusIcon status={game.status} size={11} color={getStatusDef(game.status).color} />
-								{getStatusDef(game.status).label}
+								{getStatusLabel(game.status)}
 							</span>
 						)}
 						{game.releaseYear && <span>{game.releaseYear}</span>}
@@ -341,6 +337,7 @@ interface HallCardProps {
 
 /** Steam "Colecionador de jogos" wide header tile for Hall da Fama (no horizontal scroll) */
 const HallOfFameCard: React.FC<HallCardProps> = ({ game, settings, onOpenDetail }) => {
+	const { t, formatHours, getFamilyLabel } = useI18n();
 	const primaryFamily = getFamilyDef(game.consoleFamilies[0] ?? "unassigned");
 	const ratingColor = getRatingColor(game.nota);
 	const hasHero = Boolean(game.heroUrl);
@@ -381,7 +378,7 @@ const HallOfFameCard: React.FC<HallCardProps> = ({ game, settings, onOpenDetail 
 			<div className="gvh-hall-tile-top">
 				<div className="gvh-hall-seals">
 					{game.platinado && (
-						<span className="gvh-hall-seal is-plat" title="Platinado">
+						<span className="gvh-hall-seal is-plat" title={t("common.platinumed")}>
 							<PlatinumRibbon
 								size={16}
 								animated
@@ -390,7 +387,7 @@ const HallOfFameCard: React.FC<HallCardProps> = ({ game, settings, onOpenDetail 
 						</span>
 					)}
 					{game.favorito && (
-						<span className="gvh-hall-seal is-fav" title="Favorito">
+						<span className="gvh-hall-seal is-fav" title={t("common.favorite")}>
 							<HeartIcon size={10} />
 						</span>
 					)}
@@ -413,10 +410,10 @@ const HallOfFameCard: React.FC<HallCardProps> = ({ game, settings, onOpenDetail 
 						{game.title}
 					</div>
 					<div className="gvh-hall-meta">
-						<span>{game.plataformas[0] ?? primaryFamily.shortLabel}</span>
+						<span>{game.plataformas[0] ?? getFamilyLabel(primaryFamily.id, true)}</span>
 						{game.tempoJogadoHoras > 0 && (
 							<span style={{ color: getPlaytimeTier(game.tempoJogadoHoras).color }}>
-								{formatHoursCompact(game.tempoJogadoHoras)}
+								{formatHours(game.tempoJogadoHoras)}
 							</span>
 						)}
 					</div>
@@ -433,10 +430,10 @@ const HallOfFameCard: React.FC<HallCardProps> = ({ game, settings, onOpenDetail 
 							{game.title}
 						</div>
 						<div className="gvh-hall-meta">
-							<span>{game.plataformas[0] ?? primaryFamily.shortLabel}</span>
+							<span>{game.plataformas[0] ?? getFamilyLabel(primaryFamily.id, true)}</span>
 							{game.tempoJogadoHoras > 0 && (
 								<span style={{ color: getPlaytimeTier(game.tempoJogadoHoras).color }}>
-									{formatHoursCompact(game.tempoJogadoHoras)}
+									{formatHours(game.tempoJogadoHoras)}
 								</span>
 							)}
 						</div>
@@ -459,6 +456,7 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 	onOpenList,
 	onOpenListsTab,
 }) => {
+	const { t, L, formatHours, formatIsoDate, getStatusLabel } = useI18n();
 	const showcase = useMemo(() => buildShowcaseData(games, 18), [games]);
 	const [spotlightIndex, setSpotlightIndex] = useState(0);
 	const [backlogIndex, setBacklogIndex] = useState(0);
@@ -512,10 +510,20 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 	if (games.length === 0) {
 		return (
 			<div className="gvh-empty-state">
-				<h3>Nenhum jogo neste filtro para montar a Vitrine</h3>
-				<p>Limpe os filtros ou troque de console para visualizar os destaques da sua coleção.</p>
+				<h3>
+					{L(
+						"Nenhum jogo neste filtro para montar a Vitrine",
+						"No games in this filter to build the Showcase"
+					)}
+				</h3>
+				<p>
+					{L(
+						"Limpe os filtros ou troque de console para visualizar os destaques da sua coleção.",
+						"Clear filters or switch console to view highlights from your collection."
+					)}
+				</p>
 				<button type="button" className="gvh-secondary-btn" onClick={() => onJumpToLibrary({})}>
-					Ir para a Biblioteca
+					{L("Ir para a Biblioteca", "Go to Library")}
 				</button>
 			</div>
 		);
@@ -602,7 +610,9 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 										color={spotIsPlaying ? "#4ade80" : spotStatus.color}
 									/>
 									<span>
-										{spotIsPlaying ? "Jogando Agora" : "Destaque da Coleção"}
+										{spotIsPlaying
+											? L("Jogando Agora", "Playing Now")
+											: L("Destaque da Coleção", "Collection Spotlight")}
 										{activeScopeLabel ? ` · ${activeScopeLabel}` : ""}
 									</span>
 								</div>
@@ -617,12 +627,15 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 									{spot.dev.length > 0 && <span>• {spot.dev[0]}</span>}
 									{spot.tempoJogadoHoras > 0 && (
 										<span style={{ color: spotPlaytime.color, fontWeight: 700 }}>
-											• <ClockIcon size={12} /> {formatHoursCompact(spot.tempoJogadoHoras)}
+											• <ClockIcon size={12} /> {formatHours(spot.tempoJogadoHoras)}
 										</span>
 									)}
 									{spot.steamPlaytime2WeeksHours !== null && spot.steamPlaytime2WeeksHours > 0 && (
-										<span className="gvh-14d-pill" title="Horas nos últimos 14 dias na Steam">
-											🔥 14d: {formatHoursCompact(spot.steamPlaytime2WeeksHours)}
+										<span
+											className="gvh-14d-pill"
+											title={L("Horas nos últimos 14 dias na Steam", "Steam playtime in the last 14 days")}
+										>
+											🔥 14d: {formatHours(spot.steamPlaytime2WeeksHours)}
 										</span>
 									)}
 									{spot.nota !== null && (
@@ -636,7 +649,10 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 									<p className="gvh-spotlight-obs">{spot.observacoes}</p>
 								) : spot.ultimaSessao ? (
 									<p className="gvh-spotlight-obs">
-										Última sessão registrada em {formatShortIsoPt(spot.ultimaSessao)}.
+										{L(
+											`Última sessão registrada em ${formatIsoDate(spot.ultimaSessao)}.`,
+											`Last session recorded on ${formatIsoDate(spot.ultimaSessao)}.`
+										)}
 									</p>
 								) : null}
 
@@ -646,14 +662,17 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 										className="gvh-add-btn"
 										onClick={() => onOpenDetail(spot, "geral")}
 									>
-										Abrir ficha do jogo
+										{L("Abrir ficha do jogo", "Open game sheet")}
 									</button>
 									<button
 										type="button"
 										className="gvh-secondary-btn gvh-top-glass-btn"
 										onClick={() => onJumpToLibrary()}
 									>
-										Ver biblioteca completa ({stats.totalGames})
+										{L(
+											`Ver biblioteca completa (${stats.totalGames})`,
+											`View full library (${stats.totalGames})`
+										)}
 									</button>
 								</div>
 							</div>
@@ -666,38 +685,40 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 								className="gvh-spot-tile"
 								onClick={() => onJumpToLibrary()}
 							>
-								<span>Coleção</span>
+								<span>{L("Coleção", "Collection")}</span>
 								<strong>{stats.totalGames}</strong>
-								<small>{activeScopeLabel ?? "Total de jogos"}</small>
+								<small>{activeScopeLabel ?? L("Total de jogos", "Total games")}</small>
 							</button>
 							<button
 								type="button"
 								className="gvh-spot-tile"
 								onClick={() => onJumpToLibrary({ statuses: ["Finalizado"] })}
 							>
-								<span>Finalizados</span>
+								<span>{L("Finalizados", "Completed")}</span>
 								<strong style={{ color: "#60a5fa" }}>{stats.finishedCount}</strong>
-								<small>Zerados</small>
+								<small>{L("Zerados", "Beaten")}</small>
 							</button>
 							<button
 								type="button"
 								className="gvh-spot-tile"
 								onClick={() => onJumpToLibrary({ sort: "hours-desc" })}
 							>
-								<span>Horas Jogadas</span>
+								<span>{L("Horas Jogadas", "Hours Played")}</span>
 								<strong style={{ color: "#4ade80" }}>
-									{stats.totalHours.toLocaleString("pt-BR")}h
+									{formatHours(stats.totalHours)}
 								</strong>
-								<small>Acumulado</small>
+								<small>{L("Acumulado", "Total")}</small>
 							</button>
 							<button
 								type="button"
 								className="gvh-spot-tile"
 								onClick={() => onJumpToLibrary({ onlyPlatinum: true })}
 							>
-								<span>Platinas</span>
+								<span>{L("Platinas", "Platinums")}</span>
 								<strong style={{ color: "#38bdf8" }}>{stats.platinumCount}</strong>
-								<small>❤️ {stats.favoritesCount} favoritos</small>
+								<small>
+									❤️ {stats.favoritesCount} {L("favoritos", "favorites")}
+								</small>
 							</button>
 						</div>
 					</div>
@@ -705,7 +726,11 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 					{/* Interactive Hero Switcher Strip (Steam / PS Store style) */}
 					{queue.length > 1 && (
 						<div className="gvh-spotlight-switcher">
-							<div className="gvh-spot-tabs" role="tablist" aria-label="Alternar destaque">
+							<div
+								className="gvh-spot-tabs"
+								role="tablist"
+								aria-label={L("Alternar destaque", "Switch spotlight")}
+							>
 								{queue.map((item, idx) => {
 									const isActive = idx === safeSpotIndex;
 									const fam = getFamilyDef(item.consoleFamilies[0] ?? "unassigned");
@@ -736,7 +761,7 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 									type="button"
 									className="gvh-spot-arrow"
 									onClick={() => stepSpotlight(-1)}
-									aria-label="Destaque anterior"
+									aria-label={L("Destaque anterior", "Previous spotlight")}
 								>
 									<ChevronLeftIcon size={14} />
 								</button>
@@ -744,7 +769,7 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 									type="button"
 									className="gvh-spot-arrow"
 									onClick={() => stepSpotlight(1)}
-									aria-label="Próximo destaque"
+									aria-label={L("Próximo destaque", "Next spotlight")}
 								>
 									<ChevronRightIcon size={14} />
 								</button>
@@ -762,9 +787,12 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 							<span className="gvh-section-icon is-playing">
 								<StatusIcon status="Jogando" size={14} color="#4ade80" />
 							</span>
-							<h3>Jogando Agora</h3>
+							<h3>{L("Jogando Agora", "Playing Now")}</h3>
 							<span className="gvh-shelf-sub">
-								{showcase.playingNow.length} em andamento
+								{L(
+									`${showcase.playingNow.length} em andamento`,
+									`${showcase.playingNow.length} in progress`
+								)}
 							</span>
 						</div>
 						<button
@@ -772,7 +800,7 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 							className="gvh-link-btn"
 							onClick={() => onJumpToLibrary({ statuses: ["Jogando", "Rejogando"] })}
 						>
-							Ver todos →
+							{L("Ver todos →", "View all →")}
 						</button>
 					</div>
 
@@ -796,15 +824,17 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 							<span className="gvh-section-icon is-gold">
 								<CrownIcon size={15} />
 							</span>
-							<h3>Mais Jogados</h3>
-							<span className="gvh-shelf-sub">Pódio de horas acumuladas</span>
+							<h3>{L("Mais Jogados", "Most Played")}</h3>
+							<span className="gvh-shelf-sub">
+								{L("Pódio de horas acumuladas", "Total playtime podium")}
+							</span>
 						</div>
 						<button
 							type="button"
 							className="gvh-link-btn"
 							onClick={() => onJumpToLibrary({ sort: "hours-desc" })}
 						>
-							Ver ranking completo →
+							{L("Ver ranking completo →", "View full ranking →")}
 						</button>
 					</div>
 
@@ -857,7 +887,7 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 												{game.title}
 											</span>
 											<span className="gvh-strip-hours" style={{ color: pt.color }}>
-												{formatHoursCompact(game.tempoJogadoHoras)}
+												{formatHours(game.tempoJogadoHoras)}
 											</span>
 										</div>
 										{!game.coverUrl && (
@@ -885,15 +915,15 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 									<span className="gvh-section-icon">
 										<ClockIcon size={14} />
 									</span>
-									<h3>Jogados Recentemente</h3>
-									<span className="gvh-shelf-sub">Sessões anteriores</span>
+									<h3>{L("Jogados Recentemente", "Recently Played")}</h3>
+									<span className="gvh-shelf-sub">{L("Sessões anteriores", "Recent sessions")}</span>
 								</div>
 								<button
 									type="button"
 									className="gvh-link-btn"
 									onClick={() => onJumpToLibrary({ sort: "last-session-desc" })}
 								>
-									Ver todos →
+									{L("Ver todos →", "View all →")}
 								</button>
 							</div>
 
@@ -932,7 +962,7 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 															style={{ color: st.color }}
 														>
 															<StatusIcon status={game.status} size={11} color={st.color} />
-															{st.label}
+															{getStatusLabel(game.status)}
 														</span>
 													)}
 												</div>
@@ -945,11 +975,11 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 													/>
 												)}
 												<span className="gvh-activity-date">
-													{formatShortIsoPt(game.ultimaSessao)}
+													{formatIsoDate(game.ultimaSessao)}
 												</span>
 												{game.tempoJogadoHoras > 0 && (
 													<span className="gvh-activity-hours" style={{ color: pt.color }}>
-														{formatHoursCompact(game.tempoJogadoHoras)}
+														{formatHours(game.tempoJogadoHoras)}
 													</span>
 												)}
 											</div>
@@ -968,8 +998,10 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 									<span className="gvh-section-icon is-finished">
 										<StatusIcon status="Finalizado" size={14} color="#60a5fa" />
 									</span>
-									<h3>Últimos Zerados</h3>
-									<span className="gvh-shelf-sub">Diário de conclusões</span>
+									<h3>{L("Últimos Zerados", "Recently Completed")}</h3>
+									<span className="gvh-shelf-sub">
+										{L("Diário de conclusões", "Completion log")}
+									</span>
 								</div>
 								<button
 									type="button"
@@ -978,7 +1010,7 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 										onJumpToLibrary({ statuses: ["Finalizado"], sort: "rating-desc" })
 									}
 								>
-									Ver todos →
+									{L("Ver todos →", "View all →")}
 								</button>
 							</div>
 
@@ -1009,13 +1041,16 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 												</div>
 												<div className="gvh-activity-sub">
 													<span className="gvh-home-timeline-date">
-														{formatShortIsoPt(game.dataFim)}
+														{formatIsoDate(game.dataFim)}
 													</span>
 													{game.plataformas.length > 0 && (
 														<span className="gvh-plat-badge">{game.plataformas[0]}</span>
 													)}
 													{game.platinado && (
-														<span className="gvh-home-timeline-flag is-plat" title="Platinado">
+														<span
+															className="gvh-home-timeline-flag is-plat"
+															title={t("common.platinumed")}
+														>
 															<PlatinumRibbon
 																size={15}
 																animated
@@ -1024,7 +1059,10 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 														</span>
 													)}
 													{game.favorito && (
-														<span className="gvh-home-timeline-flag is-fav" title="Favorito">
+														<span
+															className="gvh-home-timeline-flag is-fav"
+															title={t("common.favorite")}
+														>
 															<HeartIcon size={11} />
 														</span>
 													)}
@@ -1042,7 +1080,7 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 														<StarIcon size={12} /> {game.nota}
 													</span>
 												) : (
-													<span className="gvh-activity-date">Sem nota</span>
+													<span className="gvh-activity-date">{t("common.noRating")}</span>
 												)}
 											</div>
 										</div>
@@ -1064,8 +1102,10 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 									<span className="gvh-section-icon is-backlog">
 										<SparklesIcon size={14} />
 									</span>
-									<h3>Próximo do Backlog</h3>
-									<span className="gvh-shelf-sub">{backlogPicks.length} na fila</span>
+									<h3>{L("Próximo do Backlog", "Next from Backlog")}</h3>
+									<span className="gvh-shelf-sub">
+										{L(`${backlogPicks.length} na fila`, `${backlogPicks.length} in queue`)}
+									</span>
 								</div>
 								<div className="gvh-shelf-controls">
 									{backlogPicks.length > 1 && (
@@ -1073,9 +1113,9 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 											type="button"
 											className="gvh-quick-btn"
 											onClick={handleShuffleBacklog}
-											title="Sortear outro jogo do Backlog"
+											title={L("Sortear outro jogo do Backlog", "Pick another random game from Backlog")}
 										>
-											<ShuffleIcon size={12} /> Sortear
+											<ShuffleIcon size={12} /> {L("Sortear", "Shuffle")}
 										</button>
 									)}
 									<button
@@ -1083,7 +1123,7 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 										className="gvh-link-btn"
 										onClick={() => onJumpToLibrary({ statuses: ["Backlog", "Rejogar"] })}
 									>
-										Ver fila →
+										{L("Ver fila →", "View queue →")}
 									</button>
 								</div>
 							</div>
@@ -1135,7 +1175,7 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 													style={{ "--gvh-status-color": st.color } as React.CSSProperties}
 												>
 													<StatusIcon status={backlogPick.status} size={11} color={st.color} />
-													{st.label}
+													{getStatusLabel(backlogPick.status)}
 												</span>
 												<h4 className="gvh-backlog-title">{backlogPick.title}</h4>
 												<div className="gvh-backlog-meta">
@@ -1146,7 +1186,7 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 													)}
 													{backlogPick.releaseYear && <span>{backlogPick.releaseYear}</span>}
 													{backlogPick.tempoEstimadoHoras && backlogPick.tempoEstimadoHoras > 0 && (
-														<span>• ~{backlogPick.tempoEstimadoHoras}h</span>
+														<span>• ~{formatHours(backlogPick.tempoEstimadoHoras)}</span>
 													)}
 													{backlogPick.metacritic !== null && (
 														<span
@@ -1175,7 +1215,7 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 														className="gvh-add-btn gvh-btn-sm"
 														onClick={() => onOpenDetail(backlogPick, "geral")}
 													>
-														Abrir ficha
+														{L("Abrir ficha", "Open sheet")}
 													</button>
 													{backlogPicks.length > 1 && (
 														<button
@@ -1183,7 +1223,7 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 															className="gvh-secondary-btn gvh-top-glass-btn gvh-btn-sm"
 															onClick={handleShuffleBacklog}
 														>
-															<ShuffleIcon size={12} /> Outro jogo
+															<ShuffleIcon size={12} /> {L("Outro jogo", "Another game")}
 														</button>
 													)}
 												</div>
@@ -1199,8 +1239,10 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 						<div className="gvh-discover-panel">
 							<div className="gvh-shelf-header">
 								<div className="gvh-shelf-title-wrap">
-									<h3>Explorar por Gênero</h3>
-									<span className="gvh-shelf-sub">Clique para filtrar a biblioteca</span>
+									<h3>{L("Explorar por Gênero", "Explore by Genre")}</h3>
+									<span className="gvh-shelf-sub">
+										{L("Clique para filtrar a biblioteca", "Click to filter your library")}
+									</span>
 								</div>
 							</div>
 
@@ -1214,7 +1256,10 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 											className="gvh-genre-tile"
 											style={{ "--gvh-genre-accent": item.accentColor } as React.CSSProperties}
 											onClick={() => onJumpToLibrary({ genres: [item.genre] })}
-											title={`Ver ${item.count} jogos de ${item.genre}`}
+											title={L(
+												`Ver ${item.count} jogos de ${item.genre}`,
+												`View ${item.count} ${item.genre} games`
+											)}
 										>
 											{bgUrl && (
 												<img
@@ -1228,7 +1273,7 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 											<div className="gvh-genre-content">
 												<span className="gvh-genre-name">{item.genre}</span>
 												<span className="gvh-genre-count">
-													{item.count} {item.count === 1 ? "jogo" : "jogos"}
+													{item.count} {item.count === 1 ? t("common.game") : t("common.games")}
 												</span>
 											</div>
 										</button>
@@ -1248,9 +1293,9 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 							<span className="gvh-section-icon is-gold">
 								<SparklesIcon size={15} />
 							</span>
-							<h3>Minhas Listas &amp; Rankings</h3>
+							<h3>{L("Minhas Listas & Rankings", "My Lists & Rankings")}</h3>
 							<span className="gvh-shelf-sub">
-								Prateleiras curadas e rankings pessoais
+								{L("Prateleiras curadas e rankings pessoais", "Curated shelves and personal rankings")}
 							</span>
 						</div>
 						<button
@@ -1258,7 +1303,7 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 							className="gvh-link-btn"
 							onClick={onOpenListsTab}
 						>
-							Ver todas ({lists.length}) →
+							{L(`Ver todas (${lists.length}) →`, `View all (${lists.length}) →`)}
 						</button>
 					</div>
 
@@ -1286,7 +1331,7 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 									)}
 									<div className="gvh-list-card-mosaic-scrim" />
 									<span className={`gvh-list-mode-badge gvh-list-showcase-badge ${list.ranked ? "is-ranked" : ""}`}>
-										{list.ranked ? "🏆 Ranking" : "📚 Prateleira"}
+										{list.ranked ? L("🏆 Ranking", "🏆 Ranking") : L("📚 Prateleira", "📚 Shelf")}
 									</span>
 								</div>
 								<div className="gvh-list-showcase-body">
@@ -1296,7 +1341,7 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 									<div className="gvh-list-showcase-meta">
 										<span>
 											{lStats.totalItems}{" "}
-											{lStats.totalItems === 1 ? "jogo" : "jogos"}
+											{lStats.totalItems === 1 ? t("common.game") : t("common.games")}
 										</span>
 										{lStats.averageRating !== null && (
 											<span style={{ color: getRatingColor(lStats.averageRating) }}>
@@ -1319,11 +1364,17 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 							<span className="gvh-section-icon is-gold">
 								<TrophyIcon size={15} />
 							</span>
-							<h3>Hall da Fama</h3>
-							<span className="gvh-shelf-sub">Colecionador · Platinas & Favoritos</span>
+							<h3>{L("Hall da Fama", "Hall of Fame")}</h3>
+							<span className="gvh-shelf-sub">
+								{L("Colecionador · Platinas & Favoritos", "Collector · Platinums & Favorites")}
+							</span>
 						</div>
 						<div className="gvh-shelf-controls">
-							<div className="gvh-hall-tabs" role="tablist" aria-label="Filtrar Hall da Fama">
+							<div
+								className="gvh-hall-tabs"
+								role="tablist"
+								aria-label={L("Filtrar Hall da Fama", "Filter Hall of Fame")}
+							>
 								<button
 									type="button"
 									role="tab"
@@ -1334,7 +1385,7 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 										setHallExpanded(false);
 									}}
 								>
-									Destaques
+									{L("Destaques", "Highlights")}
 								</button>
 								<button
 									type="button"
@@ -1346,7 +1397,7 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 										setHallExpanded(false);
 									}}
 								>
-									<HeartIcon size={11} /> Favoritos ({stats.favoritesCount})
+									<HeartIcon size={11} /> {t("common.favorites")} ({stats.favoritesCount})
 								</button>
 								<button
 									type="button"
@@ -1358,7 +1409,7 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 										setHallExpanded(false);
 									}}
 								>
-									<PlatinumRibbon size={14} /> Platinas ({stats.platinumCount})
+									<PlatinumRibbon size={14} /> {L("Platinas", "Platinums")} ({stats.platinumCount})
 								</button>
 							</div>
 							<button
@@ -1372,7 +1423,7 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 									)
 								}
 							>
-								Ver na biblioteca →
+								{L("Ver na biblioteca →", "View in library →")}
 							</button>
 						</div>
 					</div>
@@ -1385,7 +1436,7 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 							onClick={() => onJumpToLibrary({ onlyFavorites: true, sort: "rating-desc" })}
 						>
 							<strong style={{ color: "#fda4af" }}>{stats.favoritesCount}</strong>
-							<span>Favoritos</span>
+							<span>{t("common.favorites")}</span>
 						</button>
 						<button
 							type="button"
@@ -1393,11 +1444,11 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 							onClick={() => onJumpToLibrary({ onlyPlatinum: true, sort: "rating-desc" })}
 						>
 							<strong style={{ color: "#38bdf8" }}>{stats.platinumCount}</strong>
-							<span>Platinas</span>
+							<span>{L("Platinas", "Platinums")}</span>
 						</button>
 						<div className="gvh-hall-stat is-static">
 							<strong>{hallMetrics.bothCount}</strong>
-							<span>Platina & Favorito</span>
+							<span>{L("Platina & Favorito", "Platinum & Favorite")}</span>
 						</div>
 						<button
 							type="button"
@@ -1405,17 +1456,17 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 							onClick={() => onJumpToLibrary({ minRating: 9, sort: "rating-desc" })}
 						>
 							<strong style={{ color: "#4ade80" }}>{hallMetrics.perfectTenCount}</strong>
-							<span>Nota 10/10</span>
+							<span>{L("Nota 10/10", "10/10 Rating")}</span>
 						</button>
 					</div>
 
 					<div className="gvh-hall-grid-label">
 						<span>
 							{hallFilter === "favorites"
-								? "Seus favoritos em destaque"
+								? L("Seus favoritos em destaque", "Your featured favorites")
 								: hallFilter === "platinums"
-									? "Platinas em destaque"
-									: "Jogos em destaque"}
+									? L("Platinas em destaque", "Featured platinums")
+									: L("Jogos em destaque", "Featured games")}
 						</span>
 						{hallGamesPool.length > 12 && (
 							<button
@@ -1424,8 +1475,11 @@ export const ShowcaseView: React.FC<ShowcaseViewProps> = ({
 								onClick={() => setHallExpanded((v) => !v)}
 							>
 								{hallExpanded
-									? "Mostrar menos"
-									: `Expandir (+${Math.min(12, hallGamesPool.length - 12)})`}
+									? L("Mostrar menos", "Show less")
+									: L(
+											`Expandir (+${Math.min(12, hallGamesPool.length - 12)})`,
+											`Show more (+${Math.min(12, hallGamesPool.length - 12)})`
+										)}
 							</button>
 						)}
 					</div>

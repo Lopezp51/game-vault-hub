@@ -1,4 +1,5 @@
 import type GameVaultHubPlugin from "../main";
+import { bi } from "../i18n";
 import type {
 	GameEditableFields,
 	GameRecord,
@@ -124,7 +125,12 @@ export class SteamSyncService {
 		options?: { onlyMissingIgdb?: boolean }
 	): Promise<{ checked: number; candidates: IgdbBatchCandidate[]; cancelled: boolean }> {
 		if (!this.isIgdbConfigured()) {
-			throw new Error("Configure IGDB Client ID e Client Secret em Configurações → Integrações → Provedores.");
+			throw new Error(
+				bi(
+					"Configure IGDB Client ID e Client Secret em Configurações → Integrações → Provedores.",
+					"Configure IGDB Client ID and Client Secret in Settings → Integrations → Providers."
+				)
+			);
 		}
 		const onlyMissing = options?.onlyMissingIgdb !== false;
 		const creds = this.getIgdbCredentials();
@@ -215,7 +221,12 @@ export class SteamSyncService {
 	async ensureSteamId64(): Promise<string> {
 		const s = this.plugin.settings;
 		if (!s.steamApiKey.trim()) {
-			throw new Error("Configure sua Steam Web API Key em Configurações → Integrações.");
+			throw new Error(
+				bi(
+					"Configure sua Steam Web API Key em Configurações → Integrações.",
+					"Configure your Steam Web API Key in Settings → Integrations."
+				)
+			);
 		}
 		if (s.steamResolvedId64.trim() && /^\d{17}$/.test(s.steamResolvedId64.trim())) {
 			return s.steamResolvedId64.trim();
@@ -234,7 +245,10 @@ export class SteamSyncService {
 		);
 		if (seemsPrivate) {
 			throw new Error(
-				'A biblioteca Steam retornou vazia. Verifique se "Detalhes do jogo" está como Público na sua conta Steam.'
+				bi(
+					'A biblioteca Steam retornou vazia. Verifique se "Detalhes do jogo" está como Público na sua conta Steam.',
+					'Your Steam library returned empty. Verify that "Game details" is set to Public in your Steam account settings.'
+				)
 			);
 		}
 		const vaultGames = this.plugin.indexService.getAllGames();
@@ -279,7 +293,10 @@ export class SteamSyncService {
 		const { games: ownedGames, seemsPrivate } = await getSteamOwnedGames(steamId64, apiKey);
 		if (seemsPrivate) {
 			throw new Error(
-				'Não foi possível ler sua biblioteca Steam ("Detalhes do jogo" pode estar privado).'
+				bi(
+					'Não foi possível ler sua biblioteca Steam ("Detalhes do jogo" pode estar privado).',
+					'Could not read your Steam library ("Game details" may be set to private).'
+				)
 			);
 		}
 
@@ -296,7 +313,10 @@ export class SteamSyncService {
 
 		if (!targetAppId) {
 			throw new Error(
-				`Não encontrei "${game.title}" na sua biblioteca Steam. Vincule o Steam AppID manualmente no modo Edição.`
+				bi(
+					`Não encontrei "${game.title}" na sua biblioteca Steam. Vincule o Steam AppID manualmente no modo Edição.`,
+					`Could not find "${game.title}" in your Steam library. Link the Steam AppID manually in Edit mode.`
+				)
 			);
 		}
 
@@ -665,7 +685,10 @@ export class SteamSyncService {
 					appId: owned.appId,
 					name: owned.name,
 					ok: false,
-					error: err instanceof Error ? err.message : "Erro ao importar jogo.",
+					error:
+						err instanceof Error
+							? err.message
+							: bi("Erro ao importar jogo.", "Error importing game."),
 				});
 			}
 

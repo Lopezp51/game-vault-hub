@@ -8,6 +8,7 @@ import type {
 	IgdbTimeToBeat,
 } from "../types/game";
 import { normalizeTitleForMatch } from "../data/steamSync";
+import { bi } from "../i18n";
 
 const TWITCH_TOKEN_URL = "https://id.twitch.tv/oauth2/token";
 const IGDB_API_BASE = "https://api.igdb.com/v4";
@@ -65,7 +66,12 @@ export async function fetchTwitchAppToken(
 	const cid = clientId.trim();
 	const secret = clientSecret.trim();
 	if (!cid || !secret) {
-		throw new Error("Informe Client ID e Client Secret da Twitch em Configurações → Integrações → IGDB.");
+		throw new Error(
+			bi(
+				"Informe Client ID e Client Secret da Twitch em Configurações → Integrações → IGDB.",
+				"Enter Twitch Client ID and Client Secret in Settings → Integrations → IGDB."
+			)
+		);
 	}
 
 	const url =
@@ -75,11 +81,19 @@ export async function fetchTwitchAppToken(
 	const resp = await requestUrl({ url, method: "POST", throw: false });
 	if (resp.status === 400 || resp.status === 401 || resp.status === 403) {
 		throw new Error(
-			"Credenciais Twitch/IGDB inválidas (verifique Client ID, Client Secret e se o Client Type está como Confidential)."
+			bi(
+				"Credenciais Twitch/IGDB inválidas (verifique Client ID, Client Secret e se o Client Type está como Confidential).",
+				"Invalid Twitch/IGDB credentials (check Client ID, Client Secret, and ensure Client Type is Confidential)."
+			)
 		);
 	}
 	if (resp.status < 200 || resp.status >= 300) {
-		throw new Error(`Erro ao autenticar na Twitch OAuth2 (HTTP ${resp.status}).`);
+		throw new Error(
+			bi(
+				`Erro ao autenticar na Twitch OAuth2 (HTTP ${resp.status}).`,
+				`Twitch OAuth2 authentication error (HTTP ${resp.status}).`
+			)
+		);
 	}
 
 	const data = (resp.json ?? JSON.parse(resp.text)) as {
@@ -87,7 +101,12 @@ export async function fetchTwitchAppToken(
 		expires_in?: number;
 	};
 	if (!data?.access_token) {
-		throw new Error("Twitch OAuth2 não retornou um access_token válido.");
+		throw new Error(
+			bi(
+				"Twitch OAuth2 não retornou um access_token válido.",
+				"Twitch OAuth2 did not return a valid access_token."
+			)
+		);
 	}
 	const expiresInSec = Math.max(300, Number(data.expires_in ?? 3600) || 3600);
 	const expiresAt = Date.now() + expiresInSec * 1000;
@@ -112,7 +131,12 @@ async function ensureIgdbToken(creds: IgdbCredentials, forceRefresh = false): Pr
 async function igdbPost<T>(endpoint: string, body: string, creds: IgdbCredentials): Promise<T> {
 	const clientId = creds.clientId.trim();
 	if (!clientId || !creds.clientSecret.trim()) {
-		throw new Error("Configure IGDB Client ID e Client Secret em Configurações → Integrações.");
+		throw new Error(
+			bi(
+				"Configure IGDB Client ID e Client Secret em Configurações → Integrações.",
+				"Configure IGDB Client ID and Client Secret in Settings → Integrations."
+			)
+		);
 	}
 
 	let token = await ensureIgdbToken(creds, false);
@@ -147,10 +171,20 @@ async function igdbPost<T>(endpoint: string, body: string, creds: IgdbCredential
 	}
 
 	if (resp.status === 429) {
-		throw new Error("Limite de requisições da IGDB API atingido (HTTP 429). Aguarde alguns segundos.");
+		throw new Error(
+			bi(
+				"Limite de requisições da IGDB API atingido (HTTP 429). Aguarde alguns segundos.",
+				"IGDB API rate limit reached (HTTP 429). Please wait a few seconds."
+			)
+		);
 	}
 	if (resp.status < 200 || resp.status >= 300) {
-		throw new Error(`Erro na IGDB API (${endpoint}: HTTP ${resp.status}).`);
+		throw new Error(
+			bi(
+				`Erro na IGDB API (${endpoint}: HTTP ${resp.status}).`,
+				`IGDB API error (${endpoint}: HTTP ${resp.status}).`
+			)
+		);
 	}
 
 	return (resp.json ?? JSON.parse(resp.text)) as T;
@@ -379,7 +413,10 @@ export async function testIgdbConnection(
 	if (!clientId.trim() || !clientSecret.trim()) {
 		return {
 			ok: false,
-			message: "Informe tanto o Client ID quanto o Client Secret da Twitch antes de testar.",
+			message: bi(
+				"Informe tanto o Client ID quanto o Client Secret da Twitch antes de testar.",
+				"Enter both Twitch Client ID and Client Secret before testing."
+			),
 		};
 	}
 
@@ -392,17 +429,28 @@ export async function testIgdbConnection(
 			tokenExpiresAt: expiresAt,
 		};
 		const probe = await getIgdbTimeToBeat(119133, creds); // Elden Ring probe
-		const sample = probe?.normallyHours ? ` (teste Elden Ring: ~${probe.normallyHours}h)` : "";
+		const sample = probe?.normallyHours
+			? bi(
+					` (teste Elden Ring: ~${probe.normallyHours}h)`,
+					` (Elden Ring probe: ~${probe.normallyHours}h)`
+				)
+			: "";
 		return {
 			ok: true,
 			accessToken,
 			expiresAt,
-			message: `Conectado à IGDB API via Twitch OAuth2 com sucesso!${sample}`,
+			message: bi(
+				`Conectado à IGDB API via Twitch OAuth2 com sucesso!${sample}`,
+				`Successfully connected to IGDB API via Twitch OAuth2!${sample}`
+			),
 		};
 	} catch (err) {
 		return {
 			ok: false,
-			message: err instanceof Error ? err.message : "Erro ao conectar à IGDB API.",
+			message:
+				err instanceof Error
+					? err.message
+					: bi("Erro ao conectar à IGDB API.", "Error connecting to IGDB API."),
 		};
 	}
 }

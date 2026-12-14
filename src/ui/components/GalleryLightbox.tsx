@@ -10,6 +10,7 @@ import {
 	XIcon,
 } from "../icons/ConsoleIcons";
 import { LocalVideoThumb } from "./LocalVideoThumb";
+import { useI18n } from "../../i18n/react";
 
 export type GalleryLightboxItem =
 	| {
@@ -42,6 +43,7 @@ export const GalleryLightbox: React.FC<GalleryLightboxProps> = ({
 	onClose,
 	onOpenItem,
 }) => {
+	const { L, t } = useI18n();
 	const safeIndex = Math.max(0, Math.min(activeIndex, items.length - 1));
 	const current = items[safeIndex];
 	const total = items.length;
@@ -71,10 +73,10 @@ export const GalleryLightbox: React.FC<GalleryLightboxProps> = ({
 	const isExternal = current.data.isExternal;
 	const openLabel =
 		current.type === "video" && current.data.kind === "youtube"
-			? "Abrir no YouTube"
+			? L("Abrir no YouTube", "Open on YouTube")
 			: isExternal
-				? "Abrir link externo"
-				: "Abrir no Obsidian";
+				? L("Abrir link externo", "Open external link")
+				: L("Abrir no Obsidian", "Open in Obsidian");
 
 	return (
 		<div
@@ -89,7 +91,7 @@ export const GalleryLightbox: React.FC<GalleryLightboxProps> = ({
 				onClick={(e) => e.stopPropagation()}
 				role="dialog"
 				aria-modal="true"
-				aria-label={`Galeria de ${gameTitle}`}
+				aria-label={L(`Galeria de ${gameTitle}`, `${gameTitle} gallery`)}
 			>
 				<div className="gvh-lightbox-topbar">
 					<div className="gvh-lightbox-meta">
@@ -102,10 +104,10 @@ export const GalleryLightbox: React.FC<GalleryLightboxProps> = ({
 								: current.data.kind === "youtube"
 									? "YouTube"
 									: current.data.kind === "local"
-										? "Vídeo Local"
+										? L("Vídeo Local", "Local Video")
 										: current.data.kind === "twitch"
 											? "Twitch"
-											: "Vídeo"}
+											: L("Vídeo", "Video")}
 						</span>
 						<span className="gvh-lightbox-title">{current.data.displayLabel}</span>
 					</div>
@@ -123,8 +125,8 @@ export const GalleryLightbox: React.FC<GalleryLightboxProps> = ({
 							type="button"
 							className="gvh-modal-close is-static gvh-top-glass-btn"
 							onClick={onClose}
-							aria-label="Fechar galeria"
-							title="Fechar (Esc)"
+							aria-label={L("Fechar galeria", "Close gallery")}
+							title={L("Fechar (Esc)", "Close (Esc)")}
 						>
 							<XIcon size={16} />
 						</button>
@@ -137,8 +139,8 @@ export const GalleryLightbox: React.FC<GalleryLightboxProps> = ({
 							type="button"
 							className="gvh-lightbox-nav is-prev"
 							onClick={() => onChangeIndex((safeIndex - 1 + total) % total)}
-							aria-label="Anterior"
-							title="Anterior (←)"
+							aria-label={t("common.previous")}
+							title={`${t("common.previous")} (←)`}
 						>
 							<ChevronLeftIcon size={22} />
 						</button>
@@ -154,7 +156,7 @@ export const GalleryLightbox: React.FC<GalleryLightboxProps> = ({
 								/>
 							) : (
 								<div className="gvh-lightbox-empty">
-									<strong>Imagem não encontrada no cofre</strong>
+									<strong>{L("Imagem não encontrada no cofre", "Image not found in vault")}</strong>
 									<code>{current.data.src}</code>
 								</div>
 							)
@@ -171,7 +173,7 @@ export const GalleryLightbox: React.FC<GalleryLightboxProps> = ({
 							) : (
 								<div className="gvh-lightbox-empty">
 									<FilmIcon size={32} />
-									<strong>Vídeo local não encontrado no cofre</strong>
+									<strong>{L("Vídeo local não encontrado no cofre", "Local video not found in vault")}</strong>
 									<code>{current.data.src}</code>
 								</div>
 							)
@@ -197,7 +199,7 @@ export const GalleryLightbox: React.FC<GalleryLightboxProps> = ({
 									onClick={() => onOpenItem(current.raw)}
 								>
 									<ExternalLinkIcon size={14} />
-									<span>Abrir vídeo no navegador</span>
+									<span>{L("Abrir vídeo no navegador", "Open video in browser")}</span>
 								</button>
 							</div>
 						)}
@@ -208,8 +210,8 @@ export const GalleryLightbox: React.FC<GalleryLightboxProps> = ({
 							type="button"
 							className="gvh-lightbox-nav is-next"
 							onClick={() => onChangeIndex((safeIndex + 1) % total)}
-							aria-label="Próximo"
-							title="Próximo (→)"
+							aria-label={t("common.next")}
+							title={`${t("common.next")} (→)`}
 						>
 							<ChevronRightIcon size={22} />
 						</button>

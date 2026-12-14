@@ -1,6 +1,7 @@
 import { requestUrl } from "obsidian";
 import type { RawgGameDetails, RawgSearchResult } from "../types/game";
 import { mapRawgPlatformsToVault, normalizeRawgGenreName } from "../data/consoles";
+import { bi } from "../i18n";
 
 const RAWG_BASE_URL = "https://api.rawg.io/api";
 
@@ -97,7 +98,12 @@ export async function searchRawgGames(
 ): Promise<RawgSearchResult[]> {
 	const key = apiKey.trim();
 	if (!key) {
-		throw new Error("Configure sua RAWG API Key nas configurações do Game Vault Hub.");
+		throw new Error(
+			bi(
+				"Configure sua RAWG API Key nas configurações do Game Vault Hub.",
+				"Configure your RAWG API Key in Game Vault Hub settings."
+			)
+		);
 	}
 	const q = query.trim();
 	if (!q) return [];
@@ -110,13 +116,25 @@ export async function searchRawgGames(
 	});
 
 	if (resp.status === 401 || resp.status === 403) {
-		throw new Error("RAWG API Key inválida ou sem permissão (HTTP 401/403).");
+		throw new Error(
+			bi(
+				"RAWG API Key inválida ou sem permissão (HTTP 401/403).",
+				"Invalid or unauthorized RAWG API Key (HTTP 401/403)."
+			)
+		);
 	}
 	if (resp.status === 429) {
-		throw new Error("Limite de requisições da API RAWG atingido (HTTP 429). Tente em instantes.");
+		throw new Error(
+			bi(
+				"Limite de requisições da API RAWG atingido (HTTP 429). Tente em instantes.",
+				"RAWG API rate limit reached (HTTP 429). Try again shortly."
+			)
+		);
 	}
 	if (resp.status < 200 || resp.status >= 300) {
-		throw new Error(`Erro na API RAWG (HTTP ${resp.status}).`);
+		throw new Error(
+			bi(`Erro na API RAWG (HTTP ${resp.status}).`, `RAWG API error (HTTP ${resp.status}).`)
+		);
 	}
 
 	const data = resp.json as { results?: RawgRawGame[] };
@@ -129,7 +147,12 @@ export async function getRawgGameDetails(
 ): Promise<RawgGameDetails> {
 	const key = apiKey.trim();
 	if (!key) {
-		throw new Error("Configure sua RAWG API Key nas configurações do Game Vault Hub.");
+		throw new Error(
+			bi(
+				"Configure sua RAWG API Key nas configurações do Game Vault Hub.",
+				"Configure your RAWG API Key in Game Vault Hub settings."
+			)
+		);
 	}
 
 	const url = `${RAWG_BASE_URL}/games/${encodeURIComponent(String(id))}?key=${encodeURIComponent(key)}`;
@@ -140,10 +163,20 @@ export async function getRawgGameDetails(
 	});
 
 	if (resp.status === 401 || resp.status === 403) {
-		throw new Error("RAWG API Key inválida ou sem permissão.");
+		throw new Error(
+			bi(
+				"RAWG API Key inválida ou sem permissão.",
+				"Invalid or unauthorized RAWG API Key."
+			)
+		);
 	}
 	if (resp.status < 200 || resp.status >= 300) {
-		throw new Error(`Erro ao carregar detalhes do jogo no RAWG (HTTP ${resp.status}).`);
+		throw new Error(
+			bi(
+				`Erro ao carregar detalhes do jogo no RAWG (HTTP ${resp.status}).`,
+				`Error loading game details from RAWG (HTTP ${resp.status}).`
+			)
+		);
 	}
 
 	return mapRawgGameDetails(resp.json as RawgRawGame);
@@ -154,18 +187,36 @@ export async function testRawgConnection(
 ): Promise<{ ok: boolean; message: string }> {
 	const key = apiKey.trim();
 	if (!key) {
-		return { ok: false, message: "Informe sua RAWG API Key antes de testar." };
+		return {
+			ok: false,
+			message: bi(
+				"Informe sua RAWG API Key antes de testar.",
+				"Enter your RAWG API Key before testing."
+			),
+		};
 	}
 	try {
 		const results = await searchRawgGames("Portal", key, 1);
 		if (results.length > 0) {
-			return { ok: true, message: `Conectado com sucesso! (Exemplo: ${results[0].name})` };
+			return {
+				ok: true,
+				message: bi(
+					`Conectado com sucesso! (Exemplo: ${results[0].name})`,
+					`Connected successfully! (Sample: ${results[0].name})`
+				),
+			};
 		}
-		return { ok: true, message: "Conectado com sucesso à API RAWG!" };
+		return {
+			ok: true,
+			message: bi("Conectado com sucesso à API RAWG!", "Successfully connected to RAWG API!"),
+		};
 	} catch (err) {
 		return {
 			ok: false,
-			message: err instanceof Error ? err.message : "Erro ao conectar à API RAWG.",
+			message:
+				err instanceof Error
+					? err.message
+					: bi("Erro ao conectar à API RAWG.", "Error connecting to RAWG API."),
 		};
 	}
 }

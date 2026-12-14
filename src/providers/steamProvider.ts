@@ -1,4 +1,5 @@
 import { requestUrl } from "obsidian";
+import { bi, getSteamReviewLabel } from "../i18n";
 import type {
 	SteamAchievementSummary,
 	SteamConnectionTestResult,
@@ -104,26 +105,51 @@ export function getSteamCdnHeroUrl(appId: number): string {
 function assertApiKey(apiKey: string): string {
 	const key = apiKey.trim();
 	if (!key) {
-		throw new Error("Configure sua Steam Web API Key em Configurações → Integrações.");
+		throw new Error(
+			bi(
+				"Configure sua Steam Web API Key em Configurações → Integrações.",
+				"Configure your Steam Web API Key in Settings → Integrations."
+			)
+		);
 	}
 	return key;
 }
 
-function handleSteamHttpError(status: number, context: string): never {
+function handleSteamHttpError(status: number, contextPt: string, contextEn: string): never {
 	if (status === 401 || status === 403) {
-		throw new Error("Steam Web API Key inválida ou sem permissão (HTTP 401/403).");
+		throw new Error(
+			bi(
+				"Steam Web API Key inválida ou sem permissão (HTTP 401/403).",
+				"Invalid or unauthorized Steam Web API Key (HTTP 401/403)."
+			)
+		);
 	}
 	if (status === 429) {
-		throw new Error("Limite de requisições da Steam API atingido (HTTP 429). Aguarde um momento.");
+		throw new Error(
+			bi(
+				"Limite de requisições da Steam API atingido (HTTP 429). Aguarde um momento.",
+				"Steam API rate limit reached (HTTP 429). Please wait a moment."
+			)
+		);
 	}
-	throw new Error(`Erro na Steam API ao ${context} (HTTP ${status}).`);
+	throw new Error(
+		bi(
+			`Erro na Steam API ao ${contextPt} (HTTP ${status}).`,
+			`Steam API error while ${contextEn} (HTTP ${status}).`
+		)
+	);
 }
 
 export async function resolveSteamId64(rawInput: string, apiKey: string): Promise<string> {
 	const key = assertApiKey(apiKey);
 	const parsed = parseSteamIdInput(rawInput);
 	if (parsed.kind === "empty") {
-		throw new Error("Informe seu SteamID64 ou URL/nome do perfil Steam.");
+		throw new Error(
+			bi(
+				"Informe seu SteamID64 ou URL/nome do perfil Steam.",
+				"Enter your SteamID64 or Steam profile URL/vanity name."
+			)
+		);
 	}
 	if (parsed.kind === "steamid64") {
 		return parsed.value;
@@ -132,7 +158,11 @@ export async function resolveSteamId64(rawInput: string, apiKey: string): Promis
 	const url = `${STEAM_API_BASE}/ISteamUser/ResolveVanityURL/v1/?key=${encodeURIComponent(key)}&vanityurl=${encodeURIComponent(parsed.value)}`;
 	const resp = await requestUrl({ url, method: "GET", throw: false });
 	if (resp.status < 200 || resp.status >= 300) {
-		handleSteamHttpError(resp.status, "resolver o nome do perfil");
+		handleSteamHttpError(
+			resp.status,
+			"resolver o nome do perfil",
+			"resolving the profile vanity name"
+		);
 	}
 
 	const payload = resp.json as {
@@ -142,7 +172,10 @@ export async function resolveSteamId64(rawInput: string, apiKey: string): Promis
 		return payload.response.steamid;
 	}
 	throw new Error(
-		`Perfil Steam "${parsed.value}" não encontrado. Você também pode colar seu SteamID64 (17 dígitos).`
+		bi(
+			`Perfil Steam "${parsed.value}" não encontrado. Você também pode colar seu SteamID64 (17 dígitos).`,
+			`Steam profile "${parsed.value}" not found. You can also paste your 17-digit SteamID64.`
+		)
 	);
 }
 
@@ -154,7 +187,7 @@ export async function getSteamPlayerSummary(
 	const url = `${STEAM_API_BASE}/ISteamUser/GetPlayerSummaries/v2/?key=${encodeURIComponent(key)}&steamids=${encodeURIComponent(steamId64)}`;
 	const resp = await requestUrl({ url, method: "GET", throw: false });
 	if (resp.status < 200 || resp.status >= 300) {
-		handleSteamHttpError(resp.status, "buscar resumo do perfil");
+		handleSteamHttpError(resp.status, "buscar resumo do perfil", "fetching profile summary");
 	}
 
 	const data = resp.json as {
@@ -203,7 +236,11 @@ export async function getSteamOwnedGames(
 
 	const resp = await requestUrl({ url, method: "GET", throw: false });
 	if (resp.status < 200 || resp.status >= 300) {
-		handleSteamHttpError(resp.status, "listar biblioteca de jogos");
+		handleSteamHttpError(
+			resp.status,
+			"listar biblioteca de jogos",
+			"listing owned games"
+		);
 	}
 
 	const data = resp.json as {
@@ -274,7 +311,11 @@ export async function getSteamPlayerAchievements(
 	}
 
 	if (resp.status < 200 || resp.status >= 300) {
-		handleSteamHttpError(resp.status, `buscar conquistas do app ${cleanAppId}`);
+		handleSteamHttpError(
+			resp.status,
+			`buscar conquistas do app ${cleanAppId}`,
+			`fetching achievements for app ${cleanAppId}`
+		);
 	}
 
 	const data = resp.json as {
@@ -293,7 +334,12 @@ export async function getSteamPlayerAchievements(
 	if (!stats || stats.success === false) {
 		const errText = (stats?.error ?? "").toLowerCase();
 		if (errText.includes("private")) {
-			throw new Error("Detalhes de jogos/conquistas do perfil Steam estão privados.");
+			throw new Error(
+				bi(
+					"Detalhes de jogos/conquistas do perfil Steam estão privados.",
+					"Steam profile game details/achievements are set to private."
+				)
+			);
 		}
 		return {
 			appId: cleanAppId,
@@ -366,10 +412,10 @@ const STEAM_REVIEW_DESC_PT: Record<string, string> = {
 
 export function translateSteamReviewDesc(reviewScore: number, rawDesc = ""): string {
 	const byDesc = STEAM_REVIEW_DESC_PT[rawDesc.trim().toLowerCase()];
-	if (byDesc) return byDesc;
+	if (byDesc) return getSteamReviewLabel(byDesc);
 	const byScore = STEAM_REVIEW_SCORE_PT[Math.round(reviewScore)];
-	if (byScore) return byScore;
-	return rawDesc.trim() || "Sem análises suficientes";
+	if (byScore) return getSteamReviewLabel(byScore);
+	return getSteamReviewLabel(rawDesc.trim());
 }
 
 export function computeSteamReviewTier(
@@ -377,33 +423,33 @@ export function computeSteamReviewTier(
 	totalReviews: number
 ): { reviewScore: number; descriptionPt: string } {
 	if (totalReviews < 10) {
-		return { reviewScore: 0, descriptionPt: "Poucas análises" };
+		return { reviewScore: 0, descriptionPt: getSteamReviewLabel("Poucas análises") };
 	}
 	if (percent >= 95 && totalReviews >= 500) {
-		return { reviewScore: 9, descriptionPt: "Extremamente Positivas" };
+		return { reviewScore: 9, descriptionPt: getSteamReviewLabel("Extremamente Positivas") };
 	}
 	if (percent >= 80 && totalReviews >= 50) {
-		return { reviewScore: 8, descriptionPt: "Muito Positivas" };
+		return { reviewScore: 8, descriptionPt: getSteamReviewLabel("Muito Positivas") };
 	}
 	if (percent >= 80) {
-		return { reviewScore: 7, descriptionPt: "Positivas" };
+		return { reviewScore: 7, descriptionPt: getSteamReviewLabel("Positivas") };
 	}
 	if (percent >= 70) {
-		return { reviewScore: 6, descriptionPt: "Ligeiramente Positivas" };
+		return { reviewScore: 6, descriptionPt: getSteamReviewLabel("Ligeiramente Positivas") };
 	}
 	if (percent >= 40) {
-		return { reviewScore: 5, descriptionPt: "Neutras" };
+		return { reviewScore: 5, descriptionPt: getSteamReviewLabel("Neutras") };
 	}
 	if (percent >= 20) {
-		return { reviewScore: 4, descriptionPt: "Ligeiramente Negativas" };
+		return { reviewScore: 4, descriptionPt: getSteamReviewLabel("Ligeiramente Negativas") };
 	}
 	if (totalReviews >= 500) {
-		return { reviewScore: 1, descriptionPt: "Extremamente Negativas" };
+		return { reviewScore: 1, descriptionPt: getSteamReviewLabel("Extremamente Negativas") };
 	}
 	if (totalReviews >= 50) {
-		return { reviewScore: 2, descriptionPt: "Muito Negativas" };
+		return { reviewScore: 2, descriptionPt: getSteamReviewLabel("Muito Negativas") };
 	}
-	return { reviewScore: 3, descriptionPt: "Negativas" };
+	return { reviewScore: 3, descriptionPt: getSteamReviewLabel("Negativas") };
 }
 
 export function getSteamReviewColor(percent: number | null): string {
@@ -482,10 +528,22 @@ export async function testSteamConnection(
 	rawSteamId: string
 ): Promise<SteamConnectionTestResult> {
 	if (!apiKey.trim()) {
-		return { ok: false, message: "Informe sua Steam Web API Key antes de testar." };
+		return {
+			ok: false,
+			message: bi(
+				"Informe sua Steam Web API Key antes de testar.",
+				"Enter your Steam Web API Key before testing."
+			),
+		};
 	}
 	if (!rawSteamId.trim()) {
-		return { ok: false, message: "Informe seu SteamID64 ou URL/nome do perfil Steam." };
+		return {
+			ok: false,
+			message: bi(
+				"Informe seu SteamID64 ou URL/nome do perfil Steam.",
+				"Enter your SteamID64 or Steam profile URL/vanity name."
+			),
+		};
 	}
 
 	try {
@@ -494,7 +552,10 @@ export async function testSteamConnection(
 		if (!summary) {
 			return {
 				ok: false,
-				message: `SteamID64 ${steamId64} não retornou nenhum perfil público.`,
+				message: bi(
+					`SteamID64 ${steamId64} não retornou nenhum perfil público.`,
+					`SteamID64 ${steamId64} did not return any public profile.`
+				),
 			};
 		}
 
@@ -506,7 +567,10 @@ export async function testSteamConnection(
 				personaName: summary.personaName,
 				ownedGamesCount: 0,
 				gameDetailsPrivate: true,
-				message: `Perfil "${summary.personaName}" encontrado, mas "Detalhes do jogo" parece estar privado na Steam. Deixe como Público nas configurações de privacidade.`,
+				message: bi(
+					`Perfil "${summary.personaName}" encontrado, mas "Detalhes do jogo" parece estar privado na Steam. Deixe como Público nas configurações de privacidade.`,
+					`Profile "${summary.personaName}" found, but "Game details" appears to be private on Steam. Set it to Public in your Steam privacy settings.`
+				),
 			};
 		}
 
@@ -516,12 +580,18 @@ export async function testSteamConnection(
 			personaName: summary.personaName,
 			ownedGamesCount: games.length,
 			gameDetailsPrivate: false,
-			message: `Conectado como ${summary.personaName} (${games.length} jogos encontrados na biblioteca Steam)!`,
+			message: bi(
+				`Conectado como ${summary.personaName} (${games.length} jogos encontrados na biblioteca Steam)!`,
+				`Connected as ${summary.personaName} (${games.length} games found in Steam library)!`
+			),
 		};
 	} catch (err) {
 		return {
 			ok: false,
-			message: err instanceof Error ? err.message : "Erro ao conectar à Steam Web API.",
+			message:
+				err instanceof Error
+					? err.message
+					: bi("Erro ao conectar à Steam Web API.", "Error connecting to Steam Web API."),
 		};
 	}
 }

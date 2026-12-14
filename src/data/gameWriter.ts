@@ -16,6 +16,7 @@ import {
 	resolveCuratedListFilePath,
 } from "./curatedLists";
 import { normalizeGameLinkKey } from "./franchiseAndDlc";
+import { bi } from "../i18n";
 import {
 	applyEditableFieldsToFrontmatter,
 	buildNewGameMarkdown,
@@ -194,7 +195,7 @@ export class GameWriterService {
 	): Promise<void> {
 		const file = this.app.vault.getAbstractFileByPath(filePath);
 		if (!(file instanceof TFile)) {
-			throw new Error(`Nota não encontrada: ${filePath}`);
+			throw new Error(bi(`Nota não encontrada: ${filePath}`, `Note not found: ${filePath}`));
 		}
 		await this.app.fileManager.processFrontMatter(file, (fm) => {
 			applyEditableFieldsToFrontmatter(fm as Record<string, unknown>, fields);
@@ -204,7 +205,7 @@ export class GameWriterService {
 	async trashGame(filePath: string): Promise<void> {
 		const file = this.app.vault.getAbstractFileByPath(filePath);
 		if (!(file instanceof TFile)) {
-			throw new Error(`Nota não encontrada: ${filePath}`);
+			throw new Error(bi(`Nota não encontrada: ${filePath}`, `Note not found: ${filePath}`));
 		}
 		await this.app.fileManager.trashFile(file);
 	}
@@ -336,7 +337,7 @@ export class GameWriterService {
 	): Promise<string> {
 		const file = this.app.vault.getAbstractFileByPath(filePath);
 		if (!(file instanceof TFile)) {
-			throw new Error(`Nota não encontrada: ${filePath}`);
+			throw new Error(bi(`Nota não encontrada: ${filePath}`, `Note not found: ${filePath}`));
 		}
 		const updated = await this.app.vault.process(file, (content) =>
 			appendDiaryEntryToMarkdown(content, entry)
@@ -358,7 +359,7 @@ export class GameWriterService {
 	): Promise<{ content: string; inserted: boolean; heading: string }> {
 		const file = this.app.vault.getAbstractFileByPath(filePath);
 		if (!(file instanceof TFile)) {
-			throw new Error(`Nota não encontrada: ${filePath}`);
+			throw new Error(bi(`Nota não encontrada: ${filePath}`, `Note not found: ${filePath}`));
 		}
 		let inserted = false;
 		let heading = "";
@@ -377,7 +378,7 @@ export class GameWriterService {
 	): Promise<{ canvasPath: string; content: string; created: boolean }> {
 		const gameFile = this.app.vault.getAbstractFileByPath(gameFilePath);
 		if (!(gameFile instanceof TFile)) {
-			throw new Error(`Nota não encontrada: ${gameFilePath}`);
+			throw new Error(bi(`Nota não encontrada: ${gameFilePath}`, `Note not found: ${gameFilePath}`));
 		}
 		const canvasPath = normalizePath(resolveGameCanvasPath(gameFilePath, gameTitle));
 		let canvasFile = this.app.vault.getAbstractFileByPath(canvasPath);
@@ -548,7 +549,7 @@ export class GameWriterService {
 	): Promise<{ list: CuratedListRecord; included: boolean }> {
 		const file = this.app.vault.getAbstractFileByPath(listFilePath);
 		if (!(file instanceof TFile)) {
-			throw new Error(`Lista não encontrada: ${listFilePath}`);
+			throw new Error(bi(`Lista não encontrada: ${listFilePath}`, `List not found: ${listFilePath}`));
 		}
 		const raw = await this.app.vault.cachedRead(file);
 		const cache = this.app.metadataCache.getFileCache(file);
@@ -559,7 +560,12 @@ export class GameWriterService {
 			frontmatter: cache?.frontmatter as Record<string, unknown> | undefined,
 		});
 		if (!parsed) {
-			throw new Error("Não foi possível ler os dados desta lista.");
+			throw new Error(
+				bi(
+					"Não foi possível ler os dados desta lista.",
+					"Could not read data from this list."
+				)
+			);
 		}
 
 		const currentlyIn = isGameInCuratedList(parsed, game);

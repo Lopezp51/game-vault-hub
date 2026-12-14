@@ -1,4 +1,5 @@
 import type { CuratedListDraft, CuratedListItem, CuratedListRecord, GameRecord } from "../types/game";
+import { bi, getActiveLocale, type ResolvedLocale } from "../i18n";
 import { getTodayIsoDate, sanitizeFileName } from "./frontmatterNormalizer";
 import { normalizeGameLinkKey } from "./franchiseAndDlc";
 
@@ -26,12 +27,19 @@ export const LIST_ICON_PRESETS: string[] = [
 	"❤️",
 ];
 
-export function getCuratedListTemplates(currentYear = new Date().getFullYear()): CuratedListTemplate[] {
+export function getCuratedListTemplates(
+	currentYear = new Date().getFullYear(),
+	locale: ResolvedLocale = getActiveLocale()
+): CuratedListTemplate[] {
 	return [
 		{
 			id: "top-all-time",
-			title: "Top 10 da Vida",
-			descricao: "Os jogos mais inesquecíveis que marcaram minha trajetória.",
+			title: bi("Top 10 da Vida", "All-Time Top 10", locale),
+			descricao: bi(
+				"Os jogos mais inesquecíveis que marcaram minha trajetória.",
+				"The unforgettable games that defined my gaming journey.",
+				locale
+			),
 			icone: "👑",
 			ranked: true,
 			destaque: true,
@@ -39,31 +47,47 @@ export function getCuratedListTemplates(currentYear = new Date().getFullYear()):
 		{
 			id: "goty-year",
 			title: `GOTY ${currentYear}`,
-			descricao: `Meu ranking pessoal de melhores experiências jogadas em ${currentYear}.`,
+			descricao: bi(
+				`Meu ranking pessoal de melhores experiências jogadas em ${currentYear}.`,
+				`My personal ranking of the best experiences played in ${currentYear}.`,
+				locale
+			),
 			icone: "🏆",
 			ranked: true,
 			destaque: true,
 		},
 		{
 			id: "weekend-short",
-			title: "Para Zerar num Fim de Semana",
-			descricao: "Jogos curtos e marcantes perfeitos para uma maratona rápida.",
+			title: bi("Para Zerar num Fim de Semana", "Beat in a Weekend", locale),
+			descricao: bi(
+				"Jogos curtos e marcantes perfeitos para uma maratona rápida.",
+				"Short, memorable games perfect for a quick weekend marathon.",
+				locale
+			),
 			icone: "⚡",
 			ranked: false,
 			destaque: false,
 		},
 		{
 			id: "coop-friends",
-			title: "Co-op com Amigos",
-			descricao: "Campanhas e jogos ideais para dividir tela ou jogar em grupo.",
+			title: bi("Co-op com Amigos", "Co-op with Friends", locale),
+			descricao: bi(
+				"Campanhas e jogos ideais para dividir tela ou jogar em grupo.",
+				"Campaigns and games ideal for couch co-op or playing with friends.",
+				locale
+			),
 			icone: "🤝",
 			ranked: false,
 			destaque: false,
 		},
 		{
 			id: "childhood-classics",
-			title: "Clássicos da Infância",
-			descricao: "Nostalgia pura: jogos que moldaram meu gosto desde cedo.",
+			title: bi("Clássicos da Infância", "Childhood Classics", locale),
+			descricao: bi(
+				"Nostalgia pura: jogos que moldaram meu gosto desde cedo.",
+				"Pure nostalgia: the games that shaped my taste early on.",
+				locale
+			),
 			icone: "🕰️",
 			ranked: false,
 			destaque: false,
@@ -139,9 +163,10 @@ export function normalizeCuratedListItems(items: CuratedListItem[]): CuratedList
  */
 export function buildCuratedListMarkdown(
 	draft: CuratedListDraft,
-	updatedAt = getTodayIsoDate()
+	updatedAt = getTodayIsoDate(),
+	locale: ResolvedLocale = getActiveLocale()
 ): string {
-	const title = draft.title.trim() || "Nova Lista";
+	const title = draft.title.trim() || bi("Nova Lista", "New List", locale);
 	const descricao = draft.descricao.trim();
 	const icone = (draft.icone || "🏆").trim();
 	const items = normalizeCuratedListItems(draft.items);
@@ -167,7 +192,13 @@ export function buildCuratedListMarkdown(
 
 	lines.push("");
 	if (items.length === 0) {
-		lines.push("<!-- Adicione jogos usando o Game Vault Hub ou como [[wikilinks]] abaixo -->");
+		lines.push(
+			bi(
+				"<!-- Adicione jogos usando o Game Vault Hub ou como [[wikilinks]] abaixo -->",
+				"<!-- Add games via Game Vault Hub or as [[wikilinks]] below -->",
+				locale
+			)
+		);
 	} else {
 		items.forEach((item, idx) => {
 			const prefix = draft.ranked ? `${idx + 1}. ` : "- ";
@@ -194,7 +225,8 @@ export interface ParsedCuratedListMeta {
  */
 export function parseCuratedListMarkdown(
 	content: string,
-	meta: ParsedCuratedListMeta
+	meta: ParsedCuratedListMeta,
+	locale: ResolvedLocale = getActiveLocale()
 ): CuratedListRecord | null {
 	const rawText = content.replace(/^\uFEFF/, "");
 	let body = rawText;
@@ -222,7 +254,8 @@ export function parseCuratedListMarkdown(
 		return null;
 	}
 
-	const fallbackTitle = meta.fileName.replace(/\.md$/i, "").trim() || "Lista sem título";
+	const fallbackTitle =
+		meta.fileName.replace(/\.md$/i, "").trim() || bi("Lista sem título", "Untitled List", locale);
 	const title =
 		(typeof fm.title === "string" && fm.title.trim()) ||
 		parsedFm.title ||
@@ -470,9 +503,13 @@ export function reorderListItems<T>(items: T[], fromIndex: number, toIndex: numb
 	return next;
 }
 
-export function resolveCuratedListFilePath(listsFolder: string, title: string): string {
+export function resolveCuratedListFilePath(
+	listsFolder: string,
+	title: string,
+	locale: ResolvedLocale = getActiveLocale()
+): string {
 	const folder = listsFolder.trim().replace(/^\/+|\/+$/g, "") || "Listas";
-	const safeName = sanitizeFileName(title || "Nova Lista");
+	const safeName = sanitizeFileName(title || bi("Nova Lista", "New List", locale));
 	return `${folder}/${safeName}.md`;
 }
 

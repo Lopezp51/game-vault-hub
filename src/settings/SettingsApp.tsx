@@ -20,6 +20,8 @@ import { LibraryTab } from "./tabs/LibraryTab";
 import { IntegrationsTab } from "./tabs/IntegrationsTab";
 import { DataTab } from "./tabs/DataTab";
 import { AboutTab } from "./tabs/AboutTab";
+import { I18nProvider, useI18n } from "../i18n/react";
+import type { TranslationKey } from "../i18n";
 
 interface SettingsAppProps {
 	plugin: GameVaultHubPlugin;
@@ -27,21 +29,48 @@ interface SettingsAppProps {
 
 interface TabDef {
 	id: SettingsTabId;
-	label: string;
+	labelKey: TranslationKey;
 	icon: React.ReactNode;
 }
 
 const SETTINGS_TABS: TabDef[] = [
-	{ id: "general", label: "Geral", icon: <SettingsIcon size={15} /> },
-	{ id: "cards", label: "Cards & Grid", icon: <GridIcon size={15} /> },
-	{ id: "library", label: "Biblioteca", icon: <FolderIcon size={15} /> },
-	{ id: "integrations", label: "Integrações", icon: <PlugIcon size={15} /> },
-	{ id: "data", label: "Dados & Backup", icon: <DatabaseIcon size={15} /> },
-	{ id: "about", label: "Sobre", icon: <InfoIcon size={15} /> },
+	{ id: "general", labelKey: "settings.tab.general", icon: <SettingsIcon size={15} /> },
+	{ id: "cards", labelKey: "settings.tab.cards", icon: <GridIcon size={15} /> },
+	{ id: "library", labelKey: "settings.tab.library", icon: <FolderIcon size={15} /> },
+	{ id: "integrations", labelKey: "settings.tab.integrations", icon: <PlugIcon size={15} /> },
+	{ id: "data", labelKey: "settings.tab.data", icon: <DatabaseIcon size={15} /> },
+	{ id: "about", labelKey: "settings.tab.about", icon: <InfoIcon size={15} /> },
 ];
 
 export const SettingsApp: React.FC<SettingsAppProps> = ({ plugin }) => {
 	const [settings, setSettings] = useState<GameVaultSettings>(() => ({ ...plugin.settings }));
+	return (
+		<I18nProvider
+			language={settings.language}
+			currency={settings.currency}
+			systemLanguage={plugin.getObsidianLanguage()}
+		>
+			<SettingsAppInner
+				plugin={plugin}
+				settings={settings}
+				setSettings={setSettings}
+			/>
+		</I18nProvider>
+	);
+};
+
+interface SettingsAppInnerProps {
+	plugin: GameVaultHubPlugin;
+	settings: GameVaultSettings;
+	setSettings: React.Dispatch<React.SetStateAction<GameVaultSettings>>;
+}
+
+const SettingsAppInner: React.FC<SettingsAppInnerProps> = ({
+	plugin,
+	settings,
+	setSettings,
+}) => {
+	const { t, L } = useI18n();
 	const [activeTab, setActiveTab] = useState<SettingsTabId>("general");
 	const [games, setGames] = useState<GameRecord[]>(() => plugin.indexService.getAllGames());
 	const [folders, setFolders] = useState<string[]>(() => plugin.getVaultFolderPaths());
@@ -112,12 +141,18 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ plugin }) => {
 			persistNow(reset);
 			new Notice(
 				preserveApiKeys
-					? "Configurações restauradas para o padrão (chaves de API preservadas)."
-					: "Todas as configurações foram restauradas para o padrão.",
+					? L(
+							"Configurações restauradas para o padrão (chaves de API preservadas).",
+							"Settings restored to defaults (API keys preserved)."
+						)
+					: L(
+							"Todas as configurações foram restauradas para o padrão.",
+							"All settings have been restored to defaults."
+						),
 				4000
 			);
 		},
-		[persistNow]
+		[persistNow, L]
 	);
 
 	const handleImportSettings = useCallback(
@@ -136,8 +171,14 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ plugin }) => {
 		setGames(freshGames);
 		setFolders(plugin.getVaultFolderPaths());
 		plugin.refreshAllViews();
-		new Notice(`Cofre reindexado: ${freshGames.length} jogos encontrados.`, 3500);
-	}, [plugin]);
+		new Notice(
+			L(
+				`Cofre reindexado: ${freshGames.length} jogos encontrados.`,
+				`Vault reindexed: ${freshGames.length} games found.`
+			),
+			3500
+		);
+	}, [plugin, L]);
 
 	const layoutMode: SettingsLayoutMode = settings.settingsLayoutMode ?? "tabs";
 	const version = plugin.manifest.version || "0.1.0";
@@ -209,7 +250,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ plugin }) => {
 					</span>
 					<div className="gvh-st-brand-text">
 						<span className="gvh-st-brand-title">Game Vault Hub</span>
-						<span className="gvh-st-brand-sub">Configurações</span>
+						<span className="gvh-st-brand-sub">{t("toolbar.settings")}</span>
 					</div>
 				</div>
 
@@ -219,14 +260,14 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ plugin }) => {
 					<div
 						className="gvh-st-layout-switch"
 						role="radiogroup"
-						aria-label="Modo de exibição das configurações"
+						aria-label={L("Modo de exibição das configurações", "Settings layout mode")}
 					>
 						<button
 							type="button"
 							role="radio"
 							aria-checked={layoutMode === "tabs"}
 							className={`gvh-st-layout-btn ${layoutMode === "tabs" ? "is-active" : ""}`}
-							title="Visualização em abas"
+							title={L("Visualização em abas", "Tabbed view")}
 							onClick={() => handleUpdate({ settingsLayoutMode: "tabs" }, true)}
 						>
 							<GridIcon size={15} />
@@ -236,7 +277,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ plugin }) => {
 							role="radio"
 							aria-checked={layoutMode === "list"}
 							className={`gvh-st-layout-btn ${layoutMode === "list" ? "is-active" : ""}`}
-							title="Visualização em lista corrida"
+							title={L("Visualização em lista corrida", "Continuous list view")}
 							onClick={() => handleUpdate({ settingsLayoutMode: "list" }, true)}
 						>
 							<ListIcon size={15} />
@@ -248,7 +289,11 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ plugin }) => {
 			{/* Mode A: Horizontal Pill Tab Bar */}
 			{layoutMode === "tabs" ? (
 				<>
-					<nav className="gvh-st-nav" role="tablist" aria-label="Seções de configuração">
+					<nav
+						className="gvh-st-nav"
+						role="tablist"
+						aria-label={L("Seções de configuração", "Settings sections")}
+					>
 						{SETTINGS_TABS.map((tab) => {
 							const active = tab.id === activeTab;
 							return (
@@ -261,7 +306,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ plugin }) => {
 									onClick={() => setActiveTab(tab.id)}
 								>
 									{tab.icon}
-									<span>{tab.label}</span>
+									<span>{t(tab.labelKey)}</span>
 								</button>
 							);
 						})}
@@ -269,7 +314,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ plugin }) => {
 
 					<div className="gvh-st-section-heading">
 						<span className="gvh-st-section-icon">{activeTabDef.icon}</span>
-						<span>{activeTabDef.label}</span>
+						<span>{t(activeTabDef.labelKey)}</span>
 					</div>
 
 					<div className="gvh-st-content" role="tabpanel">
@@ -283,7 +328,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({ plugin }) => {
 						<section key={tab.id} className="gvh-st-list-section">
 							<div className="gvh-st-section-heading">
 								<span className="gvh-st-section-icon">{tab.icon}</span>
-								<span>{tab.label}</span>
+								<span>{t(tab.labelKey)}</span>
 							</div>
 							{renderTabBody(tab.id)}
 						</section>
