@@ -13,6 +13,8 @@ import { countActiveAdvancedFilters } from "../../data/filterAndSort";
 import {
 	BarChartIcon,
 	CalendarIcon,
+	ChevronLeftIcon,
+	ChevronRightIcon,
 	ClockIcon,
 	ConsoleFamilyIcon,
 	GridIcon,
@@ -44,6 +46,10 @@ interface FilterBarProps {
 	onChangeViewMode: (mode: ViewMode) => void;
 	activeTab: HubTabId;
 	onChangeActiveTab: (tab: HubTabId) => void;
+	canGoBack: boolean;
+	canGoForward: boolean;
+	onGoBack: () => void;
+	onGoForward: () => void;
 	listsCount: number;
 	showStats: boolean;
 	onToggleStats: () => void;
@@ -91,6 +97,10 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 	onChangeViewMode,
 	activeTab,
 	onChangeActiveTab,
+	canGoBack,
+	canGoForward,
+	onGoBack,
+	onGoForward,
 	listsCount,
 	showStats,
 	onToggleStats,
@@ -217,6 +227,33 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 			<div className="gvh-toolbar">
 				<div className="gvh-toolbar-left">
 					{/* Primary Navigation: Vitrine | Biblioteca | Listas */}
+					<div
+						className="gvh-history-nav"
+						role="group"
+						aria-label={L("Histórico de navegação do Hub", "Hub navigation history")}
+					>
+						<button
+							type="button"
+							className="gvh-history-btn"
+							disabled={!canGoBack}
+							onClick={onGoBack}
+							title={L("Voltar no Hub (Alt+← ou botão lateral)", "Back in Hub (Alt+← or mouse back)")}
+							aria-label={L("Voltar no Hub", "Back in Hub")}
+						>
+							<ChevronLeftIcon size={15} />
+						</button>
+						<button
+							type="button"
+							className="gvh-history-btn"
+							disabled={!canGoForward}
+							onClick={onGoForward}
+							title={L("Avançar no Hub (Alt+→ ou botão lateral)", "Forward in Hub (Alt+→ or mouse forward)")}
+							aria-label={L("Avançar no Hub", "Forward in Hub")}
+						>
+							<ChevronRightIcon size={15} />
+						</button>
+					</div>
+
 					<div
 						className="gvh-nav-segmented"
 						role="tablist"

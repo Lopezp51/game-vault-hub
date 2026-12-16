@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
 	ConsoleFamilyId,
 	CuratedListDraft,
@@ -38,6 +38,16 @@ import { ListChecksIcon } from "./icons/ConsoleIcons";
 import { getIntlLocale } from "../i18n";
 import { useI18n } from "../i18n/react";
 import { resolveHubPlatformTheme } from "../data/platformTheme";
+import {
+	canGoBack,
+	canGoForward,
+	createHubHistory,
+	pushHubHistory,
+	stepHubHistoryBack,
+	stepHubHistoryForward,
+	type HubHistorySnapshot,
+	type HubHistoryStack,
+} from "../data/hubHistory";
 import type { SteamSingleSyncResult } from "../data/steamSyncService";
 import type { SaveLocalAssetOptions } from "../data/gameWriter";
 import type { DiaryEntryInput, NotebookTemplateId } from "../data/gameNotebook";
@@ -158,6 +168,165 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 	const [showTriageModal, setShowTriageModal] = useState(false);
 	const [triageInitialPreset, setTriageInitialPreset] = useState<TriagePresetId>("unassigned");
 	const [showWrappedModal, setShowWrappedModal] = useState(false);
+
+	const rootRef = useRef<HTMLDivElement | null>(null);
+	const isRestoringHistoryRef = useRef(false);
+	const suppressMouseButtonRef = useRef<{ button: number; at: number } | null>(null);
+	const [historyStack, setHistoryStack] = useState<HubHistoryStack>(() =>
+		createHubHistory({
+			activeTab: settings.openInShowcase ? "showcase" : "library",
+			filter: DEFAULT_FILTER_STATE,
+			selectedListPath: null,
+			activeDetailPath: null,
+			detailInitialTab: "geral",
+		})
+	);
+	const historyStackRef = useRef(historyStack);
+	historyStackRef.current = historyStack;
+
+	useEffect(() => {
+		if (isRestoringHistoryRef.current) {
+			isRestoringHistoryRef.current = false;
+			return;
+		}
+		setHistoryStack((prev) =>
+			pushHubHistory(prev, {
+				activeTab,
+				filter,
+				selectedListPath,
+				activeDetailPath,
+				detailInitialTab,
+			})
+		);
+	}, [activeTab, filter, selectedListPath, activeDetailPath, detailInitialTab]);
+
+	const applyHistorySnapshot = useCallback((snapshot: HubHistorySnapshot) => {
+		isRestoringHistoryRef.current = true;
+		setShowAddModal(false);
+		setShowTriageModal(false);
+		setShowWrappedModal(false);
+		setActiveTab(snapshot.activeTab);
+		setFilter(snapshot.filter);
+		setSelectedListPath(snapshot.selectedListPath);
+		setDetailInitialTab(snapshot.detailInitialTab);
+		setActiveDetailPath(snapshot.activeDetailPath);
+	}, []);
+
+	const hasTransientOverlay = showAddModal || showTriageModal || showWrappedModal;
+	const hasTransientOverlayRef = useRef(hasTransientOverlay);
+	hasTransientOverlayRef.current = hasTransientOverlay;
+
+	const historyCanBack = canGoBack(historyStack) || hasTransientOverlay;
+	const historyCanForward = canGoForward(historyStack) && !hasTransientOverlay;
+
+	const handleHistoryBack = useCallback((): boolean => {
+		if (hasTransientOverlayRef.current) {
+			setShowAddModal(false);
+			setShowTriageModal(false);
+			setShowWrappedModal(false);
+			return true;
+		}
+		const stepped = stepHubHistoryBack(historyStackRef.current);
+		if (!stepped) return false;
+		historyStackRef.current = stepped.stack;
+		setHistoryStack(stepped.stack);
+		applyHistorySnapshot(stepped.snapshot);
+		return true;
+	}, [applyHistorySnapshot]);
+
+	const handleHistoryForward = useCallback((): boolean => {
+		if (hasTransientOverlayRef.current) return false;
+		const stepped = stepHubHistoryForward(historyStackRef.current);
+		if (!stepped) return false;
+		historyStackRef.current = stepped.stack;
+		setHistoryStack(stepped.stack);
+		applyHistorySnapshot(stepped.snapshot);
+		return true;
+	}, [applyHistorySnapshot]);
+
+	useEffect(() => {
+		const isEditableTarget = (target: EventTarget | null): boolean => {
+			if (!(target instanceof HTMLElement)) return false;
+			const tag = target.tagName;
+			return (
+				tag === "INPUT" ||
+				tag === "TEXTAREA" ||
+				tag === "SELECT" ||
+				target.isContentEditable
+			);
+		};
+
+		const isInsideHub = (target: EventTarget | null): boolean => {
+			const root = rootRef.current;
+			if (!root || !(target instanceof Node)) return false;
+			return root.contains(target);
+		};
+
+		const isHubLeafActive = (): boolean => {
+			const root = rootRef.current;
+			if (!root || root.offsetParent === null) return false;
+			if (document.activeElement && root.contains(document.activeElement)) return true;
+			return Boolean(root.closest(".workspace-leaf.mod-active"));
+		};
+
+		const onMouseDownCapture = (e: MouseEvent) => {
+			if (e.button !== 3 && e.button !== 4) return;
+			if (!isInsideHub(e.target)) return;
+
+			const handled =
+				e.button === 3 ? handleHistoryBack() : handleHistoryForward();
+			if (!handled) return; // Hand control back to Obsidian native Back/Forward
+
+			suppressMouseButtonRef.current = { button: e.button, at: Date.now() };
+			e.preventDefault();
+			e.stopPropagation();
+			e.stopImmediatePropagation();
+		};
+
+		const onMouseUpOrAuxCapture = (e: MouseEvent) => {
+			if (e.button !== 3 && e.button !== 4) return;
+			const suppressed = suppressMouseButtonRef.current;
+			if (
+				suppressed &&
+				suppressed.button === e.button &&
+				Date.now() - suppressed.at < 1500
+			) {
+				e.preventDefault();
+				e.stopPropagation();
+				e.stopImmediatePropagation();
+				if (e.type === "auxclick") {
+					suppressMouseButtonRef.current = null;
+				}
+			}
+		};
+
+		const onKeyDownCapture = (e: KeyboardEvent) => {
+			if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+			if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+			if (isEditableTarget(e.target)) return;
+			if (!isHubLeafActive()) return;
+
+			const handled =
+				e.key === "ArrowLeft" ? handleHistoryBack() : handleHistoryForward();
+			if (!handled) return; // Hand control back to Obsidian native Back/Forward
+
+			e.preventDefault();
+			e.stopPropagation();
+			e.stopImmediatePropagation();
+		};
+
+		window.addEventListener("mousedown", onMouseDownCapture, true);
+		window.addEventListener("mouseup", onMouseUpOrAuxCapture, true);
+		window.addEventListener("auxclick", onMouseUpOrAuxCapture, true);
+		window.addEventListener("keydown", onKeyDownCapture, true);
+
+		return () => {
+			window.removeEventListener("mousedown", onMouseDownCapture, true);
+			window.removeEventListener("mouseup", onMouseUpOrAuxCapture, true);
+			window.removeEventListener("auxclick", onMouseUpOrAuxCapture, true);
+			window.removeEventListener("keydown", onKeyDownCapture, true);
+		};
+	}, [handleHistoryBack, handleHistoryForward]);
 
 	useEffect(() => {
 		setViewMode(settings.defaultViewMode);
@@ -428,6 +597,7 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 
 	return (
 		<div
+			ref={rootRef}
 			className={`gvh-root ${hasAnyModalOpen ? "has-modal-open" : ""}`}
 			data-platform-theme={hubTheme.active ? "active" : "default"}
 			data-platform-family={hubTheme.active ? hubTheme.familyId : "default"}
@@ -452,6 +622,14 @@ export const GameHubApp: React.FC<GameHubAppProps> = ({
 				}}
 				activeTab={activeTab}
 				onChangeActiveTab={(tab) => setActiveTab(tab)}
+				canGoBack={historyCanBack}
+				canGoForward={historyCanForward}
+				onGoBack={() => {
+					handleHistoryBack();
+				}}
+				onGoForward={() => {
+					handleHistoryForward();
+				}}
 				listsCount={curatedLists.length}
 				showStats={showStats}
 				onToggleStats={() => setShowStats((s) => !s)}
