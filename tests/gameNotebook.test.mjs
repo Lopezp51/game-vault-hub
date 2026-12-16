@@ -37,11 +37,19 @@ test("extractDisplayBody omite ## Minhas Observações duplicado do YAML e prese
 
 	assert.equal(nb.extractDisplayBody(dupNote, "Jogo clássico difícil."), "");
 
-	const richNote = `${dupNote}\n\n## Diário de Campanha\n\n- **2026-12-12** · 📍 Cheguei na fase 4\n`;
+	const richNote = `${dupNote}\n\n## Sobre\n\nSinopse longa vinda da RAWG...\n\n## Diário de Campanha\n\n- **2026-12-12** · 📍 Cheguei na fase 4\n`;
 	const display = nb.extractDisplayBody(richNote, "Jogo clássico difícil.");
 	assert.equal(display.includes("Minhas Observações"), false);
+	assert.equal(display.includes("Sobre"), false);
+	assert.equal(display.includes("Sinopse longa"), false);
 	assert.ok(display.includes("## Diário de Campanha"));
 	assert.ok(display.includes("Cheguei na fase 4"));
+
+	// Também omite ## Sobre / ## About mesmo quando observacoes está vazio
+	const aboutOnly = "---\ntype: jogo\n---\n\n# Metroid\n\n## Sobre\n\nBrave the hostile terrain.\n";
+	assert.equal(nb.extractDisplayBody(aboutOnly, ""), "");
+	const aboutEn = "---\ntype: jogo\n---\n\n# Metroid\n\n## About\n\nSynopsis.\n\n## Campaign Diary\n\n- Boss down\n";
+	assert.equal(nb.extractDisplayBody(aboutEn, ""), "## Campaign Diary\n\n- Boss down");
 });
 
 test("appendDiaryEntryToMarkdown cria seção e anexa preservando seções seguintes", () => {
@@ -86,6 +94,9 @@ test("insertTemplateSection é idempotente e não duplica seções existentes", 
 	const r3 = nb.insertTemplateSection(r1.content, "runs");
 	assert.equal(r3.inserted, true);
 	assert.ok(r3.content.includes("## Múltiplas Zeradas"));
+	assert.ok(r3.content.includes("| Run | Ano | Console | Build / Dificuldade | Horas |"));
+	assert.equal(r3.content.includes("| Nota |"), false);
+	assert.equal(r3.content.includes("| Notas |"), false);
 });
 
 test("buildInitialGameCanvasJson e appendCanvasLinkToMarkdown geram JSON válido e link idempotente", () => {

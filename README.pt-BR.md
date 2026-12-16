@@ -4,11 +4,11 @@
 
 **Hub visual de coleção de jogos 100% Markdown-first para Obsidian**
 
-[![Versão](https://img.shields.io/badge/vers%C3%A3o-0.15.1-e4a47e?style=flat-square)](./manifest.json)
+[![Versão](https://img.shields.io/badge/vers%C3%A3o-1.0.0-e4a47e?style=flat-square)](./manifest.json)
 [![Obsidian](https://img.shields.io/badge/Obsidian-1.7.0%2B-7c3aed?style=flat-square)](https://obsidian.md)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178c6?style=flat-square)](https://www.typescriptlang.org/)
 [![React](https://img.shields.io/badge/React-18-61dafb?style=flat-square)](https://react.dev/)
-[![Testes](https://img.shields.io/badge/testes%20unit%C3%A1rios-69%20passando-4ade80?style=flat-square)](#arquitetura--desenvolvimento)
+[![Testes](https://img.shields.io/badge/testes%20unit%C3%A1rios-78%20passando-4ade80?style=flat-square)](#arquitetura--desenvolvimento)
 [![Armazenamento](https://img.shields.io/badge/armazenamento-100%25%20Markdown%20Local-1a9fff?style=flat-square)](#estrutura-do-vault--esquema-yaml)
 
 [🇺🇸 English](./README.md) · **🇧🇷 Português (BR)**
@@ -111,12 +111,17 @@ O **Game Vault Hub** transforma seu cofre local do Obsidian em um hub visual de 
 
 ## Instalação e Primeiros Passos
 
-### Opção A — Instalação Manual (via Release do GitHub)
-1. Baixe `manifest.json`, `main.js` e `styles.css` da release mais recente.
+### Opção A — Instalação via BRAT (Recomendado)
+1. Instale e ative o plugin comunitário **BRAT** no Obsidian.
+2. Abra **BRAT → Add Beta Plugin**, informe **`Lopezp51/game-vault-hub`** e clique em **Add Plugin**.
+3. Ative **Game Vault Hub** em **Configurações → Plugins da comunidade** — futuras atualizações chegam automaticamente pelo BRAT.
+
+### Opção B — Instalação Manual (via Release do GitHub)
+1. Baixe `manifest.json`, `main.js` e `styles.css` da [release mais recente](https://github.com/Lopezp51/game-vault-hub/releases/latest).
 2. Crie a pasta `<Seu-Vault>/.obsidian/plugins/game-vault-hub/` e copie os 3 arquivos para dentro dela.
 3. No Obsidian, abra **Configurações → Plugins da comunidade**, desative o Modo Restrito se necessário e ative **Game Vault Hub**.
 
-### Opção B — Compilar do Código-Fonte
+### Opção C — Compilar do Código-Fonte
 ```bash
 git clone https://github.com/Lopezp51/game-vault-hub.git
 cd game-vault-hub
@@ -425,7 +430,7 @@ Acessível em **Configurações do Obsidian → Game Vault Hub** ou pelo ícone 
 ```mermaid
 flowchart LR
     Vault["Vault Local (.md + assets/)"] <--> Services["vaultIndex.ts & gameWriter.ts"]
-    Services <--> Engines["Motores Puros (src/data/*)<br/>0 deps do Obsidian · 69 testes Node"]
+    Services <--> Engines["Motores Puros e i18n (src/data/* & src/i18n/*)<br/>0 deps do Obsidian · 78 testes Node"]
     Providers["Provedores Externos (src/providers/*)<br/>RAWG · IGDB · SteamGridDB · Steam"] --> UI["UI React 18 (src/ui/* & src/settings/*)"]
     Engines <--> UI
 ```
@@ -435,14 +440,18 @@ flowchart LR
 
 ```text
 game-vault-hub/
+├── .github/workflows/
+│   └── release.yml              # Build, testes e publicação automática da Release para BRAT
 ├── src/
 │   ├── main.ts                  # Ciclo de vida, ribbon, 6 comandos e listeners reativos do Vault
 │   ├── types/game.ts            # Interfaces TypeScript e valores padrão
+│   ├── i18n/                    # Motor bilíngue (PT-BR / EN), moedas/datas e hook React
 │   ├── data/                    # Motores puros de domínio e serviços de leitura/escrita
 │   │   ├── vaultIndex.ts        # Indexador via MetadataCache e resolvedor de mídia
 │   │   ├── gameWriter.ts        # Escrita segura de YAML, Markdown, Canvas, Listas e Assets
 │   │   ├── frontmatterNormalizer.ts
 │   │   ├── consoles.ts          # 8 famílias, 44 plataformas, aliases, 10 status e gêneros RAWG
+│   │   ├── platformTheme.ts     # Paletas do Tema Dinâmico por Plataforma e contraste WCAG
 │   │   ├── filterAndSort.ts     # Filtros, ordenação, contagens e estatísticas base
 │   │   ├── showcase.ts          # Montador da Vitrine estilo Steam
 │   │   ├── collectionAnalytics.ts
@@ -458,7 +467,7 @@ game-vault-hub/
 │   ├── providers/               # Clientes das 4 APIs (rawg, igdb, steamGridDb, steam)
 │   ├── ui/                      # GameHubView, GameHubApp e 18 componentes React
 │   └── settings/                # PluginSettingTab em React 18 (6 abas + preview ao vivo)
-├── tests/                       # 16 suítes Node (69 testes unitários sem browser)
+├── tests/                       # 18 suítes Node (78 testes unitários sem browser)
 ├── docs/                        # Guias práticos estendidos (ex.: steam-purchase-history.md)
 ├── styles.css                   # Estilos isolados e compatíveis com temas (.gvh-*)
 ├── manifest.json / versions.json
@@ -473,13 +482,13 @@ game-vault-hub/
 npm install          # Instala as dependências
 npm run dev          # Watch mode (ideal com o plugin comunitário Hot Reload)
 npm run typecheck    # Validação estrita de tipos (tsc -noEmit)
-npm test             # Executa todos os 69 testes unitários via Node nativo
+npm test             # Executa todos os 78 testes unitários via Node nativo
 npm run build        # Typecheck + bundle de produção esbuild (gera main.js)
 ```
 
 ### Fluxo Git e Releases
 - Segue **Gitflow (`main ← develop ← feat/* / fix/*`)**: `main` recebe apenas releases estáveis; `develop` integra funcionalidades e correções via `--no-ff`.
-- Segue a **convenção SemVer do Obsidian** sem prefixo `v` nas tags (ex.: `0.15.1`), sincronizada entre `manifest.json`, `package.json` e `versions.json`.
+- Segue a **convenção SemVer do Obsidian** sem prefixo `v` nas tags (ex.: `1.0.0`), sincronizada entre `manifest.json`, `package.json` e `versions.json`, com publicação automática dos assets de Release pelo GitHub Actions.
 
 ---
 
