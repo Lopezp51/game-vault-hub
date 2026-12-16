@@ -13969,3 +13969,51 @@
 	background: linear-gradient(135deg, var(--gvh-chip-accent), var(--gvh-chip-secondary));
 	box-shadow: 0 0 0 1px color-mix(in srgb, var(--gvh-chip-accent) 45%, transparent);
 }
+
+/* ============================================================================
+   Hub Internal Back / Forward Navigation Buttons
+   ============================================================================ */
+
+.gvh-history-nav {
+	display: inline-flex;
+	align-items: center;
+	height: 38px;
+	padding: 3px;
+	gap: 2px;
+	border-radius: 10px;
+	border: 1px solid var(--gvh-border);
+	background: var(--gvh-surface-elevated);
+	flex-shrink: 0;
+}
+
+.gvh-history-btn {
+	width: 28px;
+	height: 30px;
+	padding: 0 !important;
+	border-radius: 7px !important;
+	border: 1px solid transparent !important;
+	background: transparent !important;
+	color: var(--text-muted) !important;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	cursor: pointer;
+	box-shadow: none !important;
+	transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
+}
+
+.gvh-history-btn:hover:not(:disabled) {
+	color: var(--text-normal) !important;
+	background: color-mix(in srgb, var(--gvh-accent) 16%, transparent) !important;
+	border-color: color-mix(in srgb, var(--gvh-accent) 36%, transparent) !important;
+}
+
+.gvh-history-btn:active:not(:disabled) {
+	transform: scale(0.95);
+}
+
+.gvh-history-btn:disabled {
+	opacity: 0.3;
+	cursor: default;
+	pointer-events: none;
+}
