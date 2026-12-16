@@ -4,11 +4,11 @@
 
 **Hub visual de coleção de jogos 100% Markdown-first para Obsidian**
 
-[![Versão](https://img.shields.io/badge/vers%C3%A3o-1.0.1-e4a47e?style=flat-square)](./manifest.json)
+[![Versão](https://img.shields.io/badge/vers%C3%A3o-1.1.0-e4a47e?style=flat-square)](./manifest.json)
 [![Obsidian](https://img.shields.io/badge/Obsidian-1.7.0%2B-7c3aed?style=flat-square)](https://obsidian.md)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178c6?style=flat-square)](https://www.typescriptlang.org/)
 [![React](https://img.shields.io/badge/React-18-61dafb?style=flat-square)](https://react.dev/)
-[![Testes](https://img.shields.io/badge/testes%20unit%C3%A1rios-78%20passando-4ade80?style=flat-square)](#arquitetura--desenvolvimento)
+[![Testes](https://img.shields.io/badge/testes%20unit%C3%A1rios-81%20passando-4ade80?style=flat-square)](#arquitetura--desenvolvimento)
 [![Armazenamento](https://img.shields.io/badge/armazenamento-100%25%20Markdown%20Local-1a9fff?style=flat-square)](#estrutura-do-vault--esquema-yaml)
 
 [🇺🇸 English](./README.md) · **🇧🇷 Português (BR)**

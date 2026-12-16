@@ -1,6 +1,6 @@
 {
 	"name": "game-vault-hub",
-	"version": "1.0.1",
+	"version": "1.1.0",
 	"description": "Markdown-first visual game collection hub for Obsidian with Steam-style Showcase, Curated Lists, Annual Wrapped, Analytics v2, and RAWG, IGDB, SteamGridDB & Steam Web API integrations.",
 	"main": "main.js",
 	"scripts": {
