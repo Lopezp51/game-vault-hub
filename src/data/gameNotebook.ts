@@ -30,6 +30,7 @@ export const CANVAS_SECTION_HEADING = "## Mapas & Canvas";
 
 const DIARY_HEADING_RE = /^##\s+(Di[aá]rio de Campanha|Campaign Diary)\s*$/i;
 const NOTES_HEADING_RE = /^##\s+(Minhas Observa[cç][oõ]es|My Notes)\s*$/i;
+const ABOUT_HEADING_RE = /^##\s+(Sobre|About)\s*$/i;
 const CANVAS_HEADING_RE = /^##\s+(Mapas|Maps)\s*&\s*Canvas\s*$/i;
 
 const TEMPLATE_EXISTING_HEADING_RE: Record<NotebookTemplateId, RegExp> = {
@@ -108,8 +109,8 @@ export function getNotebookTemplates(
 			label: bi("Múltiplas Zeradas (Runs)", "Multiple Playthroughs (Runs)", locale),
 			heading: runsHeading,
 			description: bi(
-				"Tabela para registrar cada zerada, console, build e nota.",
-				"Table to track each playthrough, platform, build, and rating.",
+				"Tabela para registrar cada zerada, console, build e horas.",
+				"Table to track each playthrough, platform, build, and hours.",
 				locale
 			),
 			body:
@@ -117,16 +118,16 @@ export function getNotebookTemplates(
 					? [
 							runsHeading,
 							"",
-							"| Run | Ano | Console | Build / Dificuldade | Horas | Nota | Notas |",
-							"| :---: | :---: | :--- | :--- | :---: | :---: | :--- |",
-							"| 1ª | | | | | | |",
+							"| Run | Ano | Console | Build / Dificuldade | Horas |",
+							"| :---: | :---: | :--- | :--- | :---: |",
+							"| 1ª | | | | |",
 						].join("\n")
 					: [
 							runsHeading,
 							"",
-							"| Run | Year | Platform | Build / Difficulty | Hours | Rating | Notes |",
-							"| :---: | :---: | :--- | :--- | :---: | :---: | :--- |",
-							"| 1st | | | | | | |",
+							"| Run | Year | Platform | Build / Difficulty | Hours |",
+							"| :---: | :---: | :--- | :--- | :---: |",
+							"| 1st | | | | |",
 						].join("\n"),
 		},
 		{
@@ -184,8 +185,9 @@ export function stripFrontmatterAndLeadingTitle(markdown: string): string {
 
 /**
  * Extracts body content suitable for display inside GameDetailModal.
- * Automatically suppresses a `## Minhas Observações` / `## My Notes` section ONLY when its text
- * is an exact duplicate of `frontmatterObservacoes` (already shown in the card above).
+ * Automatically suppresses `## Sobre` / `## About` (imported RAWG synopsis) and suppresses
+ * `## Minhas Observações` / `## My Notes` ONLY when its text is an exact duplicate of
+ * `frontmatterObservacoes` (already shown in the card above).
  */
 export function extractDisplayBody(
 	markdown: string,
@@ -195,15 +197,24 @@ export function extractDisplayBody(
 	if (!body) return "";
 
 	const obsNorm = normalizeCompareText(frontmatterObservacoes || "");
-	if (!obsNorm) return body;
-
 	const lines = body.split("\n");
 	const out: string[] = [];
 	let i = 0;
 
 	while (i < lines.length) {
 		const line = lines[i];
-		if (NOTES_HEADING_RE.test(line.trim())) {
+		const trimmed = line.trim();
+
+		if (ABOUT_HEADING_RE.test(trimmed)) {
+			let j = i + 1;
+			while (j < lines.length && !/^##\s+/.test(lines[j].trim())) {
+				j += 1;
+			}
+			i = j;
+			continue;
+		}
+
+		if (obsNorm && NOTES_HEADING_RE.test(trimmed)) {
 			let j = i + 1;
 			while (j < lines.length && !/^##\s+/.test(lines[j].trim())) {
 				j += 1;
@@ -214,6 +225,7 @@ export function extractDisplayBody(
 				continue;
 			}
 		}
+
 		out.push(line);
 		i += 1;
 	}
