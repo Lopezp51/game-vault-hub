@@ -102,6 +102,10 @@ Pendências e próximas etapas planejadas para o projeto:
 - [x] **Tema dinâmico atmosférico por plataforma (família + sub-consoles icônicos):** adaptação automática de `--gvh-accent`, contraste WCAG (`--gvh-accent-fg`) e brilho ambiental sutil no header, Vitrine e ficha do jogo (`GameDetailModal`) com retorno ao padrão em *Todos*/*Listas* e toggle + faixa de preview em **Configurações → Geral**.
 - [x] **Internacionalização (i18n) com seletor de idioma (`PT-BR` / `English`):** adicionar seletor de idioma em **Configurações → Geral** (com opção automática seguindo o idioma do Obsidian ou seleção manual PT-BR / EN) e seletor de moeda (`Auto` / `BRL R$` / `USD $` / `EUR €`) para traduzir toda a interface, menus, abas, rótulos de status, comandos, notificações e geradores `.md`, preservando 100% a compatibilidade com o esquema YAML existente das notas (com leitura bilíngue de status e mídia).
 
+## Ideias Futuras (Pós-1.0.0)
+- [ ] **Navegação interna Voltar / Avançar no Hub (estilo Ink Vault Hub):** pilha de histórico (`back`/`forward`) salvando aba, filtros e modal aberto (`GameDetailModal`), com suporte aos botões laterais do mouse (`button 3`/`4`), `Alt + ←` / `Alt + →` e botões discretos `←` `→` na toolbar (restaurando o modal ao voltar de um filtro de Franquia/Dev/Tag e devolvendo o controle ao Voltar nativo do Obsidian quando a pilha esvaziar).
+- [ ] **Integração com RetroAchievements API (jogos retrô, emuladores & romhacks):** avaliar provedor opcional em **Configurações → Integrações** (usuário + Web API Key gratuita do RetroAchievements) com campo opcional `ra_game_id` no frontmatter, sincronizando progresso de conquistas (`X/Y · %` Softcore/Hardcore), **Mastery / Beaten** (`platinado: true` em 100%, barra de progresso na ficha no mesmo estilo da Steam), suporte a romhacks/subsets (ex.: *Super Metroid Redux*) e data de última sessão (`ultima_sessao`).
+
 ---
 
 ### Explicitamente Fora de Escopo (Decisão Consciente — Não Implementar)
